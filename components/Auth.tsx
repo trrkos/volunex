@@ -186,7 +186,7 @@ export const LoginPage: React.FC = () => {
         <AuthLayout 
             title={t('auth.loginTitle')}
             subtitle={t('auth.loginSubtitle')}
-            image="https://images.unsplash.com/photo-1469571486292-0ba58a3f068b?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80"
+            image="/placeholder.svg"
             quote={t('auth.loginQuote')}
             author={t('auth.loginQuoteAuthor')}
         >
@@ -300,7 +300,7 @@ export const SignupPage: React.FC = () => {
         <AuthLayout 
             title={t('auth.signupTitle')}
             subtitle={t('auth.signupSubtitle')}
-            image="https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80"
+            image="/placeholder.svg"
             quote={t('auth.signupQuote')}
             author={t('auth.signupQuoteAuthor')}
         >
@@ -427,7 +427,7 @@ export const ForgotPasswordPage: React.FC = () => {
         <AuthLayout
             title={t('auth.forgotTitle')}
             subtitle={t('auth.forgotSubtitle')}
-            image="https://images.unsplash.com/photo-1506784365847-bbad939e9335?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80"
+            image="/placeholder.svg"
             quote={t('auth.forgotQuote')}
             author={t('auth.forgotQuoteAuthor')}
         >
@@ -512,7 +512,7 @@ export const ResetPasswordPage: React.FC = () => {
         <AuthLayout
             title={t('auth.resetTitle')}
             subtitle={t('auth.resetSubtitle')}
-            image="https://images.unsplash.com/photo-1485217988980-11786ced9454?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80"
+            image="/placeholder.svg"
             quote={t('auth.resetQuote')}
             author={t('auth.resetQuoteAuthor')}
         >

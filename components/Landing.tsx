@@ -96,7 +96,7 @@ const HeroSection = () => {
             >
                 <div className="absolute inset-0 bg-gradient-to-b from-stone-950/60 via-transparent to-stone-950/90 z-10" />
                 <img 
-                    src="https://images.unsplash.com/photo-1559027615-cd4628902d4a?ixlib=rb-4.0.3&auto=format&fit=crop&w=2400&q=80" 
+                    src="/placeholder.svg" 
                     alt="Volunteers emotion" 
                     className="w-full h-full object-cover opacity-50 grayscale-[30%]"
                 />
@@ -419,7 +419,7 @@ const CommunityBento = () => {
                         className="col-span-1 md:col-span-2 row-span-2 relative rounded-[2rem] overflow-hidden group shadow-2xl"
                     >
                         <img 
-                            src="https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&q=80&w=1600" 
+                            src="/placeholder.svg" 
                             alt="Community" 
                             className="w-full h-full object-cover transition-transform duration-[2s] ease-out group-hover:scale-110"
                         />

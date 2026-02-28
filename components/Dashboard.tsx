@@ -278,9 +278,9 @@ const OrganizerDashboard = () => {
 
     // Mock Team Data
     const myTeam: TeamMember[] = [
-        { id: 't1', name: 'Анна К.', role: 'Координатор площадки', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100', status: 'online' },
-        { id: 't2', name: 'Сергей М.', role: 'Логистика / Склад', avatar: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?auto=format&fit=crop&q=80&w=100', status: 'busy' },
-        { id: 't3', name: 'Елена В.', role: 'Медиа & PR', avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&q=80&w=100', status: 'offline' },
+        { id: 't1', name: 'Анна К.', role: 'Координатор площадки', avatar: '/placeholder.svg', status: 'online' },
+        { id: 't2', name: 'Сергей М.', role: 'Логистика / Склад', avatar: '/placeholder.svg', status: 'busy' },
+        { id: 't3', name: 'Елена В.', role: 'Медиа & PR', avatar: '/placeholder.svg', status: 'offline' },
     ];
 
     return (

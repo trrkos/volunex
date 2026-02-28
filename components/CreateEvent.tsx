@@ -114,7 +114,7 @@ export const CreateEventPage = () => {
             date: date.trim() || "Скоро",
             type: mappedType,
             description: description.trim(),
-            imageUrl: 'https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&q=80&w=1000', // Mock image
+            imageUrl: '/placeholder.svg', // Mock image
             category,
             spotsTotal: 20,
             tags: [category, type],

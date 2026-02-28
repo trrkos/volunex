@@ -14,6 +14,7 @@ COPY store.ts types.ts constants.ts ./
 COPY App.tsx index.tsx index.css i18n.ts ./
 COPY locales ./locales/
 COPY utils ./utils/
+COPY public ./public/
 
 ENV VITE_API_MODE=http
 ENV VITE_API_BASE_URL=
