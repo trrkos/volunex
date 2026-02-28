@@ -1,20 +1,26 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Volunex (добро.tech)
 
-# Run and deploy your AI Studio app
+Платформа для волонтёров и организаций: поиск возможностей, учёт часов, сертификаты, модерация, верификация организаций.
 
-This contains everything you need to run your app locally.
+## Стек
 
-View your app in AI Studio: https://ai.studio/apps/drive/1w-7RZ2d5QaLa27sVddomivVYNeczUEtz
+- **Фронт:** React (Vite), TypeScript, Tailwind
+- **Бэкенд:** NestJS, Prisma, PostgreSQL
+- **Деплой:** Docker, nginx
 
-## Run Locally
+## Локальный запуск
 
-**Prerequisites:**  Node.js
+**Нужно:** Node.js 20+, PostgreSQL (или Docker).
 
+1. Установить зависимости:
+   ```bash
+   npm install
+   cd backend && npm install && cd ..
+   ```
+2. В `backend/` скопировать `.env.example` в `.env`, заполнить `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`.
+3. Миграции: `cd backend && npx prisma migrate deploy && cd ..`
+4. Запуск:
+   - бэкенд: `cd backend && npm run start:dev`
+   - фронт: из корня `npm run dev`
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Подробнее по деплою на сервер — [deploy/README.md](deploy/README.md).
