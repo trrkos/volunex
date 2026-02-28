@@ -60,7 +60,22 @@ sudo docker compose exec backend npx prisma db seed
 
 После этого будет пользователь admin@volunex.local / admin123 (если в seed так задано).
 
-## 6. Проверка
+## 6. Обновление на сервере (после изменений в коде)
+
+Когда ты что-то поменял в репозитории и запушил в Git, на сервере нужно подтянуть код и пересобрать контейнеры:
+
+```bash
+cd /opt/volunex   # или путь, куда клонирован проект
+git pull origin main
+sudo docker compose up -d --build
+```
+
+- `git pull` — скачивает последние коммиты с GitHub.
+- `docker compose up -d --build` — пересобирает образы (в т.ч. фронт с новым `dist/`) и перезапускает контейнеры.
+
+Проверка, что фронт обновился: открой сайт в браузере, в консоли (F12) должны быть логи вида `React starting`, `i18n loaded` и т.д. (если включена диагностика).
+
+## 7. Проверка
 
 - Сайт: `http://IP_СЕРВЕРА` (порт 80).
 - После настройки SSL — `https://dobro.tech`.
@@ -77,7 +92,7 @@ sudo docker compose logs -f
 sudo docker compose down
 ```
 
-## 7. SSL (HTTPS)
+## 8. SSL (HTTPS)
 
 После того как убедишься, что по HTTP всё открывается, поставь certbot и получи сертификат для dobro.tech:
 
