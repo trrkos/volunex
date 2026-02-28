@@ -3,6 +3,17 @@ import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-d
 import { Navbar, Footer } from './components/ui/Layouts';
 import { setOnUnauthorized } from './api';
 import { useAppStore } from './store';
+
+/** Временный тест: если true, рендерится только "APP WORKING" для проверки монтирования React */
+const DEBUG_MINIMAL_APP = true;
+
+function TestApp() {
+  return (
+    <div style={{ color: 'red', fontSize: '40px' }}>
+      APP WORKING
+    </div>
+  );
+}
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { ErrorBoundary, PageLoader, ToastViewport } from './components/ui';
 import { UserRole, UserStatus } from './types';
@@ -482,4 +493,4 @@ const AppWrapper = () => (
     </HashRouter>
 );
 
-export default AppWrapper;
+export default DEBUG_MINIMAL_APP ? TestApp : AppWrapper;
