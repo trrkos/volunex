@@ -19,7 +19,7 @@ COPY public ./public/
 ENV VITE_API_MODE=http
 ENV VITE_API_BASE_URL=
 
-RUN npm run build
+RUN npm run build && ls -la /app/dist && ls -la /app/dist/assets 2>/dev/null || true
 
 # Serve stage
 FROM nginx:alpine
