@@ -5,7 +5,7 @@ import { setOnUnauthorized } from './api';
 import { useAppStore } from './store';
 
 /** Временный тест: если true, рендерится только "APP WORKING" для проверки монтирования React */
-const DEBUG_MINIMAL_APP = true;
+const DEBUG_MINIMAL_APP = false;
 
 function TestApp() {
   return (
