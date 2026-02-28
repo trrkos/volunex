@@ -565,7 +565,7 @@ const FriendlyCTA = () => {
                          <div className="flex -space-x-3">
                             {[1,2,3,4].map(i => (
                                 <div key={i} className="w-10 h-10 rounded-full border-2 border-white bg-stone-200 overflow-hidden">
-                                    <img src={`https://picsum.photos/seed/${i + 50}/100/100`} alt="Volunteer" className="w-full h-full object-cover" />
+                                    <img src="/placeholder.svg" alt="Volunteer" className="w-full h-full object-cover" />
                                 </div>
                             ))}
                          </div>
