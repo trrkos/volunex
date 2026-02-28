@@ -1,0 +1,241 @@
+import {
+  Application,
+  ApplicationFormPayload,
+  ApplicationMethod,
+  ApplicationStatus,
+  Attachment,
+  AuditEvent,
+  Certificate,
+  Conversation,
+  HourEntry,
+  Message,
+  ModerationReport,
+  ModerationReportStatus,
+  OrgInvite,
+  OrgMember,
+  OrgMemberRole,
+  OrgConversationMeta,
+  ProductEvent,
+  Opportunity,
+  OrgVerificationRequest,
+  OrgVerificationStatus,
+  PlatformSettings,
+  User,
+  UserRole,
+  UserStatus,
+} from '../types';
+
+// NOTE:
+// Сейчас контракты используют доменные types.ts.
+// При подключении реального бэкенда можно ввести отдельные DTO и маппинг, не трогая UI.
+
+export type Id = string;
+
+export type SortDir = 'asc' | 'desc';
+
+export type PageRequest = {
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type PageResult<T> = {
+  items: T[];
+  nextCursor?: string | null;
+  total?: number; // optional (depends on backend)
+};
+
+export type ApplyToOpportunityRequest = {
+  opportunityId: Id;
+  method: ApplicationMethod;
+  form?: ApplicationFormPayload;
+};
+
+export type ApplyToOpportunityResult = {
+  application: Application;
+  conversation: Conversation;
+};
+
+export type SendMessageRequest = {
+  conversationId: Id;
+  senderId: Id;
+  text: string;
+  attachments?: Attachment[];
+};
+
+export type SendMessageResult = {
+  message: Message;
+};
+
+export type UpdateApplicationStatusRequest = {
+  applicationId: Id;
+  status: ApplicationStatus;
+};
+
+export type UpdateApplicationStatusResult = {
+  application: Application;
+  conversation: Conversation;
+  systemMessage: Message;
+};
+
+export type UpdateMeRequest = Partial<Pick<User, 'name' | 'email' | 'bio' | 'city' | 'phone' | 'telegram' | 'skills' | 'locale' | 'settings'>>;
+
+export type UpdateMeResult = {
+  user: User;
+};
+
+// --- Auth (password reset) ---
+
+export type RequestPasswordResetRequest = { email: string };
+export type RequestPasswordResetResult = { sent: boolean };
+
+export type ResetPasswordRequest = { token: string; newPassword: string };
+export type ResetPasswordResult = { ok: true };
+
+export type LoginRequest = { email: string; password: string };
+export type LoginResult = { user: User; accessToken: string; refreshToken: string; expiresIn: string };
+
+export type RegisterRequest = { name: string; email: string; password: string; role: UserRole };
+export type RegisterResult = { user: User; accessToken: string; refreshToken: string; expiresIn: string };
+
+export type CancelApplicationRequest = { applicationId: Id };
+export type CancelApplicationResult = { applicationId: Id };
+
+// --- Lists (backend-ready) ---
+
+export type ListOpportunitiesRequest = {
+  q?: string;
+  category?: string;
+  type?: Opportunity['type'];
+  organizerId?: Id;
+  page?: PageRequest;
+};
+export type ListOpportunitiesResult = PageResult<Opportunity>;
+
+export type ListApplicationsRequest = {
+  volunteerId?: Id;
+  organizerId?: Id;
+  opportunityId?: Id;
+  status?: ApplicationStatus;
+  page?: PageRequest;
+};
+export type ListApplicationsResult = PageResult<Application>;
+
+export type ListConversationsRequest = {
+  volunteerId?: Id;
+  organizerId?: Id;
+  opportunityId?: Id;
+  page?: PageRequest;
+};
+export type ListConversationsResult = PageResult<Conversation>;
+
+export type ListAuditEventsRequest = {
+  actorId?: Id;
+  targetType?: AuditEvent['targetType'];
+  targetId?: Id;
+  page?: PageRequest;
+};
+export type ListAuditEventsResult = PageResult<AuditEvent>;
+
+export type ApiSnapshot = {
+  users: User[];
+  opportunities: Opportunity[];
+  applications: Application[];
+  conversations: Conversation[];
+  orgMembers?: OrgMember[];
+  orgInvites?: OrgInvite[];
+  orgConversationMetas?: OrgConversationMeta[];
+  productEvents?: ProductEvent[];
+  orgVerifications?: OrgVerificationRequest[];
+  moderationReports?: ModerationReport[];
+  hourEntries?: HourEntry[];
+  certificates?: Certificate[];
+  auditEvents?: AuditEvent[];
+  platformSettings?: PlatformSettings;
+};
+
+// --- Product analytics events ---
+
+export type TrackEventRequest = {
+  name: string;
+  occurredAt?: string; // ISO; if omitted, server sets now
+  props?: Record<string, unknown>;
+};
+export type TrackEventResult = { event: ProductEvent };
+
+export type ListProductEventsRequest = {
+  name?: string;
+  actorId?: Id;
+  page?: PageRequest;
+};
+export type ListProductEventsResult = PageResult<ProductEvent>;
+
+// --- Organizations: invites & members ---
+
+export type CreateOrgInviteRequest = { organizationId: Id; email: string; role: OrgMemberRole };
+export type CreateOrgInviteResult = { invite: OrgInvite; auditEvent: AuditEvent };
+
+export type RevokeOrgInviteRequest = { inviteId: Id };
+export type RevokeOrgInviteResult = { invite: OrgInvite; auditEvent: AuditEvent };
+
+export type AcceptOrgInviteRequest = { token: string };
+export type AcceptOrgInviteResult = { invite: OrgInvite; member: OrgMember; user: User; auditEvent: AuditEvent };
+
+// --- Organizations: conversation meta (CRM) ---
+
+export type UpdateOrgConversationMetaRequest = {
+  organizationId: Id;
+  conversationId: Id;
+  patch: Partial<Pick<OrgConversationMeta, 'state' | 'internalNote'>>;
+};
+export type UpdateOrgConversationMetaResult = { meta: OrgConversationMeta; auditEvent: AuditEvent };
+
+// --- Org verification ---
+
+export type SubmitOrgVerificationRequest = Omit<OrgVerificationRequest, 'id' | 'status' | 'submittedAt' | 'updatedAt'>;
+export type SubmitOrgVerificationResult = { request: OrgVerificationRequest };
+
+export type SetOrgVerificationStatusRequest = { id: Id; status: OrgVerificationStatus; reviewerNote?: string };
+export type SetOrgVerificationStatusResult = { request: OrgVerificationRequest };
+
+// --- Moderation ---
+
+export type SetModerationStatusRequest = { id: Id; status: ModerationReportStatus; note?: string };
+export type SetModerationStatusResult = { report: ModerationReport };
+
+// --- Hours & certificates ---
+
+export type AddHourEntryRequest = Omit<HourEntry, 'id' | 'createdAt' | 'updatedAt'>;
+export type AddHourEntryResult = { entry: HourEntry };
+
+export type SetHourEntryStatusRequest = { id: Id; status: HourEntry['status']; reviewerNote?: string };
+export type SetHourEntryStatusResult = { entry: HourEntry };
+
+export type GenerateCertificateRequest = { periodLabel: string };
+export type GenerateCertificateResult = { certificate: Certificate | null };
+
+// --- Opportunities CRUD (organizer/admin) ---
+
+export type CreateOpportunityRequest = Omit<Opportunity, 'id' | 'spotsFilled'>;
+export type CreateOpportunityResult = { opportunity: Opportunity };
+
+export type UpdateOpportunityRequest = { id: Id; patch: Partial<Omit<Opportunity, 'id' | 'organizerId' | 'organization' | 'spotsFilled'>> };
+export type UpdateOpportunityResult = { opportunity: Opportunity };
+
+// --- Admin: users & roles ---
+
+export type SetUserRoleRequest = { userId: Id; role: UserRole };
+export type SetUserRoleResult = { user: User; auditEvent: AuditEvent };
+
+export type SetUserStatusRequest = { userId: Id; status: UserStatus };
+export type SetUserStatusResult = { user: User; auditEvent: AuditEvent };
+
+// --- Admin: opportunities visibility ---
+
+export type SetOpportunityVisibilityRequest = { opportunityId: Id; hidden: boolean; reason?: string };
+export type SetOpportunityVisibilityResult = { opportunity: Opportunity; auditEvent: AuditEvent };
+
+// --- Admin: platform settings ---
+
+export type UpdatePlatformSettingsRequest = { settings: PlatformSettings };
+export type UpdatePlatformSettingsResult = { settings: PlatformSettings; auditEvent: AuditEvent };
+

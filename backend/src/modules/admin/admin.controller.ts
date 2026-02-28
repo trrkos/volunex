@@ -1,0 +1,72 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { UserRole } from '@prisma/client';
+import { AdminService } from './admin.service';
+import { SetUserRoleDto } from './dto/set-user-role.dto';
+import { SetUserStatusDto } from './dto/set-user-status.dto';
+import { ListUsersQueryDto } from './dto/list-users-query.dto';
+import { SetVisibilityDto } from './dto/set-visibility.dto';
+import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
+
+@Controller('admin')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN)
+export class AdminController {
+  constructor(private readonly admin: AdminService) {}
+
+  @Patch('users/:id/role')
+  setUserRole(
+    @Param('id') userId: string,
+    @CurrentUser() user: JwtPayloadUser,
+    @Body() dto: SetUserRoleDto,
+  ) {
+    return this.admin.setUserRole(userId, dto, user.id);
+  }
+
+  @Patch('users/:id/status')
+  setUserStatus(
+    @Param('id') userId: string,
+    @CurrentUser() user: JwtPayloadUser,
+    @Body() dto: SetUserStatusDto,
+  ) {
+    return this.admin.setUserStatus(userId, dto, user.id);
+  }
+
+  @Get('users')
+  listUsers(@Query() query: ListUsersQueryDto) {
+    return this.admin.listUsers(query);
+  }
+
+  @Get('settings')
+  getPlatformSettings() {
+    return this.admin.getPlatformSettings();
+  }
+
+  @Patch('settings')
+  updatePlatformSettings(
+    @CurrentUser() user: JwtPayloadUser,
+    @Body() dto: UpdatePlatformSettingsDto,
+  ) {
+    return this.admin.updatePlatformSettings(dto, user.id);
+  }
+
+  @Patch('opportunities/:id/visibility')
+  setVisibility(
+    @Param('id') opportunityId: string,
+    @CurrentUser() user: JwtPayloadUser,
+    @Body() dto: SetVisibilityDto,
+  ) {
+    return this.admin.setVisibility(opportunityId, dto, user.id);
+  }
+}

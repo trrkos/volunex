@@ -1,0 +1,259 @@
+import {
+  ForbiddenException,
+  NotFoundException,
+  Injectable,
+} from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import type { CreateOpportunityDto } from './dto/create-opportunity.dto';
+import type { UpdateOpportunityDto } from './dto/update-opportunity.dto';
+import type { ListOpportunitiesQueryDto } from './dto/list-opportunities.dto';
+import { OpportunityType as PrismaOpportunityType } from '@prisma/client';
+
+/** API-facing opportunity shape (matches frontend Opportunity) */
+export interface OpportunityResponse {
+  id: string;
+  title: string;
+  organizerId: string;
+  organization: string;
+  location: string;
+  geo?: { lat: number; lng: number };
+  date: string;
+  type: string;
+  description: string;
+  imageUrl: string;
+  category: string;
+  spotsTotal: number;
+  spotsFilled: number;
+  tags: string[];
+  createdAt?: string;
+  updatedAt?: string;
+  isArchived?: boolean;
+  archivedAt?: string;
+  isClosed?: boolean;
+  closedAt?: string;
+  isHidden?: boolean;
+  hiddenReason?: string;
+  hiddenAt?: string;
+}
+
+function prismaTypeToApi(type: PrismaOpportunityType): string {
+  return type === 'LongTerm' ? 'Long-term' : type;
+}
+
+function apiTypeToPrisma(type: string): PrismaOpportunityType {
+  if (type === 'Long-term') return 'LongTerm';
+  if (type === 'Event') return 'Event';
+  if (type === 'Remote') return 'Remote';
+  return type as PrismaOpportunityType;
+}
+
+function toResponse(row: {
+  id: string;
+  title: string;
+  organizerId: string;
+  organizationId: string;
+  organizationName: string | null;
+  organization?: { name: string } | null;
+  location: string | null;
+  geoLat: unknown;
+  geoLng: unknown;
+  date: string;
+  type: PrismaOpportunityType;
+  description: string;
+  imageUrl: string | null;
+  category: string;
+  spotsTotal: number;
+  spotsFilled: number;
+  tags: string[];
+  createdAt: Date | null;
+  updatedAt: Date | null;
+  isArchived: boolean | null;
+  archivedAt: Date | null;
+  isClosed: boolean | null;
+  closedAt: Date | null;
+  isHidden: boolean | null;
+  hiddenReason: string | null;
+  hiddenAt: Date | null;
+}): OpportunityResponse {
+  const lat = row.geoLat != null ? Number(row.geoLat) : undefined;
+  const lng = row.geoLng != null ? Number(row.geoLng) : undefined;
+  return {
+    id: row.id,
+    title: row.title,
+    organizerId: row.organizerId,
+    organization: row.organizationName ?? row.organization?.name ?? '',
+    location: row.location ?? '',
+    geo: lat != null && lng != null ? { lat, lng } : undefined,
+    date: row.date,
+    type: prismaTypeToApi(row.type),
+    description: row.description,
+    imageUrl: row.imageUrl ?? '',
+    category: row.category,
+    spotsTotal: row.spotsTotal,
+    spotsFilled: row.spotsFilled,
+    tags: row.tags ?? [],
+    createdAt: row.createdAt?.toISOString(),
+    updatedAt: row.updatedAt?.toISOString(),
+    isArchived: row.isArchived ?? undefined,
+    archivedAt: row.archivedAt?.toISOString(),
+    isClosed: row.isClosed ?? undefined,
+    closedAt: row.closedAt?.toISOString(),
+    isHidden: row.isHidden ?? undefined,
+    hiddenReason: row.hiddenReason ?? undefined,
+    hiddenAt: row.hiddenAt?.toISOString(),
+  };
+}
+
+@Injectable()
+export class OpportunitiesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(userId: string, dto: CreateOpportunityDto): Promise<OpportunityResponse> {
+    const member = await this.prisma.orgMember.findUnique({
+      where: {
+        organizationId_userId: { organizationId: dto.organizationId, userId },
+      },
+      include: { organization: true },
+    });
+    if (!member) {
+      throw new ForbiddenException({
+        message: 'You must be a member of the organization to create opportunities',
+        code: 'FORBIDDEN',
+      });
+    }
+
+    const orgName = dto.organizationName ?? member.organization.name;
+    const opp = await this.prisma.opportunity.create({
+      data: {
+        title: dto.title,
+        organizerId: userId,
+        organizationId: dto.organizationId,
+        organizationName: orgName,
+        location: dto.location,
+        geoLat: undefined,
+        geoLng: undefined,
+        date: dto.date,
+        type: dto.type,
+        description: dto.description,
+        imageUrl: dto.imageUrl,
+        category: dto.category,
+        spotsTotal: dto.spotsTotal,
+        spotsFilled: 0,
+        tags: dto.tags ?? [],
+      },
+      include: { organization: true },
+    });
+    return toResponse(opp);
+  }
+
+  async update(id: string, dto: UpdateOpportunityDto, userId: string): Promise<OpportunityResponse> {
+    const existing = await this.prisma.opportunity.findUnique({
+      where: { id },
+      include: { organization: true },
+    });
+    if (!existing) {
+      throw new NotFoundException({ message: 'Opportunity not found', code: 'NOT_FOUND' });
+    }
+    if (existing.organizerId !== userId) {
+      const member = await this.prisma.orgMember.findUnique({
+        where: {
+          organizationId_userId: { organizationId: existing.organizationId, userId },
+        },
+      });
+      if (!member) {
+        throw new ForbiddenException({
+          message: 'Only the organizer or org member can update this opportunity',
+          code: 'FORBIDDEN',
+        });
+      }
+    }
+
+    const data: Record<string, unknown> = {};
+    if (dto.title !== undefined) data.title = dto.title;
+    if (dto.location !== undefined) data.location = dto.location;
+    if (dto.date !== undefined) data.date = dto.date;
+    if (dto.type !== undefined) data.type = dto.type;
+    if (dto.description !== undefined) data.description = dto.description;
+    if (dto.imageUrl !== undefined) data.imageUrl = dto.imageUrl;
+    if (dto.category !== undefined) data.category = dto.category;
+    if (dto.spotsTotal !== undefined) data.spotsTotal = dto.spotsTotal;
+    if (dto.tags !== undefined) data.tags = dto.tags;
+    if (dto.isClosed !== undefined) {
+      data.isClosed = dto.isClosed;
+      data.closedAt = dto.isClosed ? new Date() : null;
+    }
+    if (dto.isArchived !== undefined) {
+      data.isArchived = dto.isArchived;
+      data.archivedAt = dto.isArchived ? new Date() : null;
+    }
+
+    const updated = await this.prisma.opportunity.update({
+      where: { id },
+      data,
+      include: { organization: true },
+    });
+    return toResponse(updated);
+  }
+
+  async findById(id: string, requestorRole: UserRole | null): Promise<OpportunityResponse> {
+    const opp = await this.prisma.opportunity.findUnique({
+      where: { id },
+      include: { organization: true },
+    });
+    if (!opp) {
+      throw new NotFoundException({ message: 'Opportunity not found', code: 'NOT_FOUND' });
+    }
+    const isAdmin = requestorRole === UserRole.ADMIN || requestorRole === UserRole.MODERATOR;
+    if (opp.isHidden && !isAdmin) {
+      throw new NotFoundException({ message: 'Opportunity not found', code: 'NOT_FOUND' });
+    }
+    return toResponse(opp);
+  }
+
+  async list(
+    query: ListOpportunitiesQueryDto,
+    requestorRole: UserRole | null,
+  ): Promise<{ items: OpportunityResponse[]; nextCursor: string | null; total?: number }> {
+    const limit = Math.min(query.limit ?? 20, 100);
+    const isAdmin = requestorRole === UserRole.ADMIN || requestorRole === UserRole.MODERATOR;
+
+    const where: Record<string, unknown> = {};
+    if (!isAdmin) {
+      where.isHidden = { not: true };
+    }
+    if (query.category) {
+      where.category = query.category;
+    }
+    if (query.type !== undefined && query.type.trim() !== '') {
+      where.type = apiTypeToPrisma(query.type);
+    }
+    if (query.organizerId) {
+      where.organizerId = query.organizerId;
+    }
+    if (query.q && query.q.trim()) {
+      const q = `%${query.q.trim()}%`;
+      where.OR = [
+        { title: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+
+    const cursor = query.cursor && query.cursor.trim() ? { id: query.cursor } : undefined;
+    const orderBy = [{ date: 'asc' as const }, { id: 'asc' as const }];
+
+    const rows = await this.prisma.opportunity.findMany({
+      where,
+      orderBy,
+      take: limit + 1,
+      cursor: cursor ?? undefined,
+      include: { organization: true },
+    });
+
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit).map((r) => toResponse(r));
+    const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].id : null;
+
+    return { items, nextCursor };
+  }
+}

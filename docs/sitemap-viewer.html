@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Карта страниц Volunex</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 24px;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .tab:hover { background: #334155; color: #f1f5f9; }
+    .tab.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    #mermaid-container {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 24px;
+      overflow: auto;
+      min-height: 400px;
+    }
+    #mermaid-container svg { max-width: 100%; }
+    .stats { margin-bottom: 16px; color: #94a3b8; font-size: 14px; }
+    .tree { font-family: ui-monospace, monospace; font-size: 13px; line-height: 1.6; }
+    .tree a { color: #60a5fa; text-decoration: none; }
+    .tree a:hover { text-decoration: underline; }
+    .tree .group { color: #a78bfa; margin-top: 16px; font-weight: 600; font-size: 14px; }
+    .tree .group::before { content: ''; display: block; height: 1px; background: #334155; margin-bottom: 8px; }
+    .tree .group:first-child::before { display: none; }
+    .tree .path { color: #34d399; }
+    .tree ul { list-style: none; padding-left: 16px; margin: 4px 0; }
+    .tree li { margin: 4px 0; }
+    .tree .role { color: #fbbf24; font-size: 11px; margin-left: 8px; }
+    .role-badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; margin-left: 8px; }
+    .role-guest { background: #475569; color: #e2e8f0; }
+    .role-volunteer { background: #065f46; color: #6ee7b7; }
+    .role-organizer { background: #7c3aed; color: #c4b5fd; }
+    .role-moderator { background: #b45309; color: #fde68a; }
+    .role-admin { background: #be123c; color: #fda4af; }
+    .role-filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .role-filter button { padding: 6px 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #94a3b8; cursor: pointer; font-size: 13px; }
+    .role-filter button:hover { background: #334155; color: #f1f5f9; }
+    .role-filter button.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+  </style>
+</head>
+<body>
+  <h1>Карта страниц Volunex</h1>
+  <div class="stats" id="stats"></div>
+  <div class="tabs">
+    <button class="tab active" data-panel="roles">По ролям</button>
+    <button class="tab" data-panel="mermaid">Диаграмма (Mermaid)</button>
+    <button class="tab" data-panel="tree">Дерево страниц</button>
+    <button class="tab" data-panel="links">Ссылки и переходы</button>
+  </div>
+
+  <div id="panel-roles" class="panel active">
+    <div class="role-filter" id="role-filter"></div>
+    <div class="tree" id="roles-content"></div>
+  </div>
+
+  <div id="panel-mermaid" class="panel">
+    <div id="mermaid-container"></div>
+  </div>
+
+  <div id="panel-tree" class="panel">
+    <div class="tree" id="tree-content"></div>
+  </div>
+
+  <div id="panel-links" class="panel">
+    <div class="tree" id="links-content"></div>
+  </div>
+
+  <script>
+    const ROLES_ORDER = ['Гость', 'Волонтёр', 'Организатор', 'Модератор', 'Админ'];
+    const ROUTES = [
+      { path: '/', name: 'Главная', roles: ['Гость'] },
+      { path: '/opportunities', name: 'Каталог инициатив', roles: ['Гость'] },
+      { path: '/opportunities/:id', name: 'Карточка инициативы', roles: ['Гость'] },
+      { path: '/map', name: 'Карта', roles: ['Гость'] },
+      { path: '/profile/:id', name: 'Публичный профиль', roles: ['Гость'] },
+      { path: '/login', name: 'Вход', roles: ['Гость'] },
+      { path: '/signup', name: 'Регистрация', roles: ['Гость'] },
+      { path: '/forgot-password', name: 'Восстановление пароля', roles: ['Гость'] },
+      { path: '/reset-password', name: 'Сброс пароля', roles: ['Гость'] },
+      { path: '/join/:token', name: 'Присоединиться к организации', roles: ['Гость'] },
+      { path: '/opportunities/:id/apply', name: 'Отклик на инициативу', roles: ['Волонтёр'] },
+      { path: '/app', name: 'Дашборд волонтёра', roles: ['Волонтёр'] },
+      { path: '/app/completed', name: 'Завершённые миссии', roles: ['Волонтёр'] },
+      { path: '/app/leaderboard', name: 'Рейтинг', roles: ['Волонтёр'] },
+      { path: '/my-applications', name: 'Мои заявки', roles: ['Волонтёр'] },
+      { path: '/hours', name: 'Часы и сертификаты', roles: ['Волонтёр'] },
+      { path: '/onboarding', name: 'Онбординг', roles: ['Волонтёр', 'Организатор'] },
+      { path: '/my-reports', name: 'Мои жалобы', roles: ['Волонтёр', 'Организатор'] },
+      { path: '/messages', name: 'Сообщения', roles: ['Волонтёр', 'Организатор'] },
+      { path: '/recommendations', name: 'Рекомендации', roles: ['Волонтёр', 'Организатор', 'Модератор', 'Админ'] },
+      { path: '/settings', name: 'Настройки', roles: ['Волонтёр', 'Организатор', 'Модератор', 'Админ'] },
+      { path: '/me', name: 'Мой профиль', roles: ['Волонтёр', 'Организатор', 'Модератор', 'Админ'] },
+      { path: '/my-projects', name: 'Мои проекты (редирект по роли)', roles: ['Волонтёр', 'Организатор'] },
+      { path: '/org', name: 'Дашборд организатора', roles: ['Организатор'] },
+      { path: '/org/flow', name: 'Заявки', roles: ['Организатор'] },
+      { path: '/org/opportunities/:id/applicants', name: 'Кандидаты', roles: ['Организатор'] },
+      { path: '/org/opportunities/:id/edit', name: 'Редактировать инициативу', roles: ['Организатор'] },
+      { path: '/org/team', name: 'Команда', roles: ['Организатор'] },
+      { path: '/org/inbox', name: 'Входящие', roles: ['Организатор'] },
+      { path: '/org/verification', name: 'Верификация организации', roles: ['Организатор', 'Админ'] },
+      { path: '/create-event', name: 'Создать инициативу', roles: ['Организатор'] },
+      { path: '/my-initiatives', name: 'Мои инициативы', roles: ['Организатор'] },
+      { path: '/moderation', name: 'Очередь жалоб', roles: ['Модератор', 'Админ'] },
+      { path: '/moderation/stats', name: 'Статистика модерации', roles: ['Модератор', 'Админ'] },
+      { path: '/moderation/my-actions', name: 'Мои действия', roles: ['Модератор', 'Админ'] },
+      { path: '/admin', name: 'Обзор админки', roles: ['Админ'] },
+      { path: '/admin/users', name: 'Пользователи', roles: ['Админ'] },
+      { path: '/admin/moderation', name: 'Модерация (в админке)', roles: ['Админ'] },
+      { path: '/admin/moderation-settings', name: 'Настройки модерации', roles: ['Админ'] },
+      { path: '/admin/org-verification', name: 'Верификация организаций', roles: ['Админ'] },
+      { path: '/admin/settings', name: 'Настройки платформы', roles: ['Админ'] },
+      { path: '/admin/audit', name: 'Аудит', roles: ['Админ'] },
+      { path: '/admin/analytics', name: 'Аналитика', roles: ['Админ'] },
+    ];
+
+    const LINKS = [
+      ['/', '/opportunities'], ['/', '/map'], ['/', '/login'], ['/', '/signup'],
+      ['/opportunities', '/opportunities/:id'], ['/opportunities/:id', '/opportunities/:id/apply'],
+      ['/login', '/app'], ['/login', '/org'], ['/login', '/moderation'], ['/login', '/admin'],
+      ['/app', '/app/completed'], ['/app', '/app/leaderboard'], ['/app', '/my-applications'], ['/app', '/hours'],
+      ['/org', '/org/flow'], ['/org', '/org/team'], ['/org', '/org/inbox'], ['/org', '/org/verification'],
+      ['/moderation', '/moderation/stats'], ['/moderation', '/moderation/my-actions'],
+      ['/admin', '/admin/users'], ['/admin', '/admin/moderation'], ['/admin', '/admin/moderation-settings'],
+      ['/admin', '/admin/org-verification'], ['/admin', '/admin/audit'], ['/admin', '/admin/analytics'],
+      ['/admin/moderation', '/moderation/stats'], ['/org/flow', '/org/opportunities/:id/applicants'],
+      ['/org/opportunities/:id/applicants', '/org/opportunities/:id/edit'], ['/org', '/create-event'],
+    ];
+
+    document.getElementById('stats').textContent =
+      `Всего страниц: ${ROUTES.length} | Связей: ${LINKS.length}`;
+
+    document.querySelectorAll('.tab').forEach(t => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        document.getElementById('panel-' + t.dataset.panel).classList.add('active');
+      });
+    });
+
+    const ROLE_CLASS = { 'Гость': 'role-guest', 'Волонтёр': 'role-volunteer', 'Организатор': 'role-organizer', 'Модератор': 'role-moderator', 'Админ': 'role-admin' };
+    function roleClass(r) { return ROLE_CLASS[r] || 'role-guest'; }
+    function renderRoles(filterRole = null) {
+      let html = '';
+      for (const role of ROLES_ORDER) {
+        const items = ROUTES.filter(r => r.roles.includes(role) && (!filterRole || filterRole === role));
+        if (items.length === 0 && filterRole === role) continue;
+        if (filterRole && filterRole !== role) continue;
+        html += `<div class="group"><span class="role-badge ${roleClass(role)}">${role}</span> — ${items.length} страниц</div><ul>`;
+        items.forEach(r => {
+          const badges = r.roles.map(ro => `<span class="role-badge ${roleClass(ro)}">${ro}</span>`).join(' ');
+          html += `<li><span class="path">${r.path}</span> — ${r.name} ${badges}</li>`;
+        });
+        html += '</ul>';
+      }
+      document.getElementById('roles-content').innerHTML = html;
+    }
+    const allBtn = document.createElement('button');
+    allBtn.textContent = 'Все роли';
+    allBtn.classList.add('active');
+    allBtn.addEventListener('click', () => {
+      document.querySelectorAll('#role-filter button').forEach(b => b.classList.remove('active'));
+      allBtn.classList.add('active');
+      renderRoles(null);
+    });
+    document.getElementById('role-filter').appendChild(allBtn);
+    ROLES_ORDER.forEach(role => {
+      const btn = document.createElement('button');
+      btn.textContent = role;
+      btn.dataset.role = role;
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#role-filter button').forEach(b => b.classList.remove('active'));
+        if (btn.classList.contains('active')) { btn.classList.remove('active'); allBtn.classList.add('active'); renderRoles(null); return; }
+        btn.classList.add('active');
+        renderRoles(role);
+      });
+      document.getElementById('role-filter').appendChild(btn);
+    });
+    renderRoles();
+
+    mermaid.initialize({ startOnLoad: false, theme: 'dark', themeVariables: { primaryColor: '#3b82f6' } });
+    const diagram = `
+flowchart TB
+  subgraph Guest["Гость — 10 страниц"]
+    Home["/ — Главная"]
+    Opp["/opportunities — Каталог"]
+    OppDetail["/opportunities/:id — Карточка"]
+    Map["/map — Карта"]
+    Profile["/profile/:id — Профиль"]
+    Login["/login — Вход"]
+    Signup["/signup — Регистрация"]
+    Forgot["/forgot-password"]
+    Reset["/reset-password"]
+    Join["/join/:token"]
+  end
+  subgraph Volunteer["Волонтёр — 6 страниц"]
+    App["/app — Дашборд"]
+    Completed["/app/completed"]
+    Leaderboard["/app/leaderboard"]
+    Apply["/opportunities/:id/apply"]
+    MyApps["/my-applications"]
+    Hours["/hours"]
+  end
+  subgraph Organizer["Организатор — 11 страниц"]
+    Org["/org — Дашборд"]
+    Flow["/org/flow"]
+    Applicants["/org/.../applicants"]
+    Edit["/org/.../edit"]
+    Team["/org/team"]
+    Inbox["/org/inbox"]
+    Verification["/org/verification"]
+    Create["/create-event"]
+    MyInit["/my-initiatives"]
+  end
+  subgraph Moderator["Модератор — 3 страницы"]
+    Mod["/moderation"]
+    ModStats["/moderation/stats"]
+    ModActions["/moderation/my-actions"]
+  end
+  subgraph Admin["Админ — 9 страниц"]
+    AdminHome["/admin"]
+    AdminUsers["/admin/users"]
+    AdminMod["/admin/moderation"]
+    AdminModSettings["/admin/moderation-settings"]
+    AdminVerif["/admin/org-verification"]
+    AdminSettings["/admin/settings"]
+    AdminAudit["/admin/audit"]
+    AdminAnalytics["/admin/analytics"]
+  end
+  subgraph Shared["Общие — Волонтёр, Организатор, Модератор, Админ"]
+    Messages["/messages"]
+    Settings["/settings"]
+    Me["/me"]
+    Recommendations["/recommendations"]
+    MyReports["/my-reports"]
+    Onboarding["/onboarding"]
+    MyProjects["/my-projects"]
+  end
+  Home --> Opp
+  Home --> Map
+  Home --> Login
+  Opp --> OppDetail
+  OppDetail --> Apply
+  Login --> App
+  Login --> Org
+  Login --> Mod
+  Login --> AdminHome
+  App --> Completed
+  App --> Leaderboard
+  App --> MyApps
+  App --> Hours
+  Org --> Flow
+  Org --> Team
+  Org --> Inbox
+  Org --> Verification
+  Org --> Create
+  Flow --> Applicants
+  Applicants --> Edit
+  Mod --> ModStats
+  Mod --> ModActions
+  AdminHome --> AdminUsers
+  AdminHome --> AdminMod
+  AdminHome --> AdminModSettings
+  AdminHome --> AdminVerif
+  AdminHome --> AdminAudit
+  AdminHome --> AdminAnalytics
+`;
+    mermaid.render('mermaid-diagram', diagram).then(({ svg }) => {
+      document.getElementById('mermaid-container').innerHTML = svg;
+    }).catch(e => {
+      document.getElementById('mermaid-container').innerHTML =
+        '<p style="color:#f87171">Ошибка Mermaid. Откройте <a href="https://mermaid.live" target="_blank" rel="noopener">mermaid.live</a> и вставьте код из sitemap.md</p>';
+    });
+
+    const groups = {};
+    ROUTES.forEach(r => {
+      r.roles.forEach(role => {
+        if (!groups[role]) groups[role] = [];
+        if (!groups[role].find(x => x.path === r.path)) groups[role].push(r);
+      });
+    });
+    let treeHtml = '';
+    for (const role of ROLES_ORDER) {
+      const items = groups[role] || [];
+      treeHtml += `<div class="group"><span class="role-badge ${roleClass(role)}">${role}</span></div><ul>`;
+      items.forEach(r => {
+        treeHtml += `<li><span class="path">${r.path}</span> — ${r.name}</li>`;
+      });
+      treeHtml += '</ul>';
+    }
+    document.getElementById('tree-content').innerHTML = treeHtml;
+
+    let linksHtml = '<div class="group">Переходы между страницами</div><ul>';
+    LINKS.forEach(([from, to]) => {
+      linksHtml += `<li><span class="path">${from}</span> → <span class="path">${to}</span></li>`;
+    });
+    linksHtml += '</ul>';
+    document.getElementById('links-content').innerHTML = linksHtml;
+  </script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+/* Global styles and utilities.
+   This file is linked in index.html as /index.css */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .cursor-ew-resize {
+    cursor: ew-resize;
+  }
+}
+
+@layer utilities {
+  .app-shell {
+    background: linear-gradient(180deg, rgba(250, 250, 249, 1) 0%, rgba(245, 245, 244, 1) 60%, rgba(241, 245, 249, 1) 100%);
+  }
+}
+
+@layer utilities {
+  .leaflet-control-attribution {
+    font-size: 9px;
+    line-height: 1.1;
+    color: #57534e;
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(214, 211, 209, 0.45);
+    border-radius: 999px;
+    padding: 1px 6px;
+    margin: 6px;
+    box-shadow: none;
+  }
+}
+
+@layer utilities {
+  .range-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      #111827 0%,
+      #111827 var(--range-value, 50%),
+      #e7e5e4 var(--range-value, 50%),
+      #e7e5e4 100%
+    );
+    outline: none;
+    transition: background 180ms ease;
+  }
+  .range-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #111827;
+    border: 3px solid #f5f5f4;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+    cursor: pointer;
+    transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+  }
+  .range-slider:active::-webkit-slider-thumb {
+    transform: scale(1.05);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+  }
+  .range-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #111827;
+    border: 3px solid #f5f5f4;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+    cursor: pointer;
+    transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+  }
+  .range-slider:active::-moz-range-thumb {
+    transform: scale(1.05);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+  }
+  .range-slider::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #e7e5e4;
+  }
+}
+
+/* Consistent custom scrollbar (used via `custom-scrollbar`) */
+@layer utilities {
+  .custom-scrollbar {
+    scrollbar-gutter: stable both-edges;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: 999px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 999px;
+    border: 2px solid rgba(255, 255, 255, 0.8);
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 0, 0, 0.32);
+  }
+}
+
+/* Lightweight "thin" scrollbar utility (used via `scrollbar-thin`) */
+@layer utilities {
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.22);
+    border-radius: 999px;
+  }
+
+  .scrollbar-thin:hover::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Edge fade for horizontal scrollers (used via `mask-linear-gradient`) */
+@layer utilities {
+  .mask-linear-gradient {
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 8%,
+      #000 92%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 8%,
+      #000 92%,
+      transparent 100%
+    );
+  }
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+

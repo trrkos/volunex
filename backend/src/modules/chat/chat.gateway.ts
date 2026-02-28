@@ -1,0 +1,105 @@
+import {
+  WebSocketGateway,
+  WebSocketServer,
+  SubscribeMessage,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+} from '@nestjs/websockets';
+import { OnEvent } from '@nestjs/event-emitter';
+import { Logger } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Server } from 'socket.io';
+import type { Socket } from 'socket.io';
+import { PrismaService } from '../prisma/prisma.service';
+
+/**
+ * Chat WebSocket (Socket.IO).
+ * URL: ws://<host>:<port>/chat (or same path with wss).
+ * Auth: handshake.auth.token or handshake.query.token = JWT access token.
+ * Events from client: join(conversationId), typing(conversationId).
+ * Events to client: message:new(messagePayload), typing({ userId, conversationId }).
+ */
+const CHAT_NAMESPACE = '/chat';
+const ROOM_PREFIX = 'conversation:';
+
+export interface MessageNewPayload {
+  id: string;
+  senderId: string;
+  text: string;
+  timestamp: string;
+  isSystem?: boolean;
+}
+
+@WebSocketGateway({
+  namespace: CHAT_NAMESPACE,
+  cors: { origin: '*' },
+})
+export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  @WebSocketServer()
+  server!: Server;
+
+  private readonly logger = new Logger(ChatGateway.name);
+
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async handleConnection(client: Socket) {
+    const token =
+      (client.handshake.auth?.token as string) ||
+      (client.handshake.query?.token as string) ||
+      '';
+    if (!token) {
+      this.logger.warn('Chat connection without token');
+      client.disconnect();
+      return;
+    }
+    try {
+      const payload = this.jwt.verify(token) as { sub?: string };
+      if (!payload?.sub) {
+        client.disconnect();
+        return;
+      }
+      (client.data as { userId: string }).userId = payload.sub;
+      this.logger.debug(`Chat connected: ${payload.sub}`);
+    } catch {
+      this.logger.warn('Chat connection invalid token');
+      client.disconnect();
+    }
+  }
+
+  handleDisconnect(client: Socket) {
+    this.logger.debug('Chat disconnected');
+    void client;
+  }
+
+  @SubscribeMessage('join')
+  async handleJoin(client: Socket, conversationId: string) {
+    const userId = (client.data as { userId?: string }).userId;
+    if (!userId || !conversationId) return;
+
+    const conv = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+    });
+    if (!conv || (conv.volunteerId !== userId && conv.organizerId !== userId)) {
+      return;
+    }
+    const room = `${ROOM_PREFIX}${conversationId}`;
+    await client.join(room);
+  }
+
+  @SubscribeMessage('typing')
+  handleTyping(client: Socket, conversationId: string) {
+    const userId = (client.data as { userId?: string }).userId;
+    if (!userId || !conversationId) return;
+    const room = `${ROOM_PREFIX}${conversationId}`;
+    client.to(room).emit('typing', { userId, conversationId });
+  }
+
+  @OnEvent('chat.message.created')
+  handleMessageCreated(payload: { conversationId: string; message: MessageNewPayload }) {
+    const room = `${ROOM_PREFIX}${payload.conversationId}`;
+    this.server.to(room).emit('message:new', payload.message);
+  }
+}

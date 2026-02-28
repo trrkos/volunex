@@ -1,0 +1,14 @@
+# Used when building from repo root (e.g. Dockerfile.frontend)
+backend
+node_modules
+.git
+dist
+*.log
+.env
+.env.*
+!.env.example
+Dockerfile
+docker-compose*.yml
+deploy/README.md
+docs
+*.md

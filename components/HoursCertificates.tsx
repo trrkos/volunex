@@ -1,0 +1,322 @@
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Award, Clock, Download, PlusCircle, Trophy, XCircle, ChevronRight, ArrowLeft } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useAppStore } from '../store';
+import { HourEntryStatus, UserRole } from '../types';
+import { PageContainer } from './ui/Layouts';
+import { Button, PillTabs, SelectField, TextAreaField, TextField, toast } from './ui';
+import { getApiErrorMessage } from '../utils/apiError';
+
+export const HoursCertificatesPage: React.FC = () => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { currentUser, users, hourEntries, certificates, opportunities, applications, addHourEntry, generateCertificate } = useAppStore();
+  const [tab, setTab] = useState<'pending' | 'verified' | 'rejected'>('pending');
+  const [oppTitle, setOppTitle] = useState('');
+  const [date, setDate] = useState('');
+  const [hours, setHours] = useState('2');
+  const [note, setNote] = useState('');
+
+  const leaderboardPlace = useMemo(() => {
+    if (!currentUser || currentUser.role !== UserRole.VOLUNTEER) return null;
+    const volunteers = users.filter((u) => u.role === UserRole.VOLUNTEER);
+    const sorted = [...volunteers].sort((a, b) => (b.impactHours ?? 0) - (a.impactHours ?? 0));
+    const rank = sorted.findIndex((u) => u.id === currentUser.id) + 1;
+    if (rank === 0) return null;
+    return { rank, total: sorted.length };
+  }, [currentUser, users]);
+
+  if (!currentUser) return null;
+  if (currentUser.role !== UserRole.VOLUNTEER) {
+    return (
+      <PageContainer>
+        <div className="max-w-3xl">
+          <h1 className="text-3xl font-serif text-stone-900">{t('common.accessDenied')}</h1>
+          <p className="mt-3 text-stone-600">{t('hoursFlow.accessDeniedDesc')}</p>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  const myEntries = hourEntries.filter((h) => h.volunteerId === currentUser.id);
+  const verifiedHours = myEntries.filter((h) => h.status === HourEntryStatus.VERIFIED).reduce((acc, h) => acc + h.hours, 0);
+  const pendingCount = myEntries.filter((h) => h.status === HourEntryStatus.PENDING).length;
+
+  const filtered = myEntries.filter((h) => {
+    if (tab === 'pending') return h.status === HourEntryStatus.PENDING;
+    if (tab === 'verified') return h.status === HourEntryStatus.VERIFIED;
+    return h.status === HourEntryStatus.REJECTED;
+  });
+
+  const myOpportunities = useMemo(() => {
+    const myOppIds = new Set(applications.filter(a => a.volunteerId === currentUser.id).map(a => a.opportunityId));
+    const list = opportunities.filter(o => myOppIds.has(o.id)).map(o => o.title);
+    return list.length ? list : opportunities.map(o => o.title);
+  }, [applications, currentUser.id, opportunities]);
+
+  const tabs = [
+    { id: 'pending', label: t('hoursFlow.tabs.pending', { count: myEntries.filter(h => h.status === HourEntryStatus.PENDING).length }) },
+    { id: 'verified', label: t('hoursFlow.tabs.verified', { count: myEntries.filter(h => h.status === HourEntryStatus.VERIFIED).length }) },
+    { id: 'rejected', label: t('hoursFlow.tabs.rejected', { count: myEntries.filter(h => h.status === HourEntryStatus.REJECTED).length }) },
+  ];
+
+  return (
+    <PageContainer>
+      <Link
+        to="/app"
+        className="inline-flex items-center gap-2 text-sm font-medium text-stone-500 hover:text-stone-700 mb-6"
+      >
+        <ArrowLeft size={16} />
+        {t('hoursFlow.backToDashboard')}
+      </Link>
+      <div className="mb-10">
+        <h1 className="text-4xl md:text-6xl font-serif text-stone-900 tracking-tight">
+          {t('pages.hours.title')}
+        </h1>
+        <p className="mt-4 max-w-2xl text-stone-600 text-lg font-light leading-relaxed">
+          {t('pages.hours.subtitle')}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-8 bg-white rounded-[2rem] border border-stone-200 p-6 shadow-sm">
+          <div className="flex items-center justify-between gap-4 mb-6">
+            <div className="flex items-center gap-3">
+              <Clock size={18} className="text-stone-500" />
+              <div>
+                <div className="text-xs font-bold uppercase tracking-widest text-stone-400">{t('hoursFlow.summary')}</div>
+                <div className="mt-1 text-2xl font-serif text-stone-900 tabular-nums">
+                  {t('hoursFlow.verifiedHours', { hours: verifiedHours })}
+                </div>
+                <div className="mt-1 text-sm text-stone-500">
+                  {t('hoursFlow.pendingCount', { count: pendingCount })}
+                </div>
+              </div>
+            </div>
+            <PillTabs tabs={tabs} value={tab} onChange={(v) => setTab(v as any)} layoutId="hoursTabs" />
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="text-center py-14 border-2 border-dashed border-stone-200 rounded-[2rem] bg-stone-50/50">
+              <div className="text-stone-900 font-serif text-xl">{t('hoursFlow.emptyTitle')}</div>
+              <div className="mt-2 text-stone-500 text-sm max-w-md mx-auto">
+                {myEntries.length === 0 ? t('hoursFlow.findTaskCtaDesc') : t('hoursFlow.emptyDesc')}
+              </div>
+              {myEntries.length === 0 && (
+                <Button
+                  variant="primary"
+                  className="mt-6"
+                  onClick={() => navigate('/opportunities')}
+                >
+                  {t('hoursFlow.findTaskCta')}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filtered.map((h) => (
+                <div key={h.id} className="bg-white border border-stone-200 rounded-[1.5rem] p-5 flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="font-serif text-lg text-stone-900 truncate">{h.opportunityTitle}</div>
+                    <div className="mt-1 text-sm text-stone-500">{h.date} • {t('hoursFlow.hours', { hours: h.hours })}</div>
+                    {h.note && <div className="mt-2 text-sm text-stone-700">{h.note}</div>}
+                    {h.reviewerNote && (
+                      <div className="mt-2 text-xs text-stone-400">{t('hoursFlow.reviewerNote')}: {h.reviewerNote}</div>
+                    )}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <span className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest border ${
+                      h.status === HourEntryStatus.VERIFIED
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                        : h.status === HourEntryStatus.REJECTED
+                        ? 'bg-red-50 text-red-700 border-red-100'
+                        : 'bg-amber-50 text-amber-800 border-amber-100'
+                    }`}>
+                      {h.status}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-4 space-y-6">
+          <div className="bg-stone-50 rounded-[2rem] border border-stone-200 p-6">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-stone-500 mb-2">
+              <Trophy size={14} className="text-amber-500" />
+              {t('hoursFlow.impactInRanking')}
+            </div>
+            <p className="text-sm text-stone-600 mb-3">{t('hoursFlow.impactInRankingDesc')}</p>
+            <div className="text-2xl font-serif text-stone-900 tabular-nums mb-3">
+              {t('hoursFlow.hours', { hours: currentUser.impactHours ?? 0 })}
+            </div>
+            {leaderboardPlace && (
+              <p className="text-sm text-stone-600 mb-3">
+                {t('hoursFlow.yourPlaceInLeaderboard', { rank: leaderboardPlace.rank, total: leaderboardPlace.total })}
+              </p>
+            )}
+            <Link
+              to="/app/leaderboard"
+              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-white border border-stone-200 text-stone-700 text-sm font-medium hover:bg-stone-50 transition-colors"
+            >
+              {t('hoursFlow.seeLeaderboard')}
+              <ChevronRight size={16} />
+            </Link>
+          </div>
+
+          <div className="bg-white rounded-[2rem] border border-stone-200 p-6 shadow-sm">
+            <div className="flex items-center gap-3 text-stone-700">
+              <PlusCircle size={18} className="text-stone-500" />
+              <div className="text-xs font-bold uppercase tracking-widest text-stone-500">{t('hoursFlow.addTitle')}</div>
+            </div>
+
+            <div className="mt-5">
+              <SelectField
+                label={t('hoursFlow.form.opportunity')}
+                options={myOpportunities}
+                value={oppTitle || myOpportunities[0]}
+                onChange={(v) => setOppTitle(v)}
+              />
+              <TextField
+                label={t('hoursFlow.form.date')}
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+              <TextField
+                label={t('hoursFlow.form.hours')}
+                type="number"
+                min={1}
+                max={24}
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+              />
+              <TextAreaField
+                label={t('hoursFlow.form.note')}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t('hoursFlow.form.notePlaceholder')}
+                rows={3}
+              />
+              <Button
+                className="w-full justify-center rounded-2xl"
+                onClick={async () => {
+                  const title = (oppTitle || myOpportunities[0] || '').trim();
+                  const nHours = Number(hours);
+                  if (!title || !date || !Number.isFinite(nHours) || nHours <= 0 || nHours > 24) {
+                    toast.error(t('hoursFlow.errors.invalid'));
+                    return;
+                  }
+                  const opp = opportunities.find(o => o.title === title);
+                  const res = await addHourEntry({
+                    volunteerId: currentUser.id,
+                    opportunityId: opp?.id ?? 'unknown',
+                    opportunityTitle: title,
+                    organizerId: opp?.organizerId ?? 'unknown',
+                    date,
+                    hours: nHours,
+                    note: note.trim() || undefined,
+                    status: HourEntryStatus.PENDING,
+                  });
+                  if ('error' in res) {
+                    toast.error(
+                      getApiErrorMessage(t, res.error, {
+                        VALIDATION: 'hoursFlow.errors.invalid',
+                        UNKNOWN: 'hoursFlow.errors.unknown',
+                      })
+                    );
+                    return;
+                  }
+                  toast.success(t('hoursFlow.submitted'));
+                  setNote('');
+                }}
+              >
+                {t('hoursFlow.submit')}
+              </Button>
+            </div>
+          </div>
+
+          <div className="bg-amber-50 rounded-[2rem] border border-amber-200 p-8">
+            <div className="flex items-center gap-3 text-amber-900">
+              <Award size={18} />
+              <div className="text-xs font-bold uppercase tracking-widest opacity-80">
+                {t('pages.hours.certificateTitle')}
+              </div>
+            </div>
+
+            <p className="mt-4 text-sm text-amber-900/80 leading-relaxed">
+              {t('pages.hours.certificateDesc')}
+            </p>
+
+            <div className="mt-6">
+              <Button
+                variant="primary"
+                onClick={async () => {
+                  const cert = await generateCertificate(new Date().getFullYear().toString());
+                  if (!cert) return;
+                  const content = JSON.stringify(cert, null, 2);
+                  const blob = new Blob([content], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `certificate_${cert.periodLabel}_${cert.id}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  toast.success(t('pages.hours.certificateDemoToast'));
+                }}
+                className="w-full justify-center"
+                disabled={verifiedHours <= 0}
+              >
+                <Download size={18} />
+                {t('pages.hours.certificateCta')}
+              </Button>
+              {verifiedHours <= 0 && (
+                <div className="mt-3 text-xs text-amber-900/70 flex items-center gap-2">
+                  <XCircle size={14} />
+                  {t('hoursFlow.noVerified')}
+                </div>
+              )}
+            </div>
+
+            {certificates.filter(c => c.volunteerId === currentUser.id).length > 0 && (
+              <div className="mt-6 space-y-2">
+                <div className="text-xs font-bold uppercase tracking-widest text-amber-900/60">
+                  {t('hoursFlow.certificates')}
+                </div>
+                {certificates.filter(c => c.volunteerId === currentUser.id).slice(0, 3).map((c) => (
+                  <div key={c.id} className="bg-white/70 border border-amber-100 rounded-2xl p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-serif text-amber-900 truncate">{c.periodLabel}</div>
+                      <div className="text-xs text-amber-900/70 tabular-nums">
+                        {t('hoursFlow.hours', { hours: c.hoursTotal })}
+                      </div>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        const content = JSON.stringify(c, null, 2);
+                        const blob = new Blob([content], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `certificate_${c.periodLabel}_${c.id}.json`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                    >
+                      <Download size={18} />
+                      {t('hoursFlow.download')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </PageContainer>
+  );
+};
+

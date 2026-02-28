@@ -1,0 +1,89 @@
+# Деплой добро.tech на сервер (Docker)
+
+На сервере (Ubuntu с Docker) выполни по шагам.
+
+## 1. Установка Docker Compose (если ещё нет)
+
+```bash
+sudo apt update
+sudo apt install -y docker.io docker-compose-plugin
+sudo systemctl enable docker --now
+sudo usermod -aG docker $USER
+# выйти и зайти по SSH снова, чтобы группа применилась
+```
+
+## 2. Клонирование репозитория
+
+Если код в Git (GitHub/GitLab):
+
+```bash
+cd /opt   # или другую папку
+sudo git clone https://... твой-репо ... volunex
+cd volunex
+```
+
+Если кода в Git нет — залей папку проекта на сервер (scp/rsync) в каталог, например `/opt/volunex`.
+
+## 3. Файл с секретами (.env)
+
+В корне проекта (рядом с `docker-compose.yml`) создай файл `.env`:
+
+```bash
+nano .env
+```
+
+Содержимое (подставь свои значения):
+
+```env
+POSTGRES_PASSWORD=придумай_надёжный_пароль_бд
+JWT_ACCESS_SECRET=длинная_случайная_строка_минимум_32_символа
+JWT_REFRESH_SECRET=другая_длинная_случайная_строка_32_символа
+CORS_ORIGIN=https://dobro.tech
+FRONTEND_URL=https://dobro.tech
+```
+
+Сохрани (Ctrl+O, Enter, Ctrl+X). Не коммить `.env` в Git.
+
+## 4. Запуск
+
+```bash
+sudo docker compose up -d --build
+```
+
+Первый запуск соберёт образы и поднимет Postgres, backend и nginx (фронт). Backend сам выполнит `prisma migrate deploy`.
+
+## 5. Сид (тестовый админ, по желанию)
+
+```bash
+sudo docker compose exec backend npx prisma db seed
+```
+
+После этого будет пользователь admin@volunex.local / admin123 (если в seed так задано).
+
+## 6. Проверка
+
+- Сайт: `http://IP_СЕРВЕРА` (порт 80).
+- После настройки SSL — `https://dobro.tech`.
+
+Логи:
+
+```bash
+sudo docker compose logs -f
+```
+
+Остановка:
+
+```bash
+sudo docker compose down
+```
+
+## 7. SSL (HTTPS)
+
+После того как убедишься, что по HTTP всё открывается, поставь certbot и получи сертификат для dobro.tech:
+
+```bash
+sudo apt install -y certbot
+sudo certbot certonly --standalone -d dobro.tech
+```
+
+Дальше настрой nginx в контейнере или на хосте на использование сертификатов (или проброс 443 в контейнер с уже настроенным SSL).

@@ -1,0 +1,354 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  Injectable,
+} from '@nestjs/common';
+import { ApplicationStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import type { ApplyDto } from './dto/apply.dto';
+import type { UpdateStatusDto } from './dto/update-status.dto';
+import type { ListApplicationsQueryDto } from './dto/list-applications.dto';
+
+/** API-facing Application (matches frontend Application) */
+export interface ApplicationResponse {
+  id: string;
+  opportunityId: string;
+  volunteerId: string;
+  status: string;
+  appliedDate: string;
+  createdAt?: string;
+  method?: string;
+  form?: Record<string, unknown>;
+  volunteerName?: string;
+}
+
+/** API-facing Message (matches frontend Message) */
+export interface MessageResponse {
+  id: string;
+  senderId: string;
+  text: string;
+  timestamp: string;
+  isSystem?: boolean;
+  attachments?: unknown[];
+}
+
+/** API-facing Conversation (matches frontend Conversation) */
+export interface ConversationResponse {
+  id: string;
+  applicationId: string;
+  volunteerId: string;
+  volunteerName: string;
+  volunteerAvatar: string;
+  organizerId: string;
+  organizerName: string;
+  organizerAvatar: string;
+  opportunityId: string;
+  opportunityTitle: string;
+  applicationStatus: string;
+  messages: MessageResponse[];
+  unread: boolean;
+}
+
+function toApplicationResponse(row: {
+  id: string;
+  opportunityId: string;
+  volunteerId: string;
+  status: ApplicationStatus;
+  appliedDate: Date;
+  method: string | null;
+  formPayload: unknown;
+  createdAt: Date | null;
+  volunteer?: { name: string } | null;
+}): ApplicationResponse {
+  return {
+    id: row.id,
+    opportunityId: row.opportunityId,
+    volunteerId: row.volunteerId,
+    status: row.status,
+    appliedDate: row.appliedDate.toISOString().slice(0, 10),
+    createdAt: row.createdAt?.toISOString(),
+    method: row.method ?? undefined,
+    form: (row.formPayload as Record<string, unknown>) ?? undefined,
+    volunteerName: row.volunteer?.name,
+  };
+}
+
+function toMessageResponse(row: {
+  id: string;
+  senderId: string;
+  text: string;
+  isSystem: boolean;
+  createdAt: Date;
+}): MessageResponse {
+  return {
+    id: row.id,
+    senderId: row.senderId,
+    text: row.text,
+    timestamp: row.createdAt.toISOString(),
+    isSystem: row.isSystem || undefined,
+  };
+}
+
+function toConversationResponse(
+  conv: {
+    id: string;
+    applicationId: string;
+    volunteerId: string;
+    organizerId: string;
+    opportunityId: string;
+    application: { status: ApplicationStatus };
+    volunteer: { name: string; avatar: string | null };
+    organizer: { name: string; avatar: string | null };
+    opportunity: { title: string };
+    messages: Array<{ id: string; senderId: string; text: string; isSystem: boolean; createdAt: Date }>;
+  },
+  unread: boolean,
+): ConversationResponse {
+  return {
+    id: conv.id,
+    applicationId: conv.applicationId,
+    volunteerId: conv.volunteerId,
+    volunteerName: conv.volunteer.name,
+    volunteerAvatar: conv.volunteer.avatar ?? '',
+    organizerId: conv.organizerId,
+    organizerName: conv.organizer.name,
+    organizerAvatar: conv.organizer.avatar ?? '',
+    opportunityId: conv.opportunityId,
+    opportunityTitle: conv.opportunity.title,
+    applicationStatus: conv.application.status,
+    messages: conv.messages.map(toMessageResponse),
+    unread,
+  };
+}
+
+@Injectable()
+export class ApplicationsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async apply(volunteerId: string, opportunityId: string, dto: ApplyDto) {
+    const opportunity = await this.prisma.opportunity.findUnique({
+      where: { id: opportunityId },
+      include: { organizer: true },
+    });
+    if (!opportunity) {
+      throw new NotFoundException({ message: 'Opportunity not found', code: 'NOT_FOUND' });
+    }
+    if (opportunity.isHidden) {
+      throw new NotFoundException({ message: 'Opportunity not found', code: 'NOT_FOUND' });
+    }
+    if (opportunity.isClosed) {
+      throw new BadRequestException({
+        message: 'This opportunity is no longer accepting applications',
+        code: 'VALIDATION',
+      });
+    }
+    const existing = await this.prisma.application.findUnique({
+      where: {
+        opportunityId_volunteerId: { opportunityId, volunteerId },
+      },
+    });
+    if (existing) {
+      throw new ConflictException({
+        message: 'You have already applied to this opportunity',
+        code: 'CONFLICT',
+      });
+    }
+
+    const application = await this.prisma.application.create({
+      data: {
+        opportunityId,
+        volunteerId,
+        status: ApplicationStatus.PENDING,
+        appliedDate: new Date(),
+        method: dto.method,
+        formPayload: (dto.form ?? undefined) as object | undefined,
+      },
+      include: { volunteer: { select: { name: true } } },
+    });
+
+    const conversation = await this.prisma.conversation.create({
+      data: {
+        applicationId: application.id,
+        volunteerId,
+        organizerId: opportunity.organizerId,
+        opportunityId,
+      },
+      include: {
+        application: true,
+        volunteer: { select: { name: true, avatar: true } },
+        organizer: { select: { name: true, avatar: true } },
+        opportunity: { select: { title: true } },
+        messages: true,
+      },
+    });
+
+    return {
+      application: toApplicationResponse(application),
+      conversation: toConversationResponse(conversation, false),
+    };
+  }
+
+  async cancel(applicationId: string, userId: string) {
+    const application = await this.prisma.application.findUnique({
+      where: { id: applicationId },
+    });
+    if (!application) {
+      throw new NotFoundException({ message: 'Application not found', code: 'NOT_FOUND' });
+    }
+    if (application.volunteerId !== userId) {
+      throw new ForbiddenException({ message: 'Only the volunteer can cancel this application', code: 'FORBIDDEN' });
+    }
+    if (application.status !== ApplicationStatus.PENDING) {
+      throw new BadRequestException({
+        message: 'Only pending applications can be cancelled',
+        code: 'VALIDATION',
+      });
+    }
+    await this.prisma.application.update({
+      where: { id: applicationId },
+      data: { status: ApplicationStatus.REJECTED },
+    });
+    return { applicationId };
+  }
+
+  async updateStatus(applicationId: string, dto: UpdateStatusDto, userId: string) {
+    const application = await this.prisma.application.findUnique({
+      where: { id: applicationId },
+      include: {
+        opportunity: true,
+        conversation: {
+          include: {
+            volunteer: { select: { name: true, avatar: true } },
+            organizer: { select: { name: true, avatar: true } },
+            opportunity: { select: { title: true } },
+            messages: true,
+            application: true,
+          },
+        },
+      },
+    });
+    if (!application) {
+      throw new NotFoundException({ message: 'Application not found', code: 'NOT_FOUND' });
+    }
+
+    const isOrganizer = application.opportunity.organizerId === userId;
+    const isOrgMember = await this.prisma.orgMember.findUnique({
+      where: {
+        organizationId_userId: {
+          organizationId: application.opportunity.organizationId,
+          userId,
+        },
+      },
+    });
+    if (!isOrganizer && !isOrgMember) {
+      throw new ForbiddenException({
+        message: 'Only the organizer or org member can update this application',
+        code: 'FORBIDDEN',
+      });
+    }
+
+    const from = application.status;
+    const to = dto.status;
+    const validTransitions: [ApplicationStatus, ApplicationStatus][] = [
+      [ApplicationStatus.PENDING, ApplicationStatus.APPROVED],
+      [ApplicationStatus.PENDING, ApplicationStatus.REJECTED],
+      [ApplicationStatus.APPROVED, ApplicationStatus.COMPLETED],
+    ];
+    const valid = validTransitions.some(([a, b]) => a === from && b === to);
+    if (!valid) {
+      throw new BadRequestException({
+        message: `Invalid status transition from ${from} to ${to}`,
+        code: 'VALIDATION',
+      });
+    }
+
+    const statusText: Record<ApplicationStatus, string> = {
+      [ApplicationStatus.APPROVED]: 'Application approved',
+      [ApplicationStatus.REJECTED]: 'Application rejected',
+      [ApplicationStatus.COMPLETED]: 'Application completed',
+      [ApplicationStatus.PENDING]: 'Application pending',
+    };
+    const systemText = statusText[to] ?? `Status changed to ${to}`;
+
+    const convId = application.conversation?.id;
+
+    const [updatedApp, systemMessage] = await this.prisma.$transaction(async (tx) => {
+      const app = await tx.application.update({
+        where: { id: applicationId },
+        data: { status: to },
+        include: { volunteer: { select: { name: true } } },
+      });
+      if (to === ApplicationStatus.APPROVED) {
+        await tx.opportunity.update({
+          where: { id: application.opportunityId },
+          data: { spotsFilled: { increment: 1 } },
+        });
+      }
+      let msg: { id: string; senderId: string; text: string; isSystem: boolean; createdAt: Date } | null = null;
+      if (convId) {
+        msg = await tx.message.create({
+          data: {
+            conversationId: convId,
+            senderId: userId,
+            text: systemText,
+            isSystem: true,
+          },
+        });
+      }
+      return [app, msg] as const;
+    });
+
+    let conversationResponse: ConversationResponse | null = null;
+    if (convId) {
+      const conv = await this.prisma.conversation.findUnique({
+        where: { id: convId },
+        include: {
+          application: true,
+          volunteer: { select: { name: true, avatar: true } },
+          organizer: { select: { name: true, avatar: true } },
+          opportunity: { select: { title: true } },
+          messages: { orderBy: { createdAt: 'asc' } },
+        },
+      });
+      if (conv) {
+        conversationResponse = toConversationResponse(conv, false);
+      }
+    }
+
+    return {
+      application: toApplicationResponse(updatedApp),
+      conversation: conversationResponse!,
+      systemMessage: systemMessage
+        ? toMessageResponse(systemMessage)
+        : { id: '', senderId: userId, text: systemText, timestamp: new Date().toISOString(), isSystem: true },
+    };
+  }
+
+  async list(query: ListApplicationsQueryDto) {
+    const limit = Math.min(query.limit ?? 20, 100);
+    const where: Record<string, unknown> = {};
+    if (query.volunteerId) where.volunteerId = query.volunteerId;
+    if (query.organizerId) {
+      where.opportunity = { organizerId: query.organizerId };
+    }
+    if (query.opportunityId) where.opportunityId = query.opportunityId;
+    if (query.status) where.status = query.status;
+
+    const cursor = query.cursor && query.cursor.trim() ? { id: query.cursor } : undefined;
+    const rows = await this.prisma.application.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: limit + 1,
+      cursor: cursor ?? undefined,
+      include: { volunteer: { select: { name: true } } },
+    });
+
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit).map((r) => toApplicationResponse(r));
+    const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].id : null;
+
+    return { items, nextCursor };
+  }
+}

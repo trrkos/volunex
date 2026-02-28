@@ -1,0 +1,613 @@
+// Volunex Backend — full DB schema (see docs/backend-architecture.md, docs/database-schema-full.md)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============ ENUMS ============
+enum UserRole {
+  GUEST
+  VOLUNTEER
+  ORGANIZER
+  ADMIN
+  MODERATOR
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum OrgMemberRole {
+  OWNER
+  MANAGER
+  RECRUITER
+  CONTENT
+  VIEWER
+}
+
+enum OrgInviteStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum OrgConversationPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum OrgConversationState {
+  OPEN
+  WAITING_VOLUNTEER
+  NEEDS_REVIEW
+  DONE
+}
+
+enum OpportunityType {
+  Event
+  Remote
+  LongTerm
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum ApplicationMethod {
+  ONE_CLICK
+  FORM
+}
+
+enum ReviewTargetType {
+  USER
+  ORGANIZATION
+}
+
+enum OrgVerificationStatus {
+  NOT_SUBMITTED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum ModerationTargetType {
+  USER
+  OPPORTUNITY
+  MESSAGE
+}
+
+enum ModerationReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+enum HourEntryStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum NotificationType {
+  APPLICATION_STATUS_CHANGED
+  NEW_MESSAGE
+  OPPORTUNITY_UPDATE
+  NEW_MODERATION_REPORT
+  SYSTEM
+}
+
+enum AttachmentKind {
+  image
+  file
+}
+
+// ============ MODELS ============
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  role         UserRole
+  status       UserStatus @default(ACTIVE)
+  avatar       String?
+  skills       String[]   @default([])
+  locale       String?
+  impactHours  Int        @default(0) @map("impact_hours")
+  bio          String?
+  city         String?
+  phone        String?
+  telegram     String?
+  settings     Json?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  orgMembersAsMember    OrgMember[]           @relation("OrgMemberUser")
+  orgMembersAsInviter   OrgMember[]           @relation("OrgMemberInvitedBy")
+  orgInvitesCreated     OrgInvite[]           @relation("OrgInviteCreatedBy")
+  orgInvitesAccepted    OrgInvite[]           @relation("OrgInviteAcceptedBy")
+  opportunities         Opportunity[]        @relation("OpportunityOrganizer")
+  applications          Application[]        @relation("ApplicationVolunteer")
+  conversationsAsVol    Conversation[]        @relation("ConversationVolunteer")
+  conversationsAsOrg    Conversation[]       @relation("ConversationOrganizer")
+  conversationReads     ConversationRead[]
+  messages              Message[]
+  reviewsAuthored       Review[]              @relation("ReviewAuthor")
+  orgVerificationReqs   OrgVerificationRequest[] @relation("OrgVerificationUser")
+  moderationReportReporter ModerationReport[] @relation("ModerationReporter")
+  moderationReportAssigned ModerationReport[] @relation("ModerationAssigned")
+  moderationReportHistory ModerationReportHistoryEntry[]
+  hourEntries           HourEntry[]           @relation("HourEntryVolunteer")
+  hourEntriesReviewer    HourEntry[]           @relation("HourEntryOrganizer")
+  certificates          Certificate[]
+  notifications         Notification[]
+  auditEvents           AuditEvent[]
+  refreshTokens         RefreshToken[]
+  passwordResetTokens   PasswordResetToken[]
+
+  @@index([email])
+  @@index([role, status])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([token])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([token])
+  @@map("password_reset_tokens")
+}
+
+model Organization {
+  id            String   @id @default(cuid())
+  name          String
+  type          String?
+  address       String?
+  contactEmail  String?  @map("contact_email")
+  contactPhone  String?  @map("contact_phone")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  members       OrgMember[]
+  invites       OrgInvite[]
+  opportunities Opportunity[]
+  orgConversationAssignments OrgConversationAssignment[]
+  orgConversationMeta        OrgConversationMeta[]
+  orgQuickReplies            OrgQuickReply[]
+  orgVerificationReqs        OrgVerificationRequest[]
+
+  @@map("organizations")
+}
+
+model OrgMember {
+  id              String   @id @default(cuid())
+  organizationId  String   @map("organization_id")
+  userId          String   @map("user_id")
+  role            OrgMemberRole
+  addedAt         DateTime @map("added_at")
+  invitedByUserId String?  @map("invited_by_user_id")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User          @relation("OrgMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy    User?         @relation("OrgMemberInvitedBy", fields: [invitedByUserId], references: [id])
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+  @@map("org_members")
+}
+
+model OrgInvite {
+  id               String         @id @default(cuid())
+  organizationId   String         @map("organization_id")
+  email            String
+  role             OrgMemberRole
+  token            String         @unique
+  status           OrgInviteStatus
+  createdAt        DateTime       @map("created_at")
+  createdByUserId  String         @map("created_by_user_id")
+  acceptedAt       DateTime?      @map("accepted_at")
+  acceptedByUserId String?        @map("accepted_by_user_id")
+  revokedAt        DateTime?      @map("revoked_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation("OrgInviteCreatedBy", fields: [createdByUserId], references: [id])
+  acceptedBy   User?         @relation("OrgInviteAcceptedBy", fields: [acceptedByUserId], references: [id])
+
+  @@index([organizationId, email])
+  @@index([status])
+  @@map("org_invites")
+}
+
+model Opportunity {
+  id               String          @id @default(cuid())
+  title            String
+  organizerId      String          @map("organizer_id")
+  organizationId   String          @map("organization_id")
+  organizationName String?         @map("organization_name")
+  location         String?
+  geoLat           Decimal?        @map("geo_lat") @db.Decimal(10, 7)
+  geoLng           Decimal?        @map("geo_lng") @db.Decimal(10, 7)
+  date             String
+  type             OpportunityType
+  description      String
+  imageUrl         String?         @map("image_url")
+  category         String
+  spotsTotal       Int             @map("spots_total")
+  spotsFilled      Int             @default(0) @map("spots_filled")
+  tags             String[]       @default([])
+  createdAt        DateTime?       @map("created_at")
+  updatedAt        DateTime?       @map("updated_at")
+  isArchived       Boolean?         @default(false) @map("is_archived")
+  archivedAt       DateTime?       @map("archived_at")
+  isClosed         Boolean?        @default(false) @map("is_closed")
+  closedAt         DateTime?       @map("closed_at")
+  isHidden         Boolean?        @default(false) @map("is_hidden")
+  hiddenReason     String?         @map("hidden_reason")
+  hiddenAt         DateTime?       @map("hidden_at")
+
+  organizer     User          @relation("OpportunityOrganizer", fields: [organizerId], references: [id])
+  organization  Organization  @relation(fields: [organizationId], references: [id])
+  applications  Application[]
+  conversations Conversation[]
+  hourEntries   HourEntry[]
+  reviews       Review[]
+
+  @@index([organizerId])
+  @@index([organizationId])
+  @@index([category, date])
+  @@index([isHidden, isClosed, isArchived])
+  @@map("opportunities")
+}
+
+model Application {
+  id             String            @id @default(cuid())
+  opportunityId  String            @map("opportunity_id")
+  volunteerId    String            @map("volunteer_id")
+  status         ApplicationStatus
+  appliedDate    DateTime          @map("applied_date")
+  method         ApplicationMethod?
+  formPayload    Json?             @map("form_payload")
+  createdAt      DateTime?         @map("created_at")
+
+  opportunity  Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  volunteer    User          @relation("ApplicationVolunteer", fields: [volunteerId], references: [id], onDelete: Cascade)
+  conversation Conversation?
+
+  @@unique([opportunityId, volunteerId])
+  @@index([opportunityId])
+  @@index([volunteerId])
+  @@index([status])
+  @@map("applications")
+}
+
+model Conversation {
+  id             String   @id @default(cuid())
+  applicationId  String   @unique @map("application_id")
+  volunteerId    String   @map("volunteer_id")
+  organizerId    String   @map("organizer_id")
+  opportunityId  String   @map("opportunity_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  volunteer     User        @relation("ConversationVolunteer", fields: [volunteerId], references: [id])
+  organizer     User        @relation("ConversationOrganizer", fields: [organizerId], references: [id])
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id])
+  reads         ConversationRead[]
+  messages      Message[]
+  orgAssignment OrgConversationAssignment?
+  orgMeta       OrgConversationMeta?
+
+  @@index([volunteerId])
+  @@index([organizerId])
+  @@index([opportunityId])
+  @@map("conversations")
+}
+
+model ConversationRead {
+  conversationId String   @map("conversation_id")
+  userId         String   @map("user_id")
+  readAt         DateTime @map("read_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@map("conversation_reads")
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String   @map("conversation_id")
+  senderId       String   @map("sender_id")
+  text           String
+  isSystem       Boolean  @default(false) @map("is_system")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id])
+  attachments  Attachment[] @relation("MessageAttachments")
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model Attachment {
+  id         String         @id @default(cuid())
+  entityType String         @map("entity_type")
+  entityId   String         @map("entity_id")
+  kind       AttachmentKind
+  name       String
+  mimeType   String         @map("mime_type")
+  size       Int
+  url        String
+  createdAt  DateTime?      @default(now()) @map("created_at")
+
+  messageId String?  @map("message_id")
+  message   Message? @relation("MessageAttachments", fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([entityType, entityId])
+  @@index([messageId])
+  @@map("attachments")
+}
+
+model OrgConversationAssignment {
+  id                String                   @id @default(cuid())
+  organizationId    String                   @map("organization_id")
+  conversationId    String                   @unique @map("conversation_id")
+  assignedToUserId  String?                  @map("assigned_to_user_id")
+  assignedByUserId  String                   @map("assigned_by_user_id")
+  assignedAt        DateTime                 @map("assigned_at")
+  slaDueAt          DateTime?                @map("sla_due_at")
+  priority          OrgConversationPriority?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("org_conversation_assignments")
+}
+
+model OrgConversationMeta {
+  id                String               @id @default(cuid())
+  organizationId    String               @map("organization_id")
+  conversationId    String               @unique @map("conversation_id")
+  state             OrgConversationState
+  internalNote      String?              @map("internal_note")
+  updatedAt         DateTime             @map("updated_at")
+  updatedByUserId   String               @map("updated_by_user_id")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@map("org_conversation_meta")
+}
+
+model OrgQuickReply {
+  id               String   @id @default(cuid())
+  organizationId   String   @map("organization_id")
+  title            String
+  text             String
+  createdByUserId  String   @map("created_by_user_id")
+  createdAt        DateTime @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("org_quick_replies")
+}
+
+model Review {
+  id             String           @id @default(cuid())
+  authorId       String           @map("author_id")
+  targetId       String           @map("target_id")
+  targetType     ReviewTargetType @map("target_type")
+  opportunityId  String           @map("opportunity_id")
+  rating         Int
+  text           String?
+  createdAt      DateTime         @map("created_at")
+
+  author      User        @relation("ReviewAuthor", fields: [authorId], references: [id])
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id])
+
+  @@index([targetId, targetType])
+  @@index([opportunityId])
+  @@index([authorId])
+  @@map("reviews")
+}
+
+model OrgVerificationRequest {
+  id             String                @id @default(cuid())
+  orgUserId      String                @map("org_user_id")
+  organizationId String?               @map("organization_id")
+  orgName        String                @map("org_name")
+  website        String?
+  inn            String?
+  contactName    String                @map("contact_name")
+  contactEmail   String                @map("contact_email")
+  contactPhone   String?               @map("contact_phone")
+  status         OrgVerificationStatus
+  submittedAt    DateTime?             @map("submitted_at")
+  updatedAt      DateTime              @map("updated_at")
+  reviewerNote   String?               @map("reviewer_note")
+
+  orgUser      User          @relation("OrgVerificationUser", fields: [orgUserId], references: [id])
+  organization Organization? @relation(fields: [organizationId], references: [id])
+
+  @@index([orgUserId])
+  @@index([status])
+  @@map("org_verification_requests")
+}
+
+model ModerationReport {
+  id                String                   @id @default(cuid())
+  status            ModerationReportStatus
+  targetType        ModerationTargetType     @map("target_type")
+  targetId          String                   @map("target_id")
+  targetLabel       String?                  @map("target_label")
+  reason            String
+  details           String?
+  reporterId        String?                  @map("reporter_id")
+  assignedToUserId  String?                  @map("assigned_to_user_id")
+  createdAt         DateTime                 @map("created_at")
+  updatedAt         DateTime                 @map("updated_at")
+  lastActionNote    String?                  @map("last_action_note")
+
+  reporter     User?                     @relation("ModerationReporter", fields: [reporterId], references: [id])
+  assignedTo   User?                     @relation("ModerationAssigned", fields: [assignedToUserId], references: [id])
+  history      ModerationReportHistoryEntry[]
+
+  @@index([status])
+  @@index([targetType])
+  @@index([assignedToUserId])
+  @@index([createdAt])
+  @@map("moderation_reports")
+}
+
+model ModerationReportHistoryEntry {
+  id         String                   @id @default(cuid())
+  reportId   String                   @map("report_id")
+  actorId    String                   @map("actor_id")
+  actorName  String?                  @map("actor_name")
+  action     String
+  fromStatus ModerationReportStatus?  @map("from_status")
+  toStatus   ModerationReportStatus?  @map("to_status")
+  note       String?
+  createdAt  DateTime                 @map("created_at")
+
+  report ModerationReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  actor  User            @relation(fields: [actorId], references: [id])
+
+  @@index([reportId])
+  @@map("moderation_report_history")
+}
+
+model HourEntry {
+  id                String         @id @default(cuid())
+  volunteerId       String         @map("volunteer_id")
+  opportunityId    String         @map("opportunity_id")
+  opportunityTitle String?        @map("opportunity_title")
+  organizerId      String         @map("organizer_id")
+  date             DateTime       @db.Date
+  hours            Decimal        @db.Decimal(5, 2)
+  note             String?
+  status           HourEntryStatus
+  reviewerNote     String?        @map("reviewer_note")
+  createdAt        DateTime       @map("created_at")
+  updatedAt        DateTime       @map("updated_at")
+
+  volunteer   User        @relation("HourEntryVolunteer", fields: [volunteerId], references: [id])
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id])
+  organizer   User        @relation("HourEntryOrganizer", fields: [organizerId], references: [id])
+
+  @@index([volunteerId])
+  @@index([opportunityId])
+  @@index([status])
+  @@index([date])
+  @@map("hour_entries")
+}
+
+model Certificate {
+  id                 String   @id @default(cuid())
+  volunteerId        String   @map("volunteer_id")
+  issuedAt           DateTime @map("issued_at")
+  periodLabel        String   @map("period_label")
+  hoursTotal         Decimal  @map("hours_total") @db.Decimal(8, 2)
+  signedAt           DateTime? @map("signed_at")
+  verifiedByUserId   String?   @map("verified_by_user_id")
+
+  volunteer User @relation(fields: [volunteerId], references: [id])
+
+  @@index([volunteerId])
+  @@map("certificates")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  body      String?
+  link      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, read, createdAt])
+  @@map("notifications")
+}
+
+model AuditEvent {
+  id         String   @id @default(cuid())
+  actorId    String   @map("actor_id")
+  actorRole  UserRole @map("actor_role")
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  details    Json?
+  createdAt  DateTime @map("created_at")
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("audit_events")
+}
+
+model ProductEvent {
+  id         String    @id @default(cuid())
+  name       String
+  actorId    String?   @map("actor_id")
+  actorRole  UserRole? @map("actor_role")
+  occurredAt DateTime  @map("occurred_at")
+  props      Json?
+
+  @@index([name])
+  @@index([occurredAt])
+  @@index([actorId])
+  @@map("product_events")
+}
+
+model PlatformSettings {
+  id                 String   @id @default(cuid())
+  categories         String[] @default([])
+  maxFilesPerUpload  Int      @map("max_files_per_upload")
+  maxUploadSizeBytes Int      @map("max_upload_size_bytes")
+  allowedMimeTypes   String[] @map("allowed_mime_types")
+  moderationSettings Json?    @map("moderation_settings")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}

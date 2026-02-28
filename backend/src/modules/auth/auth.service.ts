@@ -1,0 +1,287 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Optional,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { UserRole, UserStatus } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
+import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
+import type { RegisterDto } from './dto/register.dto';
+import type { LoginDto } from './dto/login.dto';
+import type { PasswordResetMailer } from './password-reset-mailer.interface';
+import { PASSWORD_RESET_MAILER } from './password-reset-mailer.interface';
+
+const REFRESH_TOKEN_BYTES = 32;
+const SALT_ROUNDS = 10;
+const ALLOWED_REGISTER_ROLES: UserRole[] = [UserRole.VOLUNTEER, UserRole.ORGANIZER];
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  status: UserStatus;
+  avatar: string | null;
+  skills: string[];
+  locale: string | null;
+  impactHours: number;
+  bio: string | null;
+  city: string | null;
+  phone: string | null;
+  telegram: string | null;
+  settings: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AuthTokens {
+  user: AuthUser;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: string;
+}
+
+function toAuthUser(row: {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  status: UserStatus;
+  avatar?: string | null;
+  skills?: string[] | null;
+  locale?: string | null;
+  impactHours?: number | null;
+  bio?: string | null;
+  city?: string | null;
+  phone?: string | null;
+  telegram?: string | null;
+  settings?: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+}): AuthUser {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    status: row.status,
+    avatar: row.avatar ?? null,
+    skills: Array.isArray(row.skills) ? row.skills : [],
+    locale: row.locale ?? null,
+    impactHours: typeof row.impactHours === 'number' ? row.impactHours : 0,
+    bio: row.bio ?? null,
+    city: row.city ?? null,
+    phone: row.phone ?? null,
+    telegram: row.telegram ?? null,
+    settings: row.settings ?? null,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+    private readonly config: ConfigService,
+    private readonly redis: RedisService,
+    @Optional()
+    @Inject(PASSWORD_RESET_MAILER)
+    private readonly passwordResetMailer: PasswordResetMailer | null,
+  ) {}
+
+  async register(dto: RegisterDto): Promise<AuthTokens> {
+    if (!ALLOWED_REGISTER_ROLES.includes(dto.role)) {
+      throw new ForbiddenException({ message: 'Invalid role for registration', code: 'FORBIDDEN' });
+    }
+    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    if (existing) {
+      throw new ConflictException({ message: 'Email already registered', code: 'CONFLICT' });
+    }
+    const passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        passwordHash,
+        name: dto.name,
+        role: dto.role,
+        status: UserStatus.ACTIVE,
+      },
+    });
+    const tokens = await this.issueTokens(user);
+    return tokens;
+  }
+
+  async login(dto: LoginDto): Promise<AuthTokens> {
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    if (!user) {
+      throw new UnauthorizedException({ message: 'Invalid email or password', code: 'UNAUTHORIZED' });
+    }
+    const ok = await bcrypt.compare(dto.password, user.passwordHash);
+    if (!ok) {
+      throw new UnauthorizedException({ message: 'Invalid email or password', code: 'UNAUTHORIZED' });
+    }
+    if (user.status !== UserStatus.ACTIVE) {
+      throw new ForbiddenException({
+        message: 'Account is suspended or deleted',
+        code: 'FORBIDDEN',
+      });
+    }
+    return this.issueTokens(user);
+  }
+
+  async refresh(refreshToken: string): Promise<AuthTokens> {
+    type UserForTokens = {
+      id: string; email: string; name: string; role: UserRole; status: UserStatus;
+      avatar: string | null; skills: string[]; locale: string | null; impactHours: number;
+      bio: string | null; city: string | null; phone: string | null; telegram: string | null;
+      settings: unknown; createdAt: Date; updatedAt: Date;
+    };
+    let user: UserForTokens | null = null;
+
+    if (this.redis.isEnabled) {
+      const userId = await this.redis.get(`refresh:${refreshToken}`);
+      if (userId) {
+        user = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true, email: true, name: true, role: true, status: true, avatar: true,
+            skills: true, locale: true, impactHours: true, bio: true, city: true,
+            phone: true, telegram: true, settings: true, createdAt: true, updatedAt: true,
+          },
+        });
+        await this.redis.del(`refresh:${refreshToken}`);
+      }
+    }
+
+    if (!user) {
+      const row = await this.prisma.refreshToken.findUnique({
+        where: { token: refreshToken },
+        include: { user: true },
+      });
+      if (!row || row.expiresAt < new Date()) {
+        throw new UnauthorizedException({ message: 'Invalid or expired refresh token', code: 'UNAUTHORIZED' });
+      }
+      user = row.user as UserForTokens;
+      await this.prisma.refreshToken.delete({ where: { id: row.id } });
+    }
+
+    return this.issueTokens(user as NonNullable<typeof user>);
+  }
+
+  private async issueTokens(user: {
+    id: string;
+    email: string;
+    name: string;
+    role: UserRole;
+    status: UserStatus;
+    avatar: string | null;
+    skills: string[];
+    locale: string | null;
+    impactHours: number;
+    bio: string | null;
+    city: string | null;
+    phone: string | null;
+    telegram: string | null;
+    settings: unknown;
+    createdAt: Date;
+    updatedAt: Date;
+  }): Promise<AuthTokens> {
+    const getEnv = (key: string, fallback: string) =>
+      (this.config?.get?.(key) ?? process.env[key] ?? fallback) as string;
+    const expiresIn = getEnv('JWT_ACCESS_TTL', '15m');
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role as UserRole,
+      status: user.status as UserStatus,
+    };
+    const accessToken = this.jwt.sign(
+      payload,
+      { expiresIn } as import('@nestjs/jwt').JwtSignOptions,
+    );
+    const refreshTtl = getEnv('JWT_REFRESH_TTL', '7d');
+    const refreshExpires = this.parseTtlToDate(refreshTtl);
+    const refreshToken = randomBytes(REFRESH_TOKEN_BYTES).toString('hex');
+    await this.prisma.refreshToken.create({
+      data: {
+        userId: user.id,
+        token: refreshToken,
+        expiresAt: refreshExpires,
+      },
+    });
+    const refreshTtlSeconds = Math.max(1, Math.floor((refreshExpires.getTime() - Date.now()) / 1000));
+    if (this.redis.isEnabled) {
+      await this.redis.setex(`refresh:${refreshToken}`, refreshTtlSeconds, user.id);
+    }
+    return {
+      user: toAuthUser(user),
+      accessToken,
+      refreshToken,
+      expiresIn,
+    };
+  }
+
+  private static readonly PASSWORD_RESET_TOKEN_BYTES = 32;
+  private static readonly PASSWORD_RESET_EXPIRES_HOURS = 1;
+
+  async requestPasswordReset(email: string): Promise<{ sent: true }> {
+    const normalized = email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({ where: { email: normalized } });
+    if (!user) return { sent: true };
+
+    const token = randomBytes(AuthService.PASSWORD_RESET_TOKEN_BYTES).toString('hex');
+    const expiresAt = new Date(Date.now() + AuthService.PASSWORD_RESET_EXPIRES_HOURS * 60 * 60 * 1000);
+    await this.prisma.passwordResetToken.create({
+      data: { userId: user.id, token, expiresAt },
+    });
+    const base = (this.config?.get?.('FRONTEND_URL') ?? process.env.FRONTEND_URL ?? 'http://localhost:3000').toString().replace(/\/+$/, '');
+    const resetLink = `${base}/reset-password?token=${token}`;
+    if (this.passwordResetMailer) {
+      await this.passwordResetMailer.sendPasswordResetEmail(user.email, resetLink);
+    }
+    return { sent: true };
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<{ ok: true }> {
+    const row = await this.prisma.passwordResetToken.findUnique({ where: { token } });
+    if (!row || row.expiresAt < new Date()) {
+      throw new UnauthorizedException({ message: 'Invalid or expired reset token', code: 'UNAUTHORIZED' });
+    }
+    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: row.userId }, data: { passwordHash } }),
+      this.prisma.passwordResetToken.deleteMany({ where: { userId: row.userId } }),
+    ]);
+    return { ok: true };
+  }
+
+  private ttlToSeconds(ttl: string): number {
+    const m = ttl.match(/^(\d+)([smhd])$/);
+    if (!m) return 900;
+    const n = Number(m[1]);
+    const unit = m[2];
+    return unit === 's' ? n : unit === 'm' ? n * 60 : unit === 'h' ? n * 3600 : n * 86400;
+  }
+
+  private parseTtlToDate(ttl: string): Date {
+    const m = ttl.match(/^(\d+)([smhd])$/);
+    if (!m) return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const n = Number(m[1]);
+    const unit = m[2];
+    const ms =
+      unit === 's' ? n * 1000
+      : unit === 'm' ? n * 60 * 1000
+      : unit === 'h' ? n * 60 * 60 * 1000
+      : n * 24 * 60 * 60 * 1000;
+    return new Date(Date.now() + ms);
+  }
+}

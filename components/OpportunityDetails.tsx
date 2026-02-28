@@ -1,0 +1,336 @@
+import React, { useMemo, useState } from 'react';
+import { useNavigate, useParams, Link } from 'react-router-dom';
+import { MapPin, Calendar, Users, ArrowLeft, ArrowRight, Star, CheckCircle2, ChevronRight, Flag } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useAppStore } from '../store';
+import { PageContainer } from './ui/Layouts';
+import { Button, EmptyState, toast } from './ui';
+import { getApiErrorMessage } from '../utils/apiError';
+import { ApplicationStatus, ReviewTargetType, UserRole } from '../types';
+import { getVolunteerOpportunityMatch } from '../utils/matching';
+
+export const OpportunityDetailsPage: React.FC = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+  const { opportunities, currentUser, applications, applyToOpportunity, reviews } = useAppStore();
+  const [reportOpen, setReportOpen] = useState(false);
+
+  const opportunity = useMemo(() => opportunities.find((o) => o.id === id), [opportunities, id]);
+  const myApplication = useMemo(() => {
+    if (!currentUser || !opportunity) return null;
+    return applications.find((a) => a.opportunityId === opportunity.id && a.volunteerId === currentUser.id) ?? null;
+  }, [applications, currentUser, opportunity]);
+  const myApplied = !!myApplication;
+  const myStatusLabel = myApplication
+    ? {
+        [ApplicationStatus.PENDING]: t('opportunities.status.pending'),
+        [ApplicationStatus.APPROVED]: t('opportunities.status.approved'),
+        [ApplicationStatus.REJECTED]: t('opportunities.status.rejected'),
+        [ApplicationStatus.COMPLETED]: t('opportunities.status.completed'),
+      }[myApplication.status]
+    : null;
+
+  const organizerReviews = useMemo(() => {
+    if (!opportunity) return [];
+    return reviews.filter(
+      (r) => r.targetId === opportunity.organizerId && r.targetType === ReviewTargetType.ORGANIZATION
+    );
+  }, [opportunity, reviews]);
+
+  const organizerAvg = useMemo(() => {
+    if (!organizerReviews.length) return 0;
+    const sum = organizerReviews.reduce((acc, r) => acc + r.rating, 0);
+    return Math.round((sum / organizerReviews.length) * 10) / 10;
+  }, [organizerReviews]);
+
+  const renderStars = (rating: number) => (
+    <div className="flex items-center gap-1">
+      {[1, 2, 3, 4, 5].map((value) => (
+        <Star key={value} size={14} className={value <= rating ? 'text-amber-500' : 'text-stone-300'} />
+      ))}
+    </div>
+  );
+
+  if (!opportunity) {
+    return (
+      <PageContainer>
+        <EmptyState
+          title={t('details.notFoundTitle')}
+          description={t('details.notFoundDesc')}
+          action={
+            <Button variant="secondary" onClick={() => navigate('/opportunities')}>
+              <ArrowLeft size={18} />
+              {t('details.backToCatalog')}
+            </Button>
+          }
+        />
+      </PageContainer>
+    );
+  }
+
+  const canSeeHidden = currentUser?.role === UserRole.ADMIN || currentUser?.id === opportunity.organizerId;
+  if (opportunity.isHidden && !canSeeHidden) {
+    return (
+      <PageContainer>
+        <EmptyState
+          title={t('common.accessDenied')}
+          description={t('details.hiddenDesc')}
+          action={
+            <Button variant="secondary" onClick={() => navigate('/opportunities')}>
+              <ArrowLeft size={18} />
+              {t('details.backToCatalog')}
+            </Button>
+          }
+        />
+      </PageContainer>
+    );
+  }
+
+  const fillPct = Math.min(100, Math.round((opportunity.spotsFilled / opportunity.spotsTotal) * 100));
+  const isClosed = !!opportunity.isClosed;
+
+  const matchResult = useMemo(() => currentUser ? getVolunteerOpportunityMatch(currentUser, opportunity) : null, [currentUser, opportunity]);
+
+  return (
+    <PageContainer className="pb-20">
+      <div className="mb-8">
+        <Button variant="ghost" onClick={() => navigate(-1)} className="px-0 rounded-none text-stone-500 hover:text-stone-900">
+          <ArrowLeft size={16} />
+          {t('common.back')}
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="lg:col-span-7">
+          {opportunity.isHidden && canSeeHidden && (
+            <div className="mb-6 bg-amber-50 border border-amber-100 rounded-[1.75rem] p-5">
+              <div className="text-xs font-bold uppercase tracking-widest text-amber-800">{t('opportunities.badges.hidden')}</div>
+              <div className="mt-2 text-sm text-amber-900">
+                {t('details.hiddenDesc')}
+                {opportunity.hiddenReason ? (
+                  <>
+                    {' '}
+                    <span className="font-semibold">{opportunity.hiddenReason}</span>
+                  </>
+                ) : null}
+              </div>
+              {opportunity.hiddenAt && (
+                <div className="mt-2 text-xs text-amber-800/80 tabular-nums">{new Date(opportunity.hiddenAt).toLocaleString()}</div>
+              )}
+            </div>
+          )}
+          {opportunity.isArchived && canSeeHidden && (
+            <div className="mb-6 bg-stone-50 border border-stone-200 rounded-[1.75rem] p-5">
+              <div className="text-xs font-bold uppercase tracking-widest text-stone-500">{t('opportunities.badges.archived')}</div>
+            </div>
+          )}
+          <div className="bg-white rounded-[2.5rem] border border-stone-200 overflow-hidden shadow-sm">
+            <div className="relative h-[360px] bg-stone-100">
+              <img src={opportunity.imageUrl} alt={opportunity.title} className="w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-stone-950/60 via-transparent to-transparent" />
+              <div className="absolute bottom-0 left-0 right-0 p-8">
+                <div className="flex flex-wrap gap-2 mb-4">
+                  <span className="px-3 py-1.5 bg-white/95 backdrop-blur text-[10px] font-bold uppercase tracking-wider rounded-full border border-white/50 text-stone-900">
+                    {opportunity.category}
+                  </span>
+                </div>
+                <h1 className="text-4xl md:text-6xl font-serif text-white tracking-tight leading-[1]">
+                  {opportunity.title}
+                </h1>
+                <div className="mt-5 flex flex-wrap gap-3 text-sm text-stone-200">
+                  <span className="inline-flex items-center gap-2 bg-white/10 border border-white/10 px-3 py-2 rounded-full">
+                    <MapPin size={16} />
+                    {opportunity.location}
+                  </span>
+                  <span className="inline-flex items-center gap-2 bg-white/10 border border-white/10 px-3 py-2 rounded-full">
+                    <Calendar size={16} />
+                    {opportunity.date}
+                  </span>
+                  <span className="inline-flex items-center gap-2 bg-white/10 border border-white/10 px-3 py-2 rounded-full">
+                    <Users size={16} />
+                    {opportunity.spotsFilled}/{opportunity.spotsTotal}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-8 md:p-10">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
+                {t('details.organizer')}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <div className="text-2xl font-serif text-stone-900">{opportunity.organization}</div>
+                {organizerReviews.length > 0 && (
+                  <div className="flex items-center gap-2 text-xs text-stone-500">
+                    {renderStars(Math.round(organizerAvg))}
+                    <span className="font-semibold text-stone-700 tabular-nums">{organizerAvg}</span>
+                    <span>({organizerReviews.length})</span>
+                  </div>
+                )}
+              </div>
+              <div className="mt-3 flex items-center gap-4">
+                <Link
+                  to={`/profile/${opportunity.organizerId}`}
+                  className="text-xs font-bold uppercase tracking-widest text-amber-700 hover:text-amber-800"
+                >
+                  {t('details.seeOrganizerProfile')}
+                </Link>
+                {currentUser && currentUser.id !== opportunity.organizerId && (
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(true)}
+                    className="text-xs font-bold uppercase tracking-widest text-stone-400 hover:text-stone-600 flex items-center gap-1.5"
+                  >
+                    <Flag size={12} />
+                    {t('reportModal.reportButton')}
+                  </button>
+                )}
+              </div>
+              {reportOpen && (
+                <ReportModal
+                  targetType={ModerationTargetType.OPPORTUNITY}
+                  targetId={opportunity.id}
+                  targetLabel={opportunity.title}
+                  onClose={() => setReportOpen(false)}
+                />
+              )}
+
+              {matchResult && matchResult.score > 0 && (
+                <div className="mt-8 p-5 rounded-[1.75rem] bg-amber-50 border border-amber-100">
+                  <div className="text-xs font-bold uppercase tracking-widest text-amber-800">
+                    {t('match.matchWithProfile')}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                    <span className="text-2xl font-serif text-stone-900 tabular-nums">{matchResult.score}%</span>
+                    <span className="text-sm text-stone-600">{t(matchResult.reasonKey)}</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-8">
+                <h2 className="text-sm font-bold uppercase tracking-widest text-stone-500">
+                  {t('details.aboutTitle')}
+                </h2>
+                <p className="mt-4 text-stone-700 font-light leading-relaxed text-lg">
+                  {opportunity.description}
+                </p>
+              </div>
+
+              {opportunity.tags?.length > 0 && (
+                <div className="mt-8 flex flex-wrap gap-2">
+                  {opportunity.tags.map((tag) => (
+                    <span key={tag} className="px-3 py-1.5 bg-stone-50 border border-stone-200 text-stone-600 rounded-lg text-xs font-medium">
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5">
+          <div className="sticky top-[110px] space-y-6">
+            <div className="bg-white rounded-[2rem] border border-stone-200/80 p-6 shadow-sm shadow-stone-100">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-[11px] font-medium uppercase tracking-widest text-stone-400">
+                  {t('details.teamFill')}
+                </span>
+                <span className="text-sm font-medium text-stone-600 tabular-nums">{fillPct}%</span>
+              </div>
+              <div className="h-2 bg-stone-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-stone-700 transition-[width] duration-500 ease-out"
+                  style={{ width: `${fillPct}%` }}
+                />
+              </div>
+
+              <div className="mt-6 pt-5 border-t border-stone-100">
+                {myApplied ? (
+                  <div className="flex flex-col items-center text-center space-y-4">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50">
+                      <CheckCircle2 className="text-emerald-600" size={18} />
+                    </div>
+                    <p className="font-serif text-base text-stone-800">
+                      {t('details.alreadyApplied')}
+                    </p>
+                    {myStatusLabel && (
+                      <span
+                        className={`text-xs font-medium px-3 py-1.5 rounded-full ${
+                          myApplication?.status === ApplicationStatus.APPROVED
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : myApplication?.status === ApplicationStatus.PENDING
+                              ? 'bg-amber-50 text-amber-700'
+                              : 'bg-stone-100 text-stone-600'
+                        }`}
+                      >
+                        {myStatusLabel}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => navigate('/my-applications')}
+                      className="mt-1 flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50/80 px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-100 hover:border-stone-300 transition-colors"
+                    >
+                      {t('apply.goToMyProjects')}
+                      <ChevronRight size={14} className="text-stone-400" />
+                    </button>
+                  </div>
+                ) : isClosed ? (
+                  <Button disabled className="w-full justify-center bg-stone-100 text-stone-600 border border-stone-200">
+                    {t('details.closed')}
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      onClick={async () => {
+                        if (!currentUser) {
+                          navigate('/login');
+                          return;
+                        }
+                        const res = await applyToOpportunity(opportunity.id);
+                        if ('error' in res) {
+                          toast.error(
+                            getApiErrorMessage(t, res.error, {
+                              CONFLICT: 'apply.errors.alreadyApplied',
+                              UNAUTHORIZED: 'apply.errors.unauthorized',
+                              NOT_FOUND: 'apply.errors.notFound',
+                              UNKNOWN: 'apply.errors.unknown',
+                            })
+                          );
+                          return;
+                        }
+                        toast.success(t('apply.toastApplied'));
+                      }}
+                      className="w-full justify-center"
+                    >
+                      {t('apply.oneClick')}
+                      <ArrowRight size={18} className="opacity-70" />
+                    </Button>
+
+                    <Link to={`/opportunities/${opportunity.id}/apply`}>
+                      <Button variant="secondary" className="w-full justify-center">
+                        {t('apply.openForm')}
+                      </Button>
+                    </Link>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-stone-50 rounded-[2.5rem] border border-stone-200 p-8">
+              <div className="text-xs font-bold uppercase tracking-widest text-stone-500">
+                {t('details.tipTitle')}
+              </div>
+              <p className="mt-3 text-sm text-stone-600 leading-relaxed">
+                {t('details.tipDesc')}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </PageContainer>
+  );
+};
+
