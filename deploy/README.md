@@ -44,6 +44,12 @@ FRONTEND_URL=https://dobro.tech
 
 Сохрани (Ctrl+O, Enter, Ctrl+X). Не коммить `.env` в Git.
 
+- Файл `.env` должен лежать **в той же папке**, что и `docker-compose.yml` (например `/opt/volunex/.env`).
+- Строки без пробелов вокруг `=`: `CORS_ORIGIN=http://45.66.118.144`.
+- Если менял `.env` — перезапусти контейнеры: `docker compose down && docker compose up -d`.
+- Проверить, что бэкенд подхватил переменные:  
+  `docker compose exec backend env | grep -E "CORS_ORIGIN|FRONTEND_URL"` — должны быть твои адреса, иначе запросы с сайта заблокирует CORS.
+
 ## 4. Запуск
 
 ```bash

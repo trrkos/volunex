@@ -30,8 +30,8 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
-      CORS_ORIGIN: ${CORS_ORIGIN:-https://dobro.tech}
-      FRONTEND_URL: ${FRONTEND_URL:-https://dobro.tech}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://45.66.118.144}
+      FRONTEND_URL: ${FRONTEND_URL:-http://45.66.118.144}
     command: sh -c "npx prisma migrate deploy && node dist/main.js"
 
   web:
