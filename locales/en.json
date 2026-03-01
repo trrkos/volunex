@@ -1282,6 +1282,7 @@
     }
   },
   "map": {
+    "placeholder": "A new section will appear here soon.",
     "subtitle": "Find initiatives near you: geolocation, radius, filters, and sorting.",
     "km": "km",
     "remote": "Online",

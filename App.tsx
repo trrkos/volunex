@@ -112,8 +112,8 @@ const VolunteerLeaderboardPage = React.lazy(() =>
 const RecommendationsPage = React.lazy(() =>
   import('./components/Recommendations').then((m) => ({ default: m.RecommendationsPage }))
 );
-const KindMapPage = React.lazy(() =>
-  import('./components/KindMap').then((m) => ({ default: m.KindMapPage }))
+const MapPage = React.lazy(() =>
+  import('./components/MapPage').then((m) => ({ default: m.MapPage }))
 );
 const NotFoundPage = React.lazy(() =>
   import('./components/NotFound').then((m) => ({ default: m.NotFoundPage }))
@@ -220,7 +220,7 @@ const App: React.FC = () => {
                       </RoleRoute>
                     }
                   />
-                  <Route path="/map" element={<KindMapPage />} />
+                  <Route path="/map" element={<MapPage />} />
                   <Route path="/profile/:id" element={<ProfilePublicPage />} />
                   <Route
                     path="/onboarding"
