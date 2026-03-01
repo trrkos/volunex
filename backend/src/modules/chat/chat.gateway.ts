@@ -10,6 +10,7 @@ import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
+import { UserStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -58,6 +59,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     try {
       const payload = this.jwt.verify(token) as { sub?: string };
       if (!payload?.sub) {
+        client.disconnect();
+        return;
+      }
+      const user = await this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { status: true },
+      });
+      if (!user || user.status !== UserStatus.ACTIVE) {
+        this.logger.warn(`Chat connection rejected: user ${payload.sub} not active`);
         client.disconnect();
         return;
       }

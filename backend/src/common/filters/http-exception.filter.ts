@@ -26,7 +26,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
       const response = exception.getResponse();
       const body = typeof response === 'object' ? (response as Record<string, unknown>) : { message: String(response) };
       const rawMsg = body.message;
-      message = Array.isArray(rawMsg) ? rawMsg.join('; ') : (rawMsg as string) || exception.message;
+      const rawMessage = Array.isArray(rawMsg) ? rawMsg.join('; ') : (rawMsg as string) || exception.message;
+      // 429 (rate limit) — не показывать техническое сообщение (ThrottlerException)
+      if (statusCode === HttpStatus.TOO_MANY_REQUESTS) {
+        message = 'Слишком много запросов. Попробуйте позже.';
+      } else {
+        message = rawMessage;
+      }
       code = (body.code as ApiErrorCode) || this.statusToCode(statusCode);
     } else if (exception instanceof Error) {
       this.logger.warn(exception.message, exception.stack);
@@ -54,6 +60,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         return 'NOT_FOUND';
       case HttpStatus.CONFLICT:
         return 'CONFLICT';
+      case HttpStatus.TOO_MANY_REQUESTS:
+        return 'UNKNOWN';
       default:
         return 'UNKNOWN';
     }

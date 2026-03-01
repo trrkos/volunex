@@ -157,7 +157,9 @@ export interface ApiClient {
   listProductEvents: (snapshot: ApiSnapshot, currentUser: User | null, req: ListProductEventsRequest) => Promise<ListProductEventsResult>;
 }
 
+// TODO: При переходе на httpOnly cookies для JWT — добавить CSRF-защиту (csurf или double submit cookie).
 const AUTH_TOKEN_KEY = 'volunex_access_token';
+const REFRESH_TOKEN_KEY = 'volunex_refresh_token';
 let authToken: string | null = null;
 let onUnauthorizedCb: (() => void) | null = null;
 
@@ -180,13 +182,60 @@ function setStoredToken(t: string | null): void {
   }
 }
 
+function setStoredRefreshToken(t: string | null): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (t) localStorage.setItem(REFRESH_TOKEN_KEY, t);
+      else localStorage.removeItem(REFRESH_TOKEN_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function getStoredRefreshToken(): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(REFRESH_TOKEN_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function setAuthToken(t: string | null): void {
   authToken = t;
   setStoredToken(t);
 }
 
+export function setRefreshToken(t: string | null): void {
+  setStoredRefreshToken(t);
+}
+
 export function clearAuthToken(): void {
   setAuthToken(null);
+  setStoredRefreshToken(null);
+}
+
+/** Вызывает POST /auth/logout для инвалидации refresh-токена на сервере, затем очищает токены локально. Не бросает ошибку при падении запроса. */
+export async function logoutFromServer(): Promise<void> {
+  const refreshToken = getStoredRefreshToken();
+  const accessToken =
+    typeof localStorage !== 'undefined' ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
+  try {
+    if (refreshToken && accessToken) {
+      const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+      await fetch(`${baseUrl}/auth/logout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ refreshToken }),
+      });
+    }
+  } catch (e) {
+    console.warn('Logout API call failed:', e);
+  }
+  clearAuthToken();
 }
 
 export function setOnUnauthorized(cb: () => void): void {
@@ -335,12 +384,14 @@ function createHttpClient(): ApiClient {
       const res = await authFetch<LoginResult>('/auth/login', req);
       if (!res?.user) throw new ApiError('Invalid login response (no user)', 'UNKNOWN', { details: res });
       setAuthToken(res.accessToken);
+      setRefreshToken(res.refreshToken ?? null);
       return { ...res, user: mapBackendUser(res.user) };
     },
     register: async (req) => {
       const res = await authFetch<RegisterResult>('/auth/register', req);
       if (!res?.user) throw new ApiError('Invalid register response (no user)', 'UNKNOWN', { details: res });
       setAuthToken(res.accessToken);
+      setRefreshToken(res.refreshToken ?? null);
       return { ...res, user: mapBackendUser(res.user) };
     },
     submitOrgVerification: async (_snapshot, currentUser, req) => rpc<SubmitOrgVerificationResult>('submitOrgVerification', req, currentUser),

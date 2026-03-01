@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -91,6 +92,8 @@ function toAuthUser(row: {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -149,10 +152,12 @@ export class AuthService {
   async login(dto: LoginDto): Promise<AuthTokens> {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (!user) {
+      this.logger.warn(`Failed login attempt for email: ${dto.email}`);
       throw new UnauthorizedException({ message: 'Invalid email or password', code: 'UNAUTHORIZED' });
     }
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) {
+      this.logger.warn(`Failed login attempt for email: ${dto.email}`);
       throw new UnauthorizedException({ message: 'Invalid email or password', code: 'UNAUTHORIZED' });
     }
     if (user.status !== UserStatus.ACTIVE) {
@@ -162,6 +167,7 @@ export class AuthService {
       });
     }
     this.checkWhitelist(user.email);
+    this.logger.log(`Successful login for user: ${user.id}`);
     return this.issueTokens(user);
   }
 
@@ -195,6 +201,7 @@ export class AuthService {
         include: { user: true },
       });
       if (!row || row.expiresAt < new Date()) {
+        this.logger.warn('Invalid or expired refresh token used');
         throw new UnauthorizedException({ message: 'Invalid or expired refresh token', code: 'UNAUTHORIZED' });
       }
       user = row.user as UserForTokens;
@@ -289,6 +296,33 @@ export class AuthService {
       this.prisma.passwordResetToken.deleteMany({ where: { userId: row.userId } }),
     ]);
     return { ok: true };
+  }
+
+  /** Инвалидирует один refresh-токен (только если он принадлежит userId). Не бросает ошибку если токен не найден. */
+  async logout(userId: string, refreshToken: string): Promise<void> {
+    if (this.redis.isEnabled) {
+      const storedUserId = await this.redis.get(`refresh:${refreshToken}`);
+      if (storedUserId === userId) {
+        await this.redis.del(`refresh:${refreshToken}`);
+      }
+    }
+    await this.prisma.refreshToken.deleteMany({
+      where: { token: refreshToken, userId },
+    });
+  }
+
+  /** Выход со всех устройств — удаляет все refresh-токены пользователя. */
+  async logoutAll(userId: string): Promise<void> {
+    if (this.redis.isEnabled) {
+      const rows = await this.prisma.refreshToken.findMany({
+        where: { userId },
+        select: { token: true },
+      });
+      for (const row of rows) {
+        await this.redis.del(`refresh:${row.token}`);
+      }
+    }
+    await this.prisma.refreshToken.deleteMany({ where: { userId } });
   }
 
   private ttlToSeconds(ttl: string): number {

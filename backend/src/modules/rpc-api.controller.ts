@@ -239,9 +239,14 @@ export class RpcApiController {
     @CurrentUser() user: JwtPayloadUser | null,
   ) {
     if (!user) throw new UnauthorizedException({ message: 'Authentication required', code: 'UNAUTHORIZED' });
+    // IDOR fix: volunteer sees only own applications, organizer only own initiatives; admin/moderator may filter by req
+    const volunteerId =
+      user.role === UserRole.VOLUNTEER ? user.id : req.volunteerId;
+    const organizerId =
+      user.role === UserRole.ORGANIZER ? user.id : req.organizerId;
     const result = await this.applications.list({
-      volunteerId: req.volunteerId,
-      organizerId: req.organizerId,
+      volunteerId,
+      organizerId,
       opportunityId: req.opportunityId,
       status: req.status as any,
       limit: req.page?.limit ?? 20,

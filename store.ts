@@ -3,7 +3,7 @@ import { AuditEvent, PlatformSettings, ProductEvent, User, UserRole, UserStatus,
 import { MOCK_USER_VOLUNTEER, MOCK_USER_ORGANIZER, MOCK_USER_ADMIN, MOCK_USER_MODERATOR, OPPORTUNITIES, APPLICATIONS, MOCK_CONVERSATIONS, USERS, ORG_VERIFICATION_REQUESTS, MODERATION_REPORTS, HOUR_ENTRIES, CERTIFICATES, PLATFORM_SETTINGS, ORG_MEMBERS, ORG_INVITES, ORG_CONVERSATION_ASSIGNMENTS, ORG_QUICK_REPLIES, ORG_CONVERSATION_METAS, NOTIFICATIONS, REVIEWS, AUDIT_EVENTS } from './constants';
 import i18n from './i18n';
 import { normalizeLocale } from './i18n';
-import { ApiError, asApiError, clearAuthToken, getApiClient } from './api';
+import { ApiError, asApiError, clearAuthToken, getApiClient, logoutFromServer } from './api';
 import type {
   ListConversationsRequest,
   ListConversationsResult,
@@ -64,7 +64,7 @@ interface AppState {
   // Auth Actions
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string, role: UserRole) => Promise<void>;
-  logout: () => void;
+  logout: () => void | Promise<void>;
   clearError: () => void;
   setLocale: (locale: string) => void;
   requestPasswordReset: (email: string) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
@@ -326,8 +326,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  logout: () => {
-    clearAuthToken();
+  logout: async () => {
+    const api = getApiClient();
+    if (api.mode === 'http') await logoutFromServer();
+    else clearAuthToken();
     set({ currentUser: null });
   },
   clearError: () => set({ authError: null }),
