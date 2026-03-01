@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
-@config "./tailwind.config.ts";
 
 /* Global styles and utilities.
    This file is linked in index.html as /index.css */
