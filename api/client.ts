@@ -253,9 +253,6 @@ function createHttpClient(): ApiClient {
   };
 
   const rpc = async <T>(name: string, body: unknown, currentUser: User | null): Promise<T> => {
-    if (!baseUrl) {
-      throw new ApiError('HTTP mode requires VITE_API_BASE_URL', 'UNKNOWN', { details: { env: 'VITE_API_BASE_URL' } });
-    }
     try {
       const headers: Record<string, string> = {
         'content-type': 'application/json',
@@ -297,9 +294,6 @@ function createHttpClient(): ApiClient {
   };
 
   const authFetch = async <T>(path: string, body: unknown): Promise<T> => {
-    if (!baseUrl) {
-      throw new ApiError('HTTP mode requires VITE_API_BASE_URL', 'UNKNOWN', { details: { env: 'VITE_API_BASE_URL' } });
-    }
     const res = await fetch(`${baseUrl}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
