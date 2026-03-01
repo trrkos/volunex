@@ -6,6 +6,7 @@ import { useAppStore } from '../store';
 import { UserRole } from '../types';
 import { Button, TextField } from './ui';
 import { useTranslation } from 'react-i18next';
+import { validatePassword } from '../utils/password';
 
 // --- Shared Layout for Auth Pages ---
 const AuthLayout: React.FC<{ 
@@ -228,6 +229,7 @@ export const SignupPage: React.FC = () => {
     const [password, setPassword] = useState('');
     const [role, setRole] = useState<UserRole>(UserRole.VOLUNTEER);
     const [acceptedTerms, setAcceptedTerms] = useState(false);
+    const [passwordError, setPasswordError] = useState<string | null>(null);
     
     const { register, isLoading, authError, clearError } = useAppStore();
     const navigate = useNavigate();
@@ -237,7 +239,13 @@ export const SignupPage: React.FC = () => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setPasswordError(null);
         if (!acceptedTerms) return;
+        const pwdErr = validatePassword(password);
+        if (pwdErr) {
+            setPasswordError(t(pwdErr));
+            return;
+        }
         await register(name, email, password, role);
         const store = useAppStore.getState();
         if (store.currentUser) {
@@ -313,14 +321,14 @@ export const SignupPage: React.FC = () => {
                 </div>
 
                 <AnimatePresence>
-                    {authError && (
+                    {(passwordError || authError) && (
                         <motion.div 
                             initial={{ opacity: 0, y: -10 }} 
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -10 }}
                             className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-6 flex items-center gap-2 border border-red-100"
                         >
-                            <AlertCircle size={16} /> {authError}
+                            <AlertCircle size={16} /> {passwordError ?? authError}
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -456,8 +464,9 @@ export const ResetPasswordPage: React.FC = () => {
             setLocalError(t('auth.resetMissingToken'));
             return;
         }
-        if (password.length < 6) {
-            setLocalError(t('auth.passwordMin'));
+        const pwdErr = validatePassword(password);
+        if (pwdErr) {
+            setLocalError(t(pwdErr));
             return;
         }
         if (password !== confirm) {

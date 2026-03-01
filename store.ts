@@ -4,6 +4,7 @@ import { MOCK_USER_VOLUNTEER, MOCK_USER_ORGANIZER, MOCK_USER_ADMIN, MOCK_USER_MO
 import i18n from './i18n';
 import { normalizeLocale } from './i18n';
 import { ApiError, asApiError, clearAuthToken, getApiClient } from './api';
+import { validatePassword, PASSWORD_RULES_KEY } from './utils/password';
 import type {
   ListConversationsRequest,
   ListConversationsResult,
@@ -300,8 +301,9 @@ export const useAppStore = create<AppState>((set, get) => ({
           resolve();
           return;
         }
-        if (password.length < 6) {
-          set({ isLoading: false, authError: 'Пароль должен быть не менее 6 символов' });
+        const pwdError = validatePassword(password);
+        if (pwdError) {
+          set({ isLoading: false, authError: i18n.t(pwdError) });
           resolve();
           return;
         }

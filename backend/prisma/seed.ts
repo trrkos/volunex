@@ -42,7 +42,8 @@ const DEFAULT_MODERATION_SETTINGS = {
 };
 
 const TEST_ADMIN_EMAIL = 'admin@volunex.local';
-const TEST_ADMIN_PASSWORD = 'admin123';
+/** Сложный пароль по умолчанию; смени после первого входа. См. deploy/WHITELIST.md */
+const TEST_ADMIN_PASSWORD = 'VolunexAdmin2026!';
 const SALT_ROUNDS = 10;
 
 async function main() {
