@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  NotFoundException,
   Post,
   ServiceUnavailableException,
   UsePipes,
@@ -29,10 +30,13 @@ export class HealthController {
     }
   }
 
-  /** POST with body validated; used to verify ApiError format (message, code, statusCode). */
+  /** POST with body validated; used to verify ApiError format. Отключён в production. */
   @Post('/health/validate-test')
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   validateTest(@Body() body: TestValidateDto) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new NotFoundException({ message: 'Not found', code: 'NOT_FOUND' });
+    }
     if (!body?.name || String(body.name).trim() === '') {
       throw new BadRequestException({
         message: 'name must be a non-empty string',
