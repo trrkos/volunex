@@ -133,9 +133,7 @@ export function mockResetPassword(req: ResetPasswordRequest): ResetPasswordResul
   const token = (req.token ?? '').trim();
   const password = (req.newPassword ?? '').trim();
   if (!token) throw new ApiError('Validation', 'VALIDATION', { status: 400 });
-  if (password.length < 10 || !/^(?=.*[0-9])(?=.*[a-zA-Zа-яА-ЯёЁ]).{10,}$/.test(password)) {
-    throw new ApiError('Пароль: минимум 10 символов, обязательно буквы и цифры', 'VALIDATION', { status: 400 });
-  }
+  if (password.length < 6) throw new ApiError('Validation', 'VALIDATION', { status: 400 });
   return { ok: true };
 }
 

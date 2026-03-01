@@ -41,9 +41,13 @@ const DEFAULT_MODERATION_SETTINGS = {
   ],
 };
 
-const TEST_ADMIN_EMAIL = 'admin@volunex.local';
-/** Сложный пароль по умолчанию; смени после первого входа. См. deploy/WHITELIST.md */
-const TEST_ADMIN_PASSWORD = 'VolunexAdmin2026!';
+/** Учётки whitelist по ролям: сложные пароли по умолчанию. См. deploy/WHITELIST.md */
+const SEED_USERS: { email: string; password: string; name: string; role: UserRole }[] = [
+  { email: 'admin@volunex.local', password: 'VolunexAdmin2026!', name: 'Test Admin', role: UserRole.ADMIN },
+  { email: 'moderator@volunex.local', password: 'VolunexMod2026!', name: 'Test Moderator', role: UserRole.MODERATOR },
+  { email: 'organizer@volunex.local', password: 'VolunexOrg2026!', name: 'Test Organizer', role: UserRole.ORGANIZER },
+  { email: 'volunteer@volunex.local', password: 'VolunexVol2026!', name: 'Test Volunteer', role: UserRole.VOLUNTEER },
+];
 const SALT_ROUNDS = 10;
 
 async function main() {
@@ -63,27 +67,21 @@ async function main() {
     console.log('PlatformSettings already exists, skipping');
   }
 
-  const existingAdmin = await prisma.user.findUnique({
-    where: { email: TEST_ADMIN_EMAIL },
-  });
-  if (!existingAdmin) {
-    const passwordHash = await bcrypt.hash(TEST_ADMIN_PASSWORD, SALT_ROUNDS);
-    await prisma.user.create({
-      data: {
-        email: TEST_ADMIN_EMAIL,
-        passwordHash,
-        name: 'Test Admin',
-        role: UserRole.ADMIN,
-        status: UserStatus.ACTIVE,
-      },
-    });
-    console.log(`Created test admin: ${TEST_ADMIN_EMAIL} / ${TEST_ADMIN_PASSWORD}`);
-  } else {
-    await prisma.user.update({
-      where: { email: TEST_ADMIN_EMAIL },
-      data: { role: UserRole.ADMIN, status: UserStatus.ACTIVE, name: 'Test Admin' },
-    });
-    console.log(`Updated existing admin ${TEST_ADMIN_EMAIL} to role ADMIN`);
+  for (const { email, password, name, role } of SEED_USERS) {
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (!existing) {
+      const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+      await prisma.user.create({
+        data: { email, passwordHash, name, role, status: UserStatus.ACTIVE },
+      });
+      console.log(`Created ${role}: ${email} / ${password}`);
+    } else {
+      await prisma.user.update({
+        where: { email },
+        data: { role, status: UserStatus.ACTIVE, name },
+      });
+      console.log(`Updated existing ${email} to role ${role}`);
+    }
   }
 }
 
