@@ -102,44 +102,6 @@ const RoleCard = ({ role, current, icon: Icon, title, desc, onSelect }: any) => 
     </button>
 )
 
-const DemoHint = () => (
-    <motion.div 
-        initial={{ opacity: 0, height: 0 }}
-        animate={{ opacity: 1, height: 'auto' }}
-        className="mt-8 p-5 bg-amber-50/50 border border-amber-100 rounded-xl text-stone-600 text-sm relative overflow-hidden"
-    >
-        <div className="absolute top-0 left-0 w-1 h-full bg-amber-300" />
-        <h4 className="font-serif font-bold text-stone-800 mb-2 flex items-center gap-2">
-            <AlertCircle size={16} className="text-amber-500" />
-            Демо доступ
-        </h4>
-        <div className="space-y-1 font-mono text-xs text-stone-500">
-            <p className="flex justify-between">
-                <span>Волонтер (Email):</span> 
-                <span className="text-stone-900 bg-amber-100 px-1 rounded">elena@example.com</span>
-            </p>
-            <p className="flex justify-between">
-                <span>Организатор (Email):</span> 
-                <span className="text-stone-900 bg-amber-100 px-1 rounded">maria@greenearth.org</span>
-            </p>
-            <p className="flex justify-between">
-                <span>Модератор (Email):</span> 
-                <span className="text-stone-900 bg-amber-100 px-1 rounded">moderator@volunex.dev</span>
-            </p>
-            <p className="flex justify-between">
-                <span>Админ (Email):</span> 
-                <span className="text-stone-900 bg-amber-100 px-1 rounded">admin@volunex.dev</span>
-            </p>
-            <div className="h-px bg-amber-200/50 my-2" />
-            <p className="flex justify-between items-center">
-                <span>Пароль:</span> 
-                <span className="text-stone-900 font-bold">Любой &gt; 6 символов</span>
-            </p>
-            <p className="text-[10px] text-right opacity-60">(например: 123456)</p>
-        </div>
-    </motion.div>
-)
-
 // --- Login Page ---
 
 export const LoginPage: React.FC = () => {
@@ -253,8 +215,6 @@ export const LoginPage: React.FC = () => {
                         {t('auth.register')}
                     </Link>
                 </div>
-                
-                <DemoHint />
             </form>
         </AuthLayout>
     );
