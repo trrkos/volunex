@@ -43,7 +43,7 @@ const DEFAULT_MODERATION_SETTINGS = {
 
 /** Учётки whitelist по ролям: сложные пароли по умолчанию. См. deploy/WHITELIST.md */
 const SEED_USERS: { email: string; password: string; name: string; role: UserRole }[] = [
-  { email: 'admin@volunex.local', password: 'VolunexAdmin2026!', name: 'Test Admin', role: UserRole.ADMIN },
+  { email: 'admin@volunex.local', password: 'AdminVolunex2026!', name: 'Test Admin', role: UserRole.ADMIN },
   { email: 'moderator@volunex.local', password: 'VolunexMod2026!', name: 'Test Moderator', role: UserRole.MODERATOR },
   { email: 'organizer@volunex.local', password: 'VolunexOrg2026!', name: 'Test Organizer', role: UserRole.ORGANIZER },
   { email: 'volunteer@volunex.local', password: 'VolunexVol2026!', name: 'Test Volunteer', role: UserRole.VOLUNTEER },

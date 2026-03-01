@@ -15,7 +15,7 @@ Seed (`npx prisma db seed`) создаёт по одной тестовой уч
 
 | Роль         | Email                     | Пароль по умолчанию   |
 |--------------|---------------------------|------------------------|
-| Админ        | admin@volunex.local       | `VolunexAdmin2026!`    |
+| Админ        | admin@volunex.local       | `AdminVolunex2026!`    |
 | Модератор    | moderator@volunex.local   | `VolunexMod2026!`      |
 | Организатор  | organizer@volunex.local   | `VolunexOrg2026!`      |
 | Волонтёр     | volunteer@volunex.local   | `VolunexVol2026!`      |
