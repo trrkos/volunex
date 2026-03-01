@@ -22,6 +22,9 @@ const REFRESH_TOKEN_BYTES = 32;
 const SALT_ROUNDS = 10;
 const ALLOWED_REGISTER_ROLES: UserRole[] = [UserRole.VOLUNTEER, UserRole.ORGANIZER];
 
+/** Сообщение при отказе по whitelist (вход/регистрация отключены). */
+export const WHITELIST_FORBIDDEN_MESSAGE = 'Вход и регистрация временно отключены.';
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -98,10 +101,33 @@ export class AuthService {
     private readonly passwordResetMailer: PasswordResetMailer | null,
   ) {}
 
+  /** По умолчанию true: при пустом WHITELIST_EMAILS вход и регистрация отключены. Чтобы открыть всем — задай WHITELIST_ENABLED=false. */
+  private isWhitelistEnabled(): boolean {
+    return this.config.get<string>('WHITELIST_ENABLED') !== 'false';
+  }
+
+  private getAllowedEmails(): Set<string> {
+    const raw = this.config.get<string>('WHITELIST_EMAILS') ?? '';
+    const list = raw.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+    return new Set(list);
+  }
+
+  private checkWhitelist(email: string): void {
+    if (!this.isWhitelistEnabled()) return;
+    const allowed = this.getAllowedEmails();
+    if (!allowed.has(email.trim().toLowerCase())) {
+      throw new ForbiddenException({
+        message: WHITELIST_FORBIDDEN_MESSAGE,
+        code: 'FORBIDDEN',
+      });
+    }
+  }
+
   async register(dto: RegisterDto): Promise<AuthTokens> {
     if (!ALLOWED_REGISTER_ROLES.includes(dto.role)) {
       throw new ForbiddenException({ message: 'Invalid role for registration', code: 'FORBIDDEN' });
     }
+    this.checkWhitelist(dto.email);
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (existing) {
       throw new ConflictException({ message: 'Email already registered', code: 'CONFLICT' });
@@ -135,6 +161,7 @@ export class AuthService {
         code: 'FORBIDDEN',
       });
     }
+    this.checkWhitelist(user.email);
     return this.issueTokens(user);
   }
 
