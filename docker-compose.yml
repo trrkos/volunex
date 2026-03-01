@@ -32,6 +32,8 @@ services:
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://45.66.118.144}
       FRONTEND_URL: ${FRONTEND_URL:-http://45.66.118.144}
+      WHITELIST_ENABLED: ${WHITELIST_ENABLED:-}
+      WHITELIST_EMAILS: ${WHITELIST_EMAILS:-}
     command: sh -c "npx prisma migrate deploy && node dist/main.js"
 
   web:
