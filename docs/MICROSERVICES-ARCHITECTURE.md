@@ -76,19 +76,22 @@
 
 Глобально: ValidationPipe, HttpExceptionFilter (в т.ч. 429 → «Слишком много запросов. Попробуйте позже.»), CORS из конфига, Helmet.
 
-### События (внутри процесса, EventEmitter2)
+### Observability (логи и метрики)
 
-Брокера сообщений (Redis/RabbitMQ) **нет** — только in-process `@nestjs/event-emitter`. Сейчас используются три события:
+- **Логи:** структурированный JSON (timestamp, level, context, message, requestId). В каждом HTTP-запросе в логи добавляется один и тот же `requestId` (корреляционный id). Runbook: [deploy/RUNBOOK-OBSERVABILITY.md](../../deploy/RUNBOOK-OBSERVABILITY.md) — как смотреть логи, как искать по requestId, как включить debug (`LOG_LEVEL=debug`).
+- **Метрики:** эндпоинты `GET /metrics` (JSON) и `GET /metrics/prometheus` (текст Prometheus). В JSON: `uptimeSeconds`, по каждому маршруту — количество ответов по статусу и латентности (p50, p95). Запросы к самим эндпоинтам метрик в счётчики не попадают.
+
+### События (EventBus: Redis Streams или in-memory)
+
+Используется общий **EventBus** (`backend/src/common/event-bus/`): при наличии `REDIS_URL` события публикуются в **Redis Streams** (по топику: `volunex:events:notification.created`, `volunex:events:chat.message.created`, `volunex:events:audit.event`), один воркер в процессе читает через consumer group и вызывает подписчиков; при отсутствии Redis — in-memory (вызов подписчиков в том же процессе). Идемпотентность: при Redis каждое сообщение обрабатывается один раз (XACK после обработки).
 
 | Событие | Кто шлёт | Кто слушает | Что происходит |
 |--------|----------|-------------|----------------|
-| **notification.created** | NotificationsService после создания уведомления в БД | NotificationsGateway | Пуш в WebSocket комнату пользователя (`notification:new`), чтобы клиент сразу увидел уведомление. |
-| **chat.message.created** | MessagesService после сохранения сообщения в БД | ChatGateway | Рассылка в комнату диалога (`message:new`), чтобы все участники чата получили сообщение в реальном времени. |
-| **audit.event** | ModerationService (смена статуса модерации), OrgVerificationService (смена статуса верификации) | AuditService (подписка в `onModuleInit`) | Запись события в таблицу `AuditEvent` (актор, действие, цель, детали) для админки. |
+| **notification.created** | NotificationsService после создания уведомления в БД | NotificationsGateway | Пуш в WebSocket комнату пользователя (`notification:new`). |
+| **chat.message.created** | MessagesService после сохранения сообщения в БД | ChatGateway | Рассылка в комнату диалога (`message:new`). |
+| **audit.event** | ModerationService, OrgVerificationService | AuditService (подписка в `onModuleInit`) | Запись в таблицу `AuditEvent`. |
 
-Остальные действия (смена роли/статуса пользователя, смена видимости инициативы, настройки платформы и т.д.) пишут в аудит **синхронно** через вызов `AuditService.create()` из RPC/сервисов, без событий. Целевая асинхронная связь через брокер (Часть II) пока не реализована.
-
-**Рекомендация: ввести брокер сообщений.** Плюсы: (1) устойчивость — при падении процесса сообщение не теряется, обработчик дочитает после рестарта; (2) подготовка к микросервисам — при разделении сервисов те же потоки событий пойдут через брокер между приложениями; (3) несколько реплик backend — подписчик получит сообщение ровно один раз (consumer group). Уже есть зависимость на Redis в коде (refresh-токены, health); Redis в production сейчас не поднят в `docker-compose`. Логичный шаг — добавить сервис Redis в compose, завести слой событий через Redis (Redis Streams или Bull/BullMQ): публикация при создании уведомления/сообщения и при эмите audit.event, подписчики те же (NotificationsGateway, ChatGateway, AuditService), но читают из очереди/стрима. Тогда при отказе бэка события не пропадут, а при будущем разбиении на сервисы достаточно перенести воркеры в нужный сервис.
+Остальные действия пишут в аудит **синхронно** через `AuditService.create()`. Для production рекомендуется поднять Redis в `docker-compose` и задать `REDIS_URL`, чтобы события переживали рестарт backend.
 
 ---
 

@@ -31,7 +31,7 @@ export class OpportunitiesController {
     @CurrentUser() user: JwtPayloadUser | null,
   ) {
     const role = (user?.role as UserRole) ?? null;
-    return this.opportunities.findById(id, role);
+    return this.opportunities.findById(id, role, user?.id);
   }
 
   @Post()

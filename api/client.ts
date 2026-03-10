@@ -50,6 +50,8 @@ import type {
   UpdateOrgConversationMetaResult,
   ListOpportunitiesRequest,
   ListOpportunitiesResult,
+  ListRecommendationsRequest,
+  ListRecommendationsResult,
   ListApplicationsRequest,
   ListApplicationsResult,
   ListConversationsRequest,
@@ -149,6 +151,7 @@ export interface ApiClient {
 
   // Lists (backend-ready)
   listOpportunities: (snapshot: ApiSnapshot, currentUser: User | null, req: ListOpportunitiesRequest) => Promise<ListOpportunitiesResult>;
+  listRecommendations: (snapshot: ApiSnapshot, currentUser: User | null, req: ListRecommendationsRequest) => Promise<ListRecommendationsResult>;
   listApplications: (snapshot: ApiSnapshot, currentUser: User | null, req: ListApplicationsRequest) => Promise<ListApplicationsResult>;
   listConversations: (snapshot: ApiSnapshot, currentUser: User | null, req: ListConversationsRequest) => Promise<ListConversationsResult>;
   listAuditEvents: (snapshot: ApiSnapshot, currentUser: User | null, req: ListAuditEventsRequest) => Promise<ListAuditEventsResult>;
@@ -215,6 +218,11 @@ export function clearAuthToken(): void {
   setStoredRefreshToken(null);
 }
 
+/** Returns current access token for authenticated API calls (e.g. export download). */
+export function getAuthToken(): string | null {
+  return authToken !== null ? authToken : getStoredToken();
+}
+
 /** Вызывает POST /auth/logout для инвалидации refresh-токена на сервере, затем очищает токены локально. Не бросает ошибку при падении запроса. */
 export async function logoutFromServer(): Promise<void> {
   const refreshToken = getStoredRefreshToken();
@@ -240,6 +248,48 @@ export async function logoutFromServer(): Promise<void> {
 
 export function setOnUnauthorized(cb: () => void): void {
   onUnauthorizedCb = cb;
+}
+
+/** HTTP only: GET /organizations/my/members. Returns org members and user stubs for the current user's organization. */
+export async function fetchMyOrgMembers(): Promise<{ members: import('../types').OrgMember[]; users: User[] }> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const token = getAuthToken();
+  if (!token) return { members: [], users: [] };
+  const res = await fetch(`${baseUrl}/organizations/my/members`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) {
+    onUnauthorizedCb?.();
+  }
+  if (!res.ok) return { members: [], users: [] };
+  const raw = (await res.json()) as Array<{
+    id: string;
+    organizationId: string;
+    userId: string;
+    role: string;
+    addedAt: string;
+    user?: { id: string; name: string; email: string; avatar?: string | null };
+  }>;
+  const members: import('../types').OrgMember[] = raw.map((r) => ({
+    id: r.id,
+    organizationId: r.organizationId,
+    userId: r.userId,
+    role: r.role as import('../types').OrgMemberRole,
+    addedAt: typeof r.addedAt === 'string' ? r.addedAt : (r.addedAt as unknown as Date)?.toISOString?.() ?? '',
+  }));
+  const users: User[] = raw
+    .filter((r) => r.user)
+    .map((r) => ({
+      id: r.user!.id,
+      name: r.user!.name,
+      email: r.user!.email,
+      role: 'VOLUNTEER' as import('../types').UserRole,
+      status: 'ACTIVE' as import('../types').UserStatus,
+      avatar: r.user!.avatar ?? '',
+      skills: [],
+    }));
+  return { members, users };
 }
 
 function createMockClient(): ApiClient {
@@ -274,6 +324,7 @@ function createMockClient(): ApiClient {
     acceptOrgInvite: async (snapshot, currentUser, req) => mockAcceptOrgInvite(snapshot, currentUser, req),
     updateOrgConversationMeta: async (snapshot, currentUser, req) => mockUpdateOrgConversationMeta(snapshot, currentUser, req),
     listOpportunities: async (snapshot, currentUser, req) => mockListOpportunities(snapshot, currentUser, req),
+    listRecommendations: async (snapshot, currentUser, req) => mockListRecommendations(snapshot, currentUser, req),
     listApplications: async (snapshot, currentUser, req) => mockListApplications(snapshot, currentUser, req),
     listConversations: async (snapshot, currentUser, req) => mockListConversations(snapshot, currentUser, req),
     listAuditEvents: async (snapshot, currentUser, req) => mockListAuditEvents(snapshot, currentUser, req),
@@ -408,6 +459,7 @@ function createHttpClient(): ApiClient {
     acceptOrgInvite: async (_snapshot, currentUser, req) => rpc<AcceptOrgInviteResult>('acceptOrgInvite', req, currentUser),
     updateOrgConversationMeta: async (_snapshot, currentUser, req) => rpc<UpdateOrgConversationMetaResult>('updateOrgConversationMeta', req, currentUser),
     listOpportunities: async (_snapshot, currentUser, req) => rpc<ListOpportunitiesResult>('listOpportunities', req, currentUser),
+    listRecommendations: async (_snapshot, currentUser, req) => rpc<ListRecommendationsResult>('listRecommendations', req, currentUser),
     listApplications: async (_snapshot, currentUser, req) => rpc<ListApplicationsResult>('listApplications', req, currentUser),
     listConversations: async (_snapshot, currentUser, req) => rpc<ListConversationsResult>('listConversations', req, currentUser),
     listAuditEvents: async (_snapshot, currentUser, req) => rpc<ListAuditEventsResult>('listAuditEvents', req, currentUser),

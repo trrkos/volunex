@@ -3,12 +3,15 @@ import { AuditEvent, PlatformSettings, ProductEvent, User, UserRole, UserStatus,
 import { MOCK_USER_VOLUNTEER, MOCK_USER_ORGANIZER, MOCK_USER_ADMIN, MOCK_USER_MODERATOR, OPPORTUNITIES, APPLICATIONS, MOCK_CONVERSATIONS, USERS, ORG_VERIFICATION_REQUESTS, MODERATION_REPORTS, HOUR_ENTRIES, CERTIFICATES, PLATFORM_SETTINGS, ORG_MEMBERS, ORG_INVITES, ORG_CONVERSATION_ASSIGNMENTS, ORG_QUICK_REPLIES, ORG_CONVERSATION_METAS, NOTIFICATIONS, REVIEWS, AUDIT_EVENTS } from './constants';
 import i18n from './i18n';
 import { normalizeLocale } from './i18n';
-import { ApiError, asApiError, clearAuthToken, getApiClient, logoutFromServer } from './api';
+import { ApiError, asApiError, clearAuthToken, fetchMyOrgMembers, getApiClient, logoutFromServer } from './api';
+import { getApiErrorMessage } from './utils/apiError';
 import type {
   ListConversationsRequest,
   ListConversationsResult,
   ListOpportunitiesRequest,
   ListOpportunitiesResult,
+  ListRecommendationsRequest,
+  ListRecommendationsResult,
 } from './api/contracts';
 
 type NotificationPayload = {
@@ -73,6 +76,9 @@ interface AppState {
   // Data Actions
   addOpportunity: (opp: Opportunity) => void;
   listOpportunities: (req: ListOpportunitiesRequest) => Promise<{ ok: true; page: ListOpportunitiesResult } | { ok: false; error: ApiError }>;
+  loadOrganizerOpportunities: () => Promise<void>;
+  loadOrgMembers: () => Promise<void>;
+  listRecommendations: (req: ListRecommendationsRequest) => Promise<{ ok: true; result: ListRecommendationsResult } | { ok: false; error: ApiError }>;
   listConversations: (req: ListConversationsRequest) => Promise<{ ok: true; page: ListConversationsResult } | { ok: false; error: ApiError }>;
   createOpportunity: (opp: Omit<Opportunity, 'id' | 'spotsFilled'>) => Promise<{ ok: true; opportunity: Opportunity } | { ok: false; error: ApiError }>;
   updateOpportunity: (
@@ -228,8 +234,9 @@ export const useAppStore = create<AppState>((set, get) => ({
           isLoading: false,
           authError: null,
         }));
+        if (nextUser.role === UserRole.ORGANIZER) void get().loadOrgMembers();
       } catch (e) {
-        set({ authError: asApiError(e).message ?? 'Ошибка входа', isLoading: false });
+        set({ authError: getApiErrorMessage(i18n.t, asApiError(e)), isLoading: false });
       }
       return;
     }
@@ -288,8 +295,9 @@ export const useAppStore = create<AppState>((set, get) => ({
           isLoading: false,
           authError: null,
         }));
+        if (nextUser.role === UserRole.ORGANIZER) void get().loadOrgMembers();
       } catch (e) {
-        set({ authError: asApiError(e).message ?? 'Ошибка регистрации', isLoading: false });
+        set({ authError: getApiErrorMessage(i18n.t, asApiError(e)), isLoading: false });
       }
       return;
     }
@@ -356,7 +364,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         return { ok: true as const };
       } catch (e) {
         const error = asApiError(e);
-        set({ isLoading: false, authError: error.message });
+        set({ isLoading: false, authError: getApiErrorMessage(i18n.t, error) });
         return { ok: false as const, error };
       }
   },
@@ -370,7 +378,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         return { ok: true as const };
       } catch (e) {
         const error = asApiError(e);
-        set({ isLoading: false, authError: error.message });
+        set({ isLoading: false, authError: getApiErrorMessage(i18n.t, error) });
         return { ok: false as const, error };
       }
   },
@@ -820,6 +828,92 @@ export const useAppStore = create<AppState>((set, get) => ({
           req
         );
         return { ok: true as const, page };
+      } catch (e) {
+        return { ok: false as const, error: asApiError(e) };
+      }
+  },
+
+  loadOrganizerOpportunities: async () => {
+      const snapshot = get();
+      const me = snapshot.currentUser;
+      if (!me || me.role !== UserRole.ORGANIZER) return;
+      const api = getApiClient();
+      try {
+        const page = await api.listOpportunities(
+          {
+            users: snapshot.users,
+            opportunities: snapshot.opportunities,
+            applications: snapshot.applications,
+            conversations: snapshot.conversations,
+            orgMembers: snapshot.orgMembers,
+            orgInvites: snapshot.orgInvites,
+            orgConversationMetas: snapshot.orgConversationMetas,
+            productEvents: snapshot.productEvents,
+            orgVerifications: snapshot.orgVerifications,
+            moderationReports: snapshot.moderationReports,
+            hourEntries: snapshot.hourEntries,
+            certificates: snapshot.certificates,
+            auditEvents: snapshot.auditEvents,
+            platformSettings: snapshot.platformSettings,
+          },
+          me,
+          { organizerId: me.id, page: { limit: 200 } }
+        );
+        const incoming = page.items;
+        set((state) => {
+          const byId = new Map(state.opportunities.map((o) => [o.id, o]));
+          incoming.forEach((o) => byId.set(o.id, o));
+          return { opportunities: [...byId.values()] };
+        });
+      } catch {
+        // ignore
+      }
+  },
+
+  loadOrgMembers: async () => {
+      if (getApiClient().mode !== 'http') return;
+      const me = get().currentUser;
+      if (!me || me.role !== UserRole.ORGANIZER) return;
+      try {
+        const { members, users } = await fetchMyOrgMembers();
+        set((state) => {
+          const usersById = new Map(state.users.map((u) => [u.id, u]));
+          users.forEach((u) => usersById.set(u.id, { ...usersById.get(u.id), ...u }));
+          return {
+            orgMembers: members,
+            users: [...usersById.values()],
+          };
+        });
+      } catch {
+        // ignore
+      }
+  },
+
+  listRecommendations: async (req) => {
+      const api = getApiClient();
+      const snapshot = get();
+      try {
+        const result = await api.listRecommendations(
+          {
+            users: snapshot.users,
+            opportunities: snapshot.opportunities,
+            applications: snapshot.applications,
+            conversations: snapshot.conversations,
+            orgMembers: snapshot.orgMembers,
+            orgInvites: snapshot.orgInvites,
+            orgConversationMetas: snapshot.orgConversationMetas,
+            productEvents: snapshot.productEvents,
+            orgVerifications: snapshot.orgVerifications,
+            moderationReports: snapshot.moderationReports,
+            hourEntries: snapshot.hourEntries,
+            certificates: snapshot.certificates,
+            auditEvents: snapshot.auditEvents,
+            platformSettings: snapshot.platformSettings,
+          },
+          snapshot.currentUser,
+          req,
+        );
+        return { ok: true as const, result };
       } catch (e) {
         return { ok: false as const, error: asApiError(e) };
       }

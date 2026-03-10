@@ -8,6 +8,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, IconButton, Input, SelectField, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
+import type { ApiError } from '../api';
 import { getVolunteerOpportunityMatch } from '../utils/matching';
 
 // --- Helper Components ---
@@ -235,6 +236,7 @@ export const OpportunitiesPage: React.FC = () => {
     const [nextCursor, setNextCursor] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [listError, setListError] = useState<ApiError | null>(null);
     const myApplicationsByOppId = useMemo(() => {
         if (!currentUser) return new Map<string, ApplicationStatus>();
         const pairs = applications
@@ -279,6 +281,7 @@ export const OpportunitiesPage: React.FC = () => {
     }, [activeCategory, resolvedType]);
 
     const loadFirst = async () => {
+        setListError(null);
         setIsLoading(true);
         const res = await listOpportunities({
             q: searchQuery.trim() || undefined,
@@ -288,6 +291,7 @@ export const OpportunitiesPage: React.FC = () => {
         });
         if ('error' in res) {
             toast.error(getApiErrorMessage(t, res.error));
+            setListError(res.error);
             setItems([]);
             setNextCursor(null);
             setIsLoading(false);
@@ -480,16 +484,22 @@ export const OpportunitiesPage: React.FC = () => {
                 <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}>
                   <EmptyState
                     icon={Filter}
-                    title={t('opportunities.emptyTitle')}
-                    description={t('opportunities.emptyDesc')}
+                    title={listError ? getApiErrorMessage(t, listError) : t('opportunities.emptyTitle')}
+                    description={listError ? t('errors.retryHint') : t('opportunities.emptyDesc')}
                     action={
-                      <Button
-                        variant="ghost"
-                        onClick={() => setParams({ cat: 'all', q: '', sort: 'relevance' })}
-                        className="text-amber-600 text-sm font-bold uppercase tracking-wider hover:text-amber-700 border-b-2 border-amber-100 hover:border-amber-400 pb-1 rounded-none px-0"
-                      >
-                        {t('opportunities.resetFilters')}
-                      </Button>
+                      listError ? (
+                        <Button variant="primary" onClick={() => void loadFirst()}>
+                          {t('files.retry')}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          onClick={() => setParams({ cat: 'all', q: '', sort: 'relevance' })}
+                          className="text-amber-600 text-sm font-bold uppercase tracking-wider hover:text-amber-700 border-b-2 border-amber-100 hover:border-amber-400 pb-1 rounded-none px-0"
+                        >
+                          {t('opportunities.resetFilters')}
+                        </Button>
+                      )
                     }
                   />
                 </motion.div>

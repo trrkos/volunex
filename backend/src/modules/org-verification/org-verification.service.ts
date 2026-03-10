@@ -3,10 +3,10 @@ import {
   NotFoundException,
   Injectable,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { OrgVerificationStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AUDIT_EVENT } from '../audit/audit.constants';
+import { EventBusService } from '../../common/event-bus/event-bus.service';
 import type { SubmitOrgVerificationDto } from './dto/submit-org-verification.dto';
 import type { SetOrgVerificationStatusDto } from './dto/set-org-verification-status.dto';
 import type { ListOrgVerificationQueryDto } from './dto/list-org-verification-query.dto';
@@ -78,7 +78,7 @@ async function toRequestResponse(
 export class OrgVerificationService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly eventBus: EventBusService,
   ) {}
 
   async submit(orgUserId: string, dto: SubmitOrgVerificationDto) {
@@ -135,7 +135,7 @@ export class OrgVerificationService {
         updatedAt: new Date(),
       },
     });
-    this.eventEmitter.emit(AUDIT_EVENT, {
+    await this.eventBus.publish(AUDIT_EVENT, {
       actorId: userId,
       actorRole: user.role,
       action: 'ORG_VERIFICATION_SET_STATUS',

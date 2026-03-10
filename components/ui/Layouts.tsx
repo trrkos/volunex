@@ -558,8 +558,8 @@ export const Footer: React.FC = () => {
             <div className="flex flex-col md:flex-row justify-between items-center pt-8 border-t border-white/5 text-xs font-medium tracking-wide text-stone-600">
                 <div>{t('footer.copyright')}</div>
                 <div className="flex gap-6 mt-4 md:mt-0">
-                    <a href="#" className="hover:text-stone-400">{t('footer.privacy')}</a>
-                    <a href="#" className="hover:text-stone-400">{t('footer.terms')}</a>
+                    <Link to="/privacy" className="hover:text-stone-400">{t('footer.privacy')}</Link>
+                    <Link to="/terms" className="hover:text-stone-400">{t('footer.terms')}</Link>
                 </div>
             </div>
         </div>

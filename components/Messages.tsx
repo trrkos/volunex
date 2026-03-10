@@ -4,7 +4,7 @@ import { UserRole, Conversation, Message, ApplicationStatus, Attachment, OrgMemb
 import { Send, CheckCircle, XCircle, Search, ChevronLeft, MoreHorizontal, MessageCircle, Paperclip, Smile, FileText, Image, Loader2, X, Check, AlertTriangle, Clock, Zap, UserCircle2, ExternalLink } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, IconButton, Input, SelectField, TextAreaField, toast } from './ui';
+import { Button, EmptyState, IconButton, Input, SelectField, TextAreaField, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_FILE_CONSTRAINTS, formatBytes, validateFiles } from '../utils/files';
 import { getApiErrorMessage } from '../utils/apiError';
@@ -815,11 +815,14 @@ export const MessagesPage = () => {
                                   );
                                 })}
                               </>
-                            ) : (
-                                <div className="text-center p-8 text-stone-400 text-sm">
-                                    {t('messages.nothingFound')}
+                            ) : !isListLoading ? (
+                                <div className="p-4">
+                                    <EmptyState
+                                        title={t('messages.emptyTitle')}
+                                        description={t('messages.emptyDesc')}
+                                    />
                                 </div>
-                            )}
+                            ) : null}
 
                             {!isListLoading && nextCursor && filteredConversations.length > 0 && (
                                 <div className="pt-2">

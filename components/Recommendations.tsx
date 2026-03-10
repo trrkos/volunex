@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Info, MapPin, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -6,57 +6,40 @@ import { Link, useNavigate } from 'react-router-dom';
 import { PageContainer } from './ui/Layouts';
 import { Button, EmptyState, toast } from './ui';
 import { useAppStore } from '../store';
-import { getVolunteerOpportunityMatch } from '../utils/matching';
-import type { Opportunity } from '../types';
+import { getApiErrorMessage } from '../utils/apiError';
 import { UserRole } from '../types';
 
 export const RecommendationsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { currentUser, opportunities, listOpportunities } = useAppStore();
+  const { currentUser, listRecommendations } = useAppStore();
+  const [items, setItems] = useState<Array<{ opportunity: { id: string; title: string; organization: string; location: string; category: string; imageUrl: string }; reason: string }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    if (opportunities.length > 0) {
+    if (!currentUser) {
       setLoaded(true);
+      setItems([]);
       return;
     }
     setIsLoading(true);
-    listOpportunities({ page: { limit: 48, cursor: null } })
+    listRecommendations({ limit: 12 })
       .then((res) => {
         if (cancelled) return;
         setLoaded(true);
+        if (res.ok) setItems(res.result.items);
+        else toast.error(getApiErrorMessage(t, res.error));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
       });
     return () => { cancelled = true; };
-  }, [listOpportunities, opportunities.length]);
-
-  const canSee = (o: Opportunity) => {
-    const canSeeHidden = currentUser?.role === UserRole.ADMIN || currentUser?.id === o.organizerId;
-    if (o.isHidden && !canSeeHidden) return false;
-    const canSeeArchived = currentUser?.role === UserRole.ADMIN || currentUser?.id === o.organizerId;
-    if (o.isArchived && !canSeeArchived) return false;
-    return !o.isClosed;
-  };
-
-  const recommended = useMemo(() => {
-    const list = opportunities.filter(canSee);
-    if (!currentUser) return [];
-    return list
-      .map((opp) => ({
-        opp,
-        ...getVolunteerOpportunityMatch(currentUser, opp),
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 12);
-  }, [opportunities, currentUser]);
+  }, [currentUser?.id, listRecommendations, t]);
 
   const isGuest = !currentUser;
-  const showEmpty = loaded && (isGuest || recommended.length === 0);
+  const recommended = items;
 
   const homePath = currentUser?.role === UserRole.ORGANIZER ? '/org' : currentUser?.role === UserRole.VOLUNTEER ? '/app' : '/opportunities';
 
@@ -133,7 +116,7 @@ export const RecommendationsPage: React.FC = () => {
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <AnimatePresence>
-                  {recommended.map(({ opp, score, reasonKey }, index) => (
+                  {recommended.map(({ opportunity: opp, reason: reasonKey }, index) => (
                     <motion.article
                       key={opp.id}
                       initial={{ opacity: 0, y: 16 }}
@@ -152,9 +135,6 @@ export const RecommendationsPage: React.FC = () => {
                         <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
                           <span className="px-2.5 py-1 bg-white/95 backdrop-blur text-[10px] font-bold text-stone-900 uppercase tracking-wider rounded-full border border-white/50">
                             {opp.category}
-                          </span>
-                          <span className="px-2.5 py-1.5 bg-amber-500 text-white text-[11px] font-bold rounded-full shadow-sm tabular-nums">
-                            {score}%
                           </span>
                         </div>
                       </div>

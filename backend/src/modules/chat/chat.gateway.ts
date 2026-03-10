@@ -5,13 +5,13 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
-import { OnEvent } from '@nestjs/event-emitter';
 import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
 import { UserStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { EventBusService } from '../../common/event-bus/event-bus.service';
 
 /**
  * Chat WebSocket (Socket.IO).
@@ -44,7 +44,16 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   constructor(
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
+    private readonly eventBus: EventBusService,
   ) {}
+
+  onModuleInit() {
+    this.eventBus.subscribe('chat.message.created', (payload: unknown) => {
+      const p = payload as { conversationId: string; message: MessageNewPayload };
+      const room = `${ROOM_PREFIX}${p.conversationId}`;
+      this.server.to(room).emit('message:new', p.message);
+    });
+  }
 
   async handleConnection(client: Socket) {
     const token =
@@ -105,11 +114,5 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     if (!userId || !conversationId) return;
     const room = `${ROOM_PREFIX}${conversationId}`;
     client.to(room).emit('typing', { userId, conversationId });
-  }
-
-  @OnEvent('chat.message.created')
-  handleMessageCreated(payload: { conversationId: string; message: MessageNewPayload }) {
-    const room = `${ROOM_PREFIX}${payload.conversationId}`;
-    this.server.to(room).emit('message:new', payload.message);
   }
 }

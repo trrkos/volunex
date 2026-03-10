@@ -111,6 +111,11 @@ export type ListOpportunitiesRequest = {
 };
 export type ListOpportunitiesResult = PageResult<Opportunity>;
 
+export type ListRecommendationsRequest = { limit?: number };
+export type ListRecommendationsResult = {
+  items: Array<{ opportunity: Opportunity; reason: string }>;
+};
+
 export type ListApplicationsRequest = {
   volunteerId?: Id;
   organizerId?: Id;
@@ -215,7 +220,7 @@ export type GenerateCertificateResult = { certificate: Certificate | null };
 
 // --- Opportunities CRUD (organizer/admin) ---
 
-export type CreateOpportunityRequest = Omit<Opportunity, 'id' | 'spotsFilled'>;
+export type CreateOpportunityRequest = Omit<Opportunity, 'id' | 'spotsFilled'> & { organizationId?: string };
 export type CreateOpportunityResult = { opportunity: Opportunity };
 
 export type UpdateOpportunityRequest = { id: Id; patch: Partial<Omit<Opportunity, 'id' | 'organizerId' | 'organization' | 'spotsFilled'>> };

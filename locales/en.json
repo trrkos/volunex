@@ -37,11 +37,14 @@
   "errors": {
     "unauthorized": "Please log in.",
     "forbidden": "You don’t have permission to do that.",
+    "forbiddenTitle": "Access denied",
+    "forbiddenDesc": "You don't have permission to view this page. Go back to home or catalog.",
     "notFound": "Not found.",
     "conflict": "Already done or data conflict.",
     "validation": "Please check your input.",
     "network": "Network error. Please try again.",
-    "unknown": "Something went wrong. Please try again."
+    "unknown": "Something went wrong. Please try again.",
+    "retryHint": "Click Retry to load the data again."
   },
   "nav": {
     "opportunities": "Opportunities",
@@ -112,7 +115,18 @@
       "orgVerification": "Verification",
       "settings": "Settings",
       "audit": "Audit",
-      "analytics": "Analytics"
+      "analytics": "Analytics",
+      "export": "Export"
+    },
+    "export": {
+      "title": "Data export",
+      "subtitle": "Download applications and verified hours for a date range (CSV). Admin only.",
+      "from": "From date",
+      "to": "To date",
+      "downloadApplications": "Download applications (CSV)",
+      "downloadHours": "Download hours (CSV)",
+      "downloaded": "File downloaded",
+      "needApi": "Connect backend (VITE_API_BASE_URL) to use export."
     },
     "cards": {
       "usersTitle": "Users & roles",
@@ -451,6 +465,8 @@
     "acceptTermsHint": "Please accept the terms to continue registration.",
     "termsText": "By registering, I accept",
     "termsLink": "Terms of Service",
+    "termsAnd": "and",
+    "privacyLink": "Privacy Policy",
     "orEmail": "or via Email",
     "socialGoogle": "Google",
     "socialGithub": "GitHub",
@@ -534,7 +550,12 @@
   },
   "createEvent": {
     "createTitle": "Create an initiative",
-    "editTitle": "Edit initiative"
+    "editTitle": "Edit initiative",
+    "saveAsDraft": "Save as draft",
+    "saveDraft": "Save draft",
+    "publish": "Publish",
+    "publishButton": "Publish",
+    "draftSaved": "Draft saved"
   },
   "match": {
     "forYou": "For you",
@@ -644,6 +665,8 @@
     "searchPlaceholder": "Search...",
     "searchAria": "Search conversations",
     "nothingFound": "Nothing found",
+    "emptyTitle": "No conversations",
+    "emptyDesc": "Conversations about your applications and initiatives will appear here.",
     "application": "Application",
     "dialogStart": "Start of conversation",
     "uploading": "Uploading file...",
@@ -865,11 +888,15 @@
   "myProjects": {
     "orgTitle": "My initiatives",
     "orgSubtitle": "Manage events, track stats, and build teams.",
+    "emptyDrafts": "No drafts yet",
+    "emptyArchive": "Archive is empty",
+    "draftBadge": "Draft",
     "volTitle": "My journey",
     "volSubtitle": "Your contribution history. Track applications and achievements.",
     "tabs": {
       "activeWithCount": "Active ({{count}})",
       "drafts": "Drafts",
+      "draftsWithCount": "Drafts ({{count}})",
       "archive": "Archive",
       "current": "Current applications",
       "history": "History",
@@ -913,6 +940,27 @@
     "reviewSend": "Send review",
     "reviewThanks": "Thanks for your review!",
     "reviewRating": "Rating: {{count}}"
+  },
+  "legal": {
+    "termsTitle": "Terms of Service",
+    "termsLastUpdated": "2025-02-28",
+    "termsIntro": "Welcome to Volunex. By using the service, you agree to these terms. We recommend reading them in full.",
+    "termsSection1Title": "1. Use of the service",
+    "termsSection1Body": "The platform is intended to connect volunteers and organizers of voluntary initiatives. You agree to use the service in compliance with the law and not to violate the rights of other users.",
+    "termsSection2Title": "2. Registration and account",
+    "termsSection2Body": "When registering, you provide accurate information. You are responsible for keeping your credentials secure. Sharing account access with third parties is prohibited.",
+    "termsSection3Title": "3. Changes",
+    "termsSection3Body": "We may update these terms. Continued use of the service after changes are published means acceptance of the new terms. We will notify users of material changes.",
+    "privacyTitle": "Privacy Policy",
+    "privacyLastUpdated": "2025-02-28",
+    "privacyIntro": "We care about your privacy. This document describes what data we collect and how we use it to operate the platform.",
+    "privacySection1Title": "1. Data we collect",
+    "privacySection1Body": "When you register and use the service, we process the information you provide: name, email, role, profile details (city, skills, optional contacts), as well as data on applications, participation in initiatives, and in-platform messaging.",
+    "privacySection2Title": "2. Purposes of processing",
+    "privacySection2Body": "Data is used to provide the service: matching opportunities, communication with organizers, tracking hours and certificates, moderation and platform security, and improving the service.",
+    "privacySection3Title": "3. Protection and your rights",
+    "privacySection3Body": "We apply organizational and technical measures to protect your data. You may request access, correction, or deletion of your data by contacting support.",
+    "lastUpdated": "Last updated"
   },
   "footer": {
     "tagline": "A tech platform for people who can’t stay aside. We turn intention into action and chaos into results.",
@@ -1270,7 +1318,12 @@
         "Fits your time and location",
         "High current need for this project",
         "Transparent match percentage"
-      ]
+      ],
+      "reason": {
+        "sameCategory": "In categories you’ve participated in before",
+        "nearYou": "Near your city",
+        "default": "Might be a good fit"
+      }
     },
     "map": {
       "title": "Kindness map",
@@ -1283,6 +1336,7 @@
   },
   "map": {
     "placeholder": "A new section will appear here soon.",
+    "toCatalog": "Go to catalog",
     "subtitle": "Find initiatives near you: geolocation, radius, filters, and sorting.",
     "km": "km",
     "remote": "Online",
@@ -1339,6 +1393,7 @@
     "reviewerNote": "Reviewer note",
     "submit": "Submit for review",
     "submitted": "Request submitted for review",
+    "ctaSubmit": "Submit verification request",
     "inReviewHint": "Review usually takes 1–3 days (demo).",
     "accessDeniedDesc": "Verification is available only for organizers and admins.",
     "errors": {

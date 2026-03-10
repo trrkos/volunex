@@ -1,4 +1,4 @@
-import { IsEnum, IsInt, IsOptional, IsString, IsArray, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, IsArray, IsBoolean, MaxLength, Min } from 'class-validator';
 import { OpportunityType } from '@prisma/client';
 
 export class CreateOpportunityDto {
@@ -19,30 +19,39 @@ export class CreateOpportunityDto {
   @MaxLength(500)
   location?: string;
 
+  @IsOptional()
   @IsString()
-  date!: string;
+  date?: string;
 
+  @IsOptional()
   @IsEnum(OpportunityType)
-  type!: OpportunityType;
+  type?: OpportunityType;
 
+  @IsOptional()
   @IsString()
-  description!: string;
+  description?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(1024)
   imageUrl?: string;
 
+  @IsOptional()
   @IsString()
   @MaxLength(100)
-  category!: string;
+  category?: string;
 
+  @IsOptional()
   @IsInt()
   @Min(1)
-  spotsTotal!: number;
+  spotsTotal?: number;
 
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
   tags?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  isDraft?: boolean;
 }

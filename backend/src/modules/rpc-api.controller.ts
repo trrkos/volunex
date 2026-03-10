@@ -11,6 +11,7 @@ import { OrganizationsService } from './organizations/organizations.service';
 import { UsersService } from './users/users.service';
 import { ModerationService } from './moderation/moderation.service';
 import { OrgVerificationService } from './org-verification/org-verification.service';
+import { RecommendationsService } from './recommendations/recommendations.service';
 import { AdminService } from './admin/admin.service';
 import { AnalyticsService } from './analytics/analytics.service';
 import { AuditService } from './audit/audit.service';
@@ -32,6 +33,7 @@ export class RpcApiController {
     private readonly hours: HoursService,
     private readonly certificates: CertificatesService,
     private readonly orgVerification: OrgVerificationService,
+    private readonly recommendations: RecommendationsService,
     private readonly moderation: ModerationService,
     private readonly audit: AuditService,
     private readonly analytics: AnalyticsService,
@@ -65,6 +67,17 @@ export class RpcApiController {
     return { items: result.items, nextCursor: result.nextCursor, total: result.total };
   }
 
+  @Post('/listRecommendations')
+  async listRecommendations(
+    @Body() req: { limit?: number },
+    @CurrentUser() user: JwtPayloadUser | null,
+  ) {
+    if (!user?.sub) throw new UnauthorizedException({ message: 'Unauthorized', code: 'UNAUTHORIZED' });
+    const limit = Math.min(Math.max(1, req.limit ?? 12), 24);
+    const items = await this.recommendations.list(user.sub, limit);
+    return { items };
+  }
+
   @Post('/createOpportunity')
   async createOpportunity(
     @Body()
@@ -73,13 +86,14 @@ export class RpcApiController {
       organizationId: string;
       organizationName?: string;
       location?: string;
-      date: string;
-      type: string;
-      description: string;
+      date?: string;
+      type?: string;
+      description?: string;
       imageUrl?: string;
-      category: string;
-      spotsTotal: number;
+      category?: string;
+      spotsTotal?: number;
       tags?: string[];
+      isDraft?: boolean;
     },
     @CurrentUser() user: JwtPayloadUser | null,
   ) {
@@ -96,6 +110,7 @@ export class RpcApiController {
       category: req.category,
       spotsTotal: req.spotsTotal,
       tags: req.tags,
+      isDraft: req.isDraft,
     });
     return { opportunity };
   }

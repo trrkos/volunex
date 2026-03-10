@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { 
     Clock, Award, Calendar, CheckCircle, Users, Trophy, 
     Target, Star, Settings, Plus, MapPin, Heart, ChevronRight, 
@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store';
 import { PageContainer } from './ui/Layouts';
-import { ApplicationStatus, UserRole } from '../types';
+import { ApplicationStatus, UserRole, OrgVerificationStatus } from '../types';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button, IconButton } from './ui';
@@ -263,8 +263,12 @@ const TeamMemberCard: React.FC<{ member: TeamMember }> = ({ member }) => (
 const OrganizerDashboard = () => {
     const navigate = useNavigate();
     const { t } = useTranslation();
-    const { applications, opportunities } = useAppStore();
-    const { currentUser } = useAppStore();
+    const { applications, opportunities, orgMembers, users, loadOrgMembers, orgVerifications } = useAppStore();
+    const currentUser = useAppStore((s) => s.currentUser);
+
+    useEffect(() => {
+        if (currentUser?.role === UserRole.ORGANIZER) void loadOrgMembers();
+    }, [currentUser?.id, currentUser?.role, loadOrgMembers]);
 
     const myOpportunityIds = useMemo(() => {
         const uid = currentUser?.id;
@@ -276,12 +280,28 @@ const OrganizerDashboard = () => {
     const incoming = useMemo(() => myApplications.filter(a => a.status === ApplicationStatus.PENDING), [myApplications]);
     const approved = useMemo(() => myApplications.filter(a => a.status === ApplicationStatus.APPROVED), [myApplications]);
 
-    // Mock Team Data
-    const myTeam: TeamMember[] = [
-        { id: 't1', name: 'Анна К.', role: 'Координатор площадки', avatar: '/placeholder.svg', status: 'online' },
-        { id: 't2', name: 'Сергей М.', role: 'Логистика / Склад', avatar: '/placeholder.svg', status: 'busy' },
-        { id: 't3', name: 'Елена В.', role: 'Медиа & PR', avatar: '/placeholder.svg', status: 'offline' },
-    ];
+    const orgId = useMemo(() => orgMembers.find((m) => m.userId === currentUser?.id)?.organizationId ?? null, [currentUser?.id, orgMembers]);
+    const orgVerificationLatest = useMemo(
+        () => orgVerifications.filter((r) => r.orgUserId === currentUser?.id).sort((a, b) => (b.updatedAt > a.updatedAt ? 1 : -1))[0] ?? null,
+        [currentUser?.id, orgVerifications]
+    );
+    const orgVerificationStatus = orgVerificationLatest?.status ?? OrgVerificationStatus.NOT_SUBMITTED;
+    const myTeam: TeamMember[] = useMemo(() => {
+        if (!orgId) return [];
+        return orgMembers
+            .filter((m) => m.organizationId === orgId)
+            .map((m) => {
+                const u = users.find((x) => x.id === m.userId);
+                const roleKey = `orgTeam.roles.${m.role.toLowerCase()}`;
+                return {
+                    id: m.id,
+                    name: u?.name ?? t('orgTeam.unknownUser'),
+                    role: t(roleKey),
+                    avatar: u?.avatar ?? '/placeholder.svg',
+                    status: 'offline' as const,
+                };
+            });
+    }, [orgId, orgMembers, users, t]);
 
     return (
         <PageContainer>
@@ -342,12 +362,37 @@ const OrganizerDashboard = () => {
                              <div className="p-3 bg-amber-200 rounded-2xl text-amber-800"><Star size={24} /></div>
                         </div>
                         <div>
-                            <div className="text-5xl font-serif text-amber-900 mb-1">4.9</div>
+                            <div className="text-5xl font-serif text-amber-900 mb-1">—</div>
                             <div className="text-xs text-amber-800 font-medium uppercase tracking-wide">{t('dashboard.org.stats.trust')}</div>
                         </div>
                      </motion.div>
                 </div>
             </motion.header>
+
+            {/* Org verification status */}
+            <div className="mb-10">
+                <div className="flex flex-wrap items-center justify-between gap-4 p-6 bg-white border border-stone-200 rounded-[2rem] shadow-sm">
+                    <div className="flex items-center gap-3">
+                        <span className="text-sm font-medium text-stone-500">{t('orgVerificationFlow.kicker')}</span>
+                        <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                            orgVerificationStatus === OrgVerificationStatus.APPROVED ? 'bg-emerald-50 text-emerald-700' :
+                            orgVerificationStatus === OrgVerificationStatus.IN_REVIEW ? 'bg-amber-50 text-amber-800' :
+                            orgVerificationStatus === OrgVerificationStatus.REJECTED ? 'bg-red-50 text-red-700' :
+                            'bg-stone-100 text-stone-600'
+                        }`}>
+                            {orgVerificationStatus === OrgVerificationStatus.NOT_SUBMITTED && t('orgVerificationFlow.status.notSubmitted')}
+                            {orgVerificationStatus === OrgVerificationStatus.IN_REVIEW && t('orgVerificationFlow.status.inReview')}
+                            {orgVerificationStatus === OrgVerificationStatus.APPROVED && t('orgVerificationFlow.status.approved')}
+                            {orgVerificationStatus === OrgVerificationStatus.REJECTED && t('orgVerificationFlow.status.rejected')}
+                        </span>
+                    </div>
+                    {(orgVerificationStatus === OrgVerificationStatus.NOT_SUBMITTED || orgVerificationStatus === OrgVerificationStatus.REJECTED) && (
+                        <Button onClick={() => navigate('/org/verification')} variant="primary" className="rounded-xl">
+                            {t('orgVerificationFlow.ctaSubmit')}
+                        </Button>
+                    )}
+                </div>
+            </div>
 
             {/* TEAM MANAGEMENT SECTION */}
             <div className="mb-20">
@@ -361,9 +406,15 @@ const OrganizerDashboard = () => {
                     }
                 />
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {myTeam.map(member => (
-                        <TeamMemberCard key={member.id} member={member} />
-                    ))}
+                    {myTeam.length > 0 ? (
+                        myTeam.map((member) => (
+                            <TeamMemberCard key={member.id} member={member} />
+                        ))
+                    ) : (
+                        <div className="col-span-full md:col-span-3 flex items-center justify-center p-8 border-2 border-dashed border-stone-200 rounded-[2rem] bg-stone-50/50 text-stone-500 text-center">
+                            <p className="text-sm font-medium">{t('orgTeam.noMembers')}</p>
+                        </div>
+                    )}
                     <button type="button" onClick={() => navigate('/org/team')} className="flex items-center justify-center gap-3 p-6 border-2 border-dashed border-stone-200 rounded-[2rem] text-stone-400 hover:text-stone-600 hover:border-stone-400 transition-colors h-full min-h-[100px] bg-stone-50/50">
                         <Plus size={24} />
                         <span className="text-sm font-bold uppercase tracking-wider">{t('dashboard.org.invite')}</span>

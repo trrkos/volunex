@@ -223,10 +223,16 @@ const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, onArchive, onEdit, 
                     <div>
                         <h3 className="text-lg font-serif text-stone-900 mb-1 group-hover:text-amber-700 transition-colors">{item.title}</h3>
                         <div className="flex items-center gap-2 text-xs text-stone-500 mb-4">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            {t('myProjects.active')}
-                            <span className="text-stone-300">|</span>
-                            {t('myProjects.publishedRecently')}
+                            {item.isDraft ? (
+                                <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-medium">{t('myProjects.draftBadge')}</span>
+                            ) : (
+                                <>
+                                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                    {t('myProjects.active')}
+                                    <span className="text-stone-300">|</span>
+                                    {t('myProjects.publishedRecently')}
+                                </>
+                            )}
                         </div>
                     </div>
                     <IconButton aria-label="Меню" variant="ghost" className="text-stone-400 hover:text-stone-900 p-2 hover:bg-stone-50 rounded-lg transition-colors">
@@ -241,11 +247,11 @@ const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, onArchive, onEdit, 
                     </div>
                     <div>
                         <div className="text-xs text-stone-400 uppercase tracking-wider mb-1 flex items-center gap-1"><Eye size={12}/> {t('myProjects.views')}</div>
-                        <div className="text-xl font-serif text-stone-900">1.2k</div>
+                        <div className="text-xl font-serif text-stone-400">—</div>
                     </div>
                     <div>
                         <div className="text-xs text-stone-400 uppercase tracking-wider mb-1">{t('myProjects.conversion')}</div>
-                        <div className="text-xl font-serif text-emerald-600">4.8%</div>
+                        <div className="text-xl font-serif text-stone-400">—</div>
                     </div>
                 </div>
 
@@ -274,9 +280,13 @@ const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, onArchive, onEdit, 
 // --- Main Page Component ---
 
 const MyProjectsPageInternal = () => {
-    const { currentUser, applications, opportunities, cancelApplication, conversations, updateOpportunity, reviews, addReview } = useAppStore();
+    const { currentUser, applications, opportunities, cancelApplication, conversations, updateOpportunity, reviews, addReview, loadOrganizerOpportunities } = useAppStore();
     const [activeTab, setActiveTab] = useState('active');
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (currentUser?.role === UserRole.ORGANIZER) void loadOrganizerOpportunities();
+    }, [currentUser?.id, currentUser?.role, loadOrganizerOpportunities]);
     const { t } = useTranslation();
     
     // UI States
@@ -383,10 +393,12 @@ const MyProjectsPageInternal = () => {
 
     const isOrg = currentUser.role === UserRole.ORGANIZER;
 
+    const activeCount = myInitiatives.filter((o) => !o.isDraft && !o.isArchived).length;
+    const draftsCount = myInitiatives.filter((o) => o.isDraft).length;
     const tabs: ProjectTab[] = isOrg 
         ? [
-            { id: 'active', label: t('myProjects.tabs.activeWithCount', { count: myInitiatives.length }) },
-            { id: 'drafts', label: t('myProjects.tabs.drafts') },
+            { id: 'active', label: t('myProjects.tabs.activeWithCount', { count: activeCount }) },
+            { id: 'drafts', label: draftsCount > 0 ? t('myProjects.tabs.draftsWithCount', { count: draftsCount }) : t('myProjects.tabs.drafts') },
             { id: 'archive', label: t('myProjects.tabs.archive') }
           ]
         : [
@@ -404,9 +416,10 @@ const MyProjectsPageInternal = () => {
     });
 
     const filteredOrganizerItems = myInitiatives.filter((o) => {
-        if (activeTab === 'active') return !o.isArchived;
+        if (activeTab === 'active') return !o.isDraft && !o.isArchived;
+        if (activeTab === 'drafts') return !!o.isDraft;
         if (activeTab === 'archive') return !!o.isArchived;
-        return false; // drafts (v1: not implemented)
+        return false;
     }); 
 
     const dashboardPath = isOrg ? '/org' : '/app';
@@ -468,6 +481,42 @@ const MyProjectsPageInternal = () => {
                                     ) : (
                                         <motion.div layout className="text-center py-20 border-2 border-dashed border-stone-200 rounded-[2rem] bg-white/70">
                                             <p className="text-stone-400 font-serif text-lg">{t('myProjects.emptyOrgActive')}</p>
+                                        </motion.div>
+                                    )
+                                ) : activeTab === 'drafts' ? (
+                                    filteredOrganizerItems.length > 0 ? (
+                                        filteredOrganizerItems.map(item => (
+                                            <OrganizerCard 
+                                                key={item.id} 
+                                                item={item} 
+                                                onArchive={() => handleArchiveInitiative(item.id)}
+                                                onEdit={() => handleEditInitiative(item.id)}
+                                                onManage={() => handleManageInitiative(item.id)}
+                                                onFlow={() => handleFlowInitiative(item.id)}
+                                                onToggleClosed={() => handleToggleClosed(item.id, item.isClosed)}
+                                            />
+                                        ))
+                                    ) : (
+                                        <motion.div layout className="text-center py-20 border-2 border-dashed border-stone-200 rounded-[2rem] bg-white/70">
+                                            <p className="text-stone-400 font-serif text-lg">{t('myProjects.emptyDrafts')}</p>
+                                        </motion.div>
+                                    )
+                                ) : activeTab === 'archive' ? (
+                                    filteredOrganizerItems.length > 0 ? (
+                                        filteredOrganizerItems.map(item => (
+                                            <OrganizerCard 
+                                                key={item.id} 
+                                                item={item} 
+                                                onArchive={() => handleArchiveInitiative(item.id)}
+                                                onEdit={() => handleEditInitiative(item.id)}
+                                                onManage={() => handleManageInitiative(item.id)}
+                                                onFlow={() => handleFlowInitiative(item.id)}
+                                                onToggleClosed={() => handleToggleClosed(item.id, item.isClosed)}
+                                            />
+                                        ))
+                                    ) : (
+                                        <motion.div layout className="text-center py-20 border-2 border-dashed border-stone-200 rounded-[2rem] bg-white/70">
+                                            <p className="text-stone-400 font-serif text-lg">{t('myProjects.emptyArchive')}</p>
                                         </motion.div>
                                     )
                                 ) : (

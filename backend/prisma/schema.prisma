@@ -115,6 +115,19 @@ enum AttachmentKind {
 
 // ============ MODELS ============
 
+model Company {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  settings  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@map("companies")
+}
+
 model User {
   id           String    @id @default(cuid())
   email        String    @unique
@@ -122,6 +135,7 @@ model User {
   name         String
   role         UserRole
   status       UserStatus @default(ACTIVE)
+  companyId    String?    @map("company_id")
   avatar       String?
   skills       String[]   @default([])
   locale       String?
@@ -130,10 +144,12 @@ model User {
   city         String?
   phone        String?
   telegram     String?
-  settings     Json?
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  settings        Json?
+  termsAcceptedAt DateTime? @map("terms_accepted_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
+  company           Company?          @relation(fields: [companyId], references: [id])
   orgMembersAsMember    OrgMember[]           @relation("OrgMemberUser")
   orgMembersAsInviter   OrgMember[]           @relation("OrgMemberInvitedBy")
   orgInvitesCreated     OrgInvite[]           @relation("OrgInviteCreatedBy")
@@ -158,6 +174,7 @@ model User {
   passwordResetTokens   PasswordResetToken[]
 
   @@index([email])
+  @@index([companyId])
   @@index([role, status])
   @@map("users")
 }
@@ -273,6 +290,7 @@ model Opportunity {
   isHidden         Boolean?        @default(false) @map("is_hidden")
   hiddenReason     String?         @map("hidden_reason")
   hiddenAt         DateTime?       @map("hidden_at")
+  isDraft          Boolean?        @default(false) @map("is_draft")
 
   organizer     User          @relation("OpportunityOrganizer", fields: [organizerId], references: [id])
   organization  Organization  @relation(fields: [organizationId], references: [id])

@@ -11,10 +11,11 @@ import { getApiErrorMessage } from '../utils/apiError';
 export const CreateEventPage = () => {
     const navigate = useNavigate();
     const { id } = useParams();
-    const { createOpportunity, updateOpportunity, opportunities, currentUser } = useAppStore();
+    const { createOpportunity, updateOpportunity, opportunities, currentUser, orgMembers } = useAppStore();
     const { t } = useTranslation();
     const editing = Boolean(id);
     const existing = useMemo(() => (editing ? opportunities.find((o) => o.id === id) ?? null : null), [editing, id, opportunities]);
+    const orgId = currentUser ? (orgMembers.find((m) => m.userId === currentUser.id)?.organizationId ?? `org_${currentUser.id}`) : '';
 
     // Form State
     const [title, setTitle] = useState(existing?.title ?? '');
@@ -96,6 +97,7 @@ export const CreateEventPage = () => {
                 category,
                 tags: [category, type],
                 geo,
+                isDraft: false,
             });
             if ('error' in res) {
                 toast.error(getApiErrorMessage(t, res.error));
@@ -108,23 +110,83 @@ export const CreateEventPage = () => {
 
         const res = await createOpportunity({
             organizerId: currentUser?.id || 'org_unknown',
+            organizationId: orgId,
             title: title.trim(),
             organization: currentUser?.name || "Новая Организация",
             location: mappedType === OpportunityType.REMOTE ? (location.trim() || "Онлайн") : location.trim(),
             date: date.trim() || "Скоро",
             type: mappedType,
             description: description.trim(),
-            imageUrl: '/placeholder.svg', // Mock image
+            imageUrl: '/placeholder.svg',
             category,
             spotsTotal: 20,
             tags: [category, type],
-            geo
+            geo,
+            isDraft: false,
         });
         if ('error' in res) {
             toast.error(getApiErrorMessage(t, res.error));
             return;
         }
         toast.success(t('toast.publishedDemo'), { title: t('toast.publishSuccessTitle') });
+        navigate('/my-initiatives');
+    };
+
+    const handleSaveDraft = async () => {
+        if (!title.trim()) {
+            toast.error(t('toast.requiredFields'), { title: t('toast.formCheckTitle') });
+            return;
+        }
+        const typeNormalized = type.trim();
+        const mappedType =
+            typeNormalized === 'Онлайн / Удаленно'
+                ? OpportunityType.REMOTE
+                : typeNormalized === 'Долгосрочный проект'
+                    ? OpportunityType.LONG_TERM
+                    : OpportunityType.EVENT;
+
+        if (editing && existing) {
+            const res = await updateOpportunity(existing.id, {
+                title: title.trim(),
+                description: description.trim(),
+                date: date.trim() || "Скоро",
+                location: mappedType === OpportunityType.REMOTE ? (location.trim() || "Онлайн") : location.trim(),
+                type: mappedType,
+                category,
+                tags: [category, type],
+                geo: undefined,
+                isDraft: true,
+            });
+            if ('error' in res) {
+                toast.error(getApiErrorMessage(t, res.error));
+                return;
+            }
+            toast.success(t('createEvent.draftSaved'), { title: t('common.save') });
+            navigate('/my-initiatives');
+            return;
+        }
+
+        const res = await createOpportunity({
+            organizerId: currentUser?.id || 'org_unknown',
+            organizationId: orgId,
+            title: title.trim(),
+            organization: currentUser?.name || "Новая Организация",
+            location: mappedType === OpportunityType.REMOTE ? (location.trim() || "Онлайн") : location.trim(),
+            date: date.trim() || "Скоро",
+            type: mappedType,
+            description: description.trim() || '',
+            imageUrl: '/placeholder.svg',
+            category: category || 'other',
+            spotsTotal: 1,
+            tags: [category, type],
+            geo: undefined,
+            isDraft: true,
+        });
+        if ('error' in res) {
+            toast.error(getApiErrorMessage(t, res.error));
+            return;
+        }
+        toast.success(t('createEvent.draftSaved'), { title: t('common.save') });
         navigate('/my-initiatives');
     };
 
@@ -254,12 +316,15 @@ export const CreateEventPage = () => {
                             </div>
                         </div>
 
-                        <div className="flex justify-end gap-6 pt-4">
+                        <div className="flex flex-wrap justify-end gap-4 pt-4">
                             <Button variant="ghost" className="px-10 py-5 text-stone-500 font-bold uppercase tracking-wider text-xs" onClick={() => navigate(-1)}>
-                                Отмена
+                                {t('common.cancel')}
+                            </Button>
+                            <Button variant="secondary" onClick={handleSaveDraft}>
+                                {editing && existing?.isDraft ? t('createEvent.saveDraft') : t('createEvent.saveAsDraft')}
                             </Button>
                             <Button className="px-12 py-5 rounded-2xl shadow-xl shadow-stone-900/10 hover:-translate-y-1 active:translate-y-0" onClick={handlePublish}>
-                                Опубликовать <ArrowRight size={20} />
+                                {editing && existing?.isDraft ? t('createEvent.publish') : t('createEvent.publishButton')} <ArrowRight size={20} />
                             </Button>
                         </div>
                     </div>

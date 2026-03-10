@@ -3,7 +3,6 @@ import {
   NotFoundException,
   Injectable,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   ModerationReportStatus,
   ModerationTargetType,
@@ -11,6 +10,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AUDIT_EVENT } from '../audit/audit.constants';
+import { EventBusService } from '../../common/event-bus/event-bus.service';
 import type { SetModerationStatusDto } from './dto/set-moderation-status.dto';
 import type { ListModerationQueryDto } from './dto/list-moderation-query.dto';
 import type { CreateModerationReportDto } from './dto/create-moderation-report.dto';
@@ -99,7 +99,7 @@ function toReportResponse(row: {
 export class ModerationService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly eventBus: EventBusService,
   ) {}
 
   async list(query: ListModerationQueryDto) {
@@ -197,7 +197,7 @@ export class ModerationService {
       where: { id },
       include: { history: { orderBy: { createdAt: 'asc' } } },
     });
-    this.eventEmitter.emit(AUDIT_EVENT, {
+    await this.eventBus.publish(AUDIT_EVENT, {
       actorId: userId,
       actorRole: user.role,
       action: 'MODERATION_SET_STATUS',

@@ -8,15 +8,19 @@ loadEnv({ path: backendEnv });
 if (!process.env.DATABASE_URL) loadEnv({ path: path.resolve(process.cwd(), '.env') });
 
 import { NestFactory } from '@nestjs/core';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import helmet from 'helmet';
 import { AppModule } from './modules/app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { LoggerService } from './common/logger/logger.service';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+  });
+  app.useLogger(app.get(LoggerService));
   const config = app.get(ConfigService);
 
   app.useWebSocketAdapter(new IoAdapter(app));
@@ -30,9 +34,9 @@ async function bootstrap() {
   app.useGlobalFilters(new HttpExceptionFilter());
 
   const origin = config.get<string>('CORS_ORIGIN') ?? '*';
+  const logger = app.get(LoggerService);
   if (config.get<string>('NODE_ENV') === 'production' && origin === '*') {
-    const logger = new Logger('Bootstrap');
-    logger.warn('CORS_ORIGIN is "*" in production. Consider setting CORS_ORIGIN to your frontend origin(s).');
+    logger.warn('CORS_ORIGIN is "*" in production. Consider setting CORS_ORIGIN to your frontend origin(s).', 'Bootstrap');
   }
   app.enableCors({
     origin: origin === '*' ? true : origin.split(',').map((s) => s.trim()),
@@ -40,8 +44,7 @@ async function bootstrap() {
 
   const port = config.get<number>('PORT') ?? 3001;
   await app.listen(port);
-  // eslint-disable-next-line no-console
-  console.log(`Volunex backend listening on http://localhost:${port}`);
+  logger.log(`Volunex backend listening on http://localhost:${port}`, 'Bootstrap');
 }
 
 void bootstrap();

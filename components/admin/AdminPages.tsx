@@ -7,6 +7,7 @@ import { ApplicationStatus, ModerationReportStatus, OrgVerificationStatus, UserR
 import { Button, EmptyState, Input, PillTabs, SelectField, TextAreaField, TextField, toast } from '../ui';
 import { cn } from '../../utils/cn';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { getAuthToken } from '../../api/client';
 import { DEFAULT_MODERATION_SETTINGS, PLATFORM_SETTINGS } from '../../constants';
 import { ModerationPanel } from '../Moderation';
 import { ModerationStatsContent } from '../ModerationStatsPage';
@@ -1922,6 +1923,82 @@ export const AdminAnalyticsPage: React.FC = () => {
             </ul>
           )}
         </div>
+      </div>
+    </div>
+  );
+};
+
+export const AdminExportPage: React.FC = () => {
+  const { t } = useTranslation();
+  const [from, setFrom] = useState(() => new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [loading, setLoading] = useState<'applications' | 'hours' | null>(null);
+
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const token = getAuthToken();
+
+  const download = async (type: 'applications' | 'hours') => {
+    if (!token || !baseUrl) {
+      toast.error(t('admin.export.needApi'));
+      return;
+    }
+    setLoading(type);
+    try {
+      const url = `${baseUrl}/admin/export/${type}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast.error((err as { message?: string }).message || t('errors.unknown'));
+        return;
+      }
+      const blob = await res.blob();
+      const name = type === 'applications' ? `applications-${from}-${to}.csv` : `hours-${from}-${to}.csv`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast.success(t('admin.export.downloaded'));
+    } catch {
+      toast.error(t('errors.network'));
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  return (
+    <div className="bg-white rounded-[2.5rem] border border-stone-200 p-6 shadow-sm">
+      <div className="text-2xl font-serif text-stone-900">{t('admin.export.title')}</div>
+      <p className="mt-2 text-stone-600">{t('admin.export.subtitle')}</p>
+      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
+        <TextField
+          label={t('admin.export.from')}
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+        />
+        <TextField
+          label={t('admin.export.to')}
+          type="date"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+        />
+      </div>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button
+          variant="primary"
+          disabled={!!loading}
+          onClick={() => download('applications')}
+        >
+          {loading === 'applications' ? t('common.loading') : t('admin.export.downloadApplications')}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={!!loading}
+          onClick={() => download('hours')}
+        >
+          {loading === 'hours' ? t('common.loading') : t('admin.export.downloadHours')}
+        </Button>
       </div>
     </div>
   );

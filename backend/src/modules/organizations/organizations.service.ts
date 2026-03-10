@@ -55,6 +55,15 @@ export class OrganizationsService {
     return org;
   }
 
+  async findMyMembers(userId: string) {
+    const member = await this.prisma.orgMember.findFirst({
+      where: { userId },
+      include: { organization: true },
+    });
+    if (!member) return [];
+    return this.findMembers(member.organizationId, userId);
+  }
+
   async findMembers(organizationId: string, userId: string) {
     await this.assertMemberWithRole(organizationId, userId, [
       OrgMemberRole.OWNER,

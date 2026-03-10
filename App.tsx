@@ -17,7 +17,6 @@ function TestApp() {
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { ErrorBoundary, PageLoader, ToastViewport } from './components/ui';
 import { UserRole, UserStatus } from './types';
-import { getFallbackPath } from './config/roleAccess';
 
 const LandingPage = React.lazy(() =>
   import('./components/Landing').then((m) => ({ default: m.LandingPage }))
@@ -115,8 +114,17 @@ const RecommendationsPage = React.lazy(() =>
 const MapPage = React.lazy(() =>
   import('./components/MapPage').then((m) => ({ default: m.MapPage }))
 );
+const TermsPage = React.lazy(() =>
+  import('./components/TermsPage').then((m) => ({ default: m.TermsPage }))
+);
+const PrivacyPage = React.lazy(() =>
+  import('./components/PrivacyPage').then((m) => ({ default: m.PrivacyPage }))
+);
 const NotFoundPage = React.lazy(() =>
   import('./components/NotFound').then((m) => ({ default: m.NotFoundPage }))
+);
+const ForbiddenPage = React.lazy(() =>
+  import('./components/Forbidden').then((m) => ({ default: m.ForbiddenPage }))
 );
 const AdminLayout = React.lazy(() =>
   import('./components/admin/AdminLayout').then((m) => ({ default: m.AdminLayout }))
@@ -135,6 +143,9 @@ const AdminAuditPage = React.lazy(() =>
 );
 const AdminAnalyticsPage = React.lazy(() =>
   import('./components/admin/AdminPages').then((m) => ({ default: m.AdminAnalyticsPage }))
+);
+const AdminExportPage = React.lazy(() =>
+  import('./components/admin/AdminPages').then((m) => ({ default: m.AdminExportPage }))
 );
 const AdminModerationSection = React.lazy(() =>
   import('./components/admin/AdminPages').then((m) => ({ default: m.AdminModerationSection }))
@@ -182,7 +193,7 @@ const RoleRoute: React.FC<{ children: React.ReactElement; allow: UserRole[]; fal
     return <Navigate to="/suspended" replace />;
   }
   if (!allow.includes(currentUser.role)) {
-    return <Navigate to={fallbackTo ?? getFallbackPath(currentUser.role)} replace />;
+    return <Navigate to={fallbackTo ?? '/403'} replace />;
   }
   return children;
 };
@@ -221,6 +232,8 @@ const App: React.FC = () => {
                     }
                   />
                   <Route path="/map" element={<MapPage />} />
+                  <Route path="/terms" element={<TermsPage />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
                   <Route path="/profile/:id" element={<ProfilePublicPage />} />
                   <Route
                     path="/onboarding"
@@ -325,6 +338,7 @@ const App: React.FC = () => {
                     <Route path="settings" element={<AdminSettingsPage />} />
                     <Route path="audit" element={<AdminAuditPage />} />
                     <Route path="analytics" element={<AdminAnalyticsPage />} />
+                    <Route path="export" element={<AdminExportPage />} />
                   </Route>
 
                   <Route
@@ -458,6 +472,7 @@ const App: React.FC = () => {
                     }
                   />
 
+                  <Route path="/403" element={<ForbiddenPage />} />
                   {/* Catch all — страница 404 */}
                   <Route path="*" element={<NotFoundPage />} />
                   </Routes>

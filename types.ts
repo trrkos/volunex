@@ -225,6 +225,7 @@ export interface Opportunity {
   isHidden?: boolean; // admin moderation action
   hiddenReason?: string;
   hiddenAt?: string; // ISO
+  isDraft?: boolean;
 }
 
 export enum ApplicationStatus {

@@ -336,7 +336,9 @@ export const SignupPage: React.FC = () => {
                     </label>
                     <p className="text-xs text-stone-500 leading-relaxed">
                         {t('auth.termsText')}{' '}
-                        <a href="#" className="underline decoration-stone-300 hover:text-stone-800">{t('auth.termsLink')}</a>
+                        <Link to="/terms" className="underline decoration-stone-300 hover:text-stone-800">{t('auth.termsLink')}</Link>
+                        {' '}{t('auth.termsAnd')}{' '}
+                        <Link to="/privacy" className="underline decoration-stone-300 hover:text-stone-800">{t('auth.privacyLink')}</Link>
                     </p>
                 </div>
 

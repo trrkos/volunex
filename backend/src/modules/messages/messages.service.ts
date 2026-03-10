@@ -1,6 +1,6 @@
 import { ForbiddenException, NotFoundException, Injectable } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
+import { EventBusService } from '../../common/event-bus/event-bus.service';
 import type { SendMessageDto } from './dto/send-message.dto';
 import type { ListMessagesQueryDto } from './dto/list-messages.dto';
 
@@ -33,7 +33,7 @@ function toMessageResponse(row: {
 export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly eventBus: EventBusService,
   ) {}
 
   private async assertParticipant(conversationId: string, userId: string) {
@@ -80,7 +80,7 @@ export class MessagesService {
     });
 
     const payload = toMessageResponse(message);
-    this.eventEmitter.emit('chat.message.created', {
+    await this.eventBus.publish('chat.message.created', {
       conversationId,
       message: payload,
     });

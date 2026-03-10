@@ -1,6 +1,6 @@
 import { ForbiddenException, NotFoundException, Injectable } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
+import { EventBusService } from '../../common/event-bus/event-bus.service';
 import type { CreateNotificationDto } from './dto/create-notification.dto';
 import type { ListNotificationsQueryDto } from './dto/list-notifications.dto';
 
@@ -41,7 +41,7 @@ function toResponse(row: {
 export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly eventBus: EventBusService,
   ) {}
 
   async create(dto: CreateNotificationDto): Promise<NotificationResponse> {
@@ -56,7 +56,7 @@ export class NotificationsService {
       },
     });
     const payload = toResponse(notification);
-    this.eventEmitter.emit('notification.created', {
+    await this.eventBus.publish('notification.created', {
       userId: dto.userId,
       notification: payload,
     });

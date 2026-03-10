@@ -143,6 +143,7 @@ export class AuthService {
         name: dto.name,
         role: dto.role,
         status: UserStatus.ACTIVE,
+        termsAcceptedAt: new Date(),
       },
     });
     const tokens = await this.issueTokens(user);

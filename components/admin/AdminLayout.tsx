@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { ShieldCheck, Users, Flag, Settings, FileText, BarChart3, Sliders } from 'lucide-react';
+import { ShieldCheck, Users, Flag, Settings, FileText, BarChart3, Sliders, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from '../ui/Layouts';
 
@@ -53,6 +53,7 @@ export const AdminLayout: React.FC = () => {
             <SideLink to="/admin/settings" icon={Settings} label={t('admin.nav.settings')} />
             <SideLink to="/admin/audit" icon={FileText} label={t('admin.nav.audit')} />
             <SideLink to="/admin/analytics" icon={BarChart3} label={t('admin.nav.analytics')} />
+            <SideLink to="/admin/export" icon={Download} label={t('admin.nav.export')} />
           </div>
         </aside>
 

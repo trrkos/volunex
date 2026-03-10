@@ -51,6 +51,8 @@ import {
   UpdateOrgConversationMetaResult,
   ListOpportunitiesRequest,
   ListOpportunitiesResult,
+  ListRecommendationsRequest,
+  ListRecommendationsResult,
   ListApplicationsRequest,
   ListApplicationsResult,
   ListConversationsRequest,
@@ -194,6 +196,7 @@ export function mockListOpportunities(_snapshot: ApiSnapshot, _currentUser: User
   const orgId = (req.organizerId ?? '').trim();
 
   const filtered = _snapshot.opportunities.filter((o) => {
+    if (!orgId && o.isDraft) return false;
     if (orgId && o.organizerId !== orgId) return false;
     if (type && o.type !== type) return false;
     if (cat && String(o.category ?? '').toLowerCase() !== cat) return false;
@@ -205,6 +208,36 @@ export function mockListOpportunities(_snapshot: ApiSnapshot, _currentUser: User
   // newest first if createdAt exists, else keep stable
   filtered.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
   return applyCursorPage(filtered, req.page);
+}
+
+export function mockListRecommendations(
+  snapshot: ApiSnapshot,
+  currentUser: User | null,
+  req: ListRecommendationsRequest,
+): ListRecommendationsResult {
+  const limit = Math.min(Math.max(1, req.limit ?? 12), 24);
+  if (!currentUser) return { items: [] };
+  const appliedIds = new Set(
+    snapshot.applications.filter((a) => a.volunteerId === currentUser.id).map((a) => a.opportunityId),
+  );
+  const categories = new Set(
+    snapshot.applications
+      .filter((a) => a.volunteerId === currentUser.id)
+      .map((a) => {
+        const opp = snapshot.opportunities.find((o) => o.id === a.opportunityId);
+        return opp?.category;
+      })
+      .filter((c): c is string => !!c),
+  );
+  const notApplied = snapshot.opportunities.filter(
+    (o) => !appliedIds.has(o.id) && !o.isHidden && !o.isClosed,
+  );
+  const withReason = notApplied.map((opp) => ({
+    opportunity: opp,
+    reason: categories.has(opp.category) ? 'pages.recommendations.reason.sameCategory' : 'pages.recommendations.reason.default',
+  }));
+  withReason.sort((a, b) => (categories.has(b.opportunity.category) ? 1 : 0) - (categories.has(a.opportunity.category) ? 1 : 0));
+  return { items: withReason.slice(0, limit) };
 }
 
 export function mockListApplications(snapshot: ApiSnapshot, _currentUser: User | null, req: ListApplicationsRequest): ListApplicationsResult {
@@ -311,7 +344,9 @@ export function mockApplyToOpportunity(snapshot: ApiSnapshot, currentUser: User 
 export function mockCreateOpportunity(snapshot: ApiSnapshot, currentUser: User | null, req: CreateOpportunityRequest): CreateOpportunityResult {
   if (!currentUser) throw new ApiError('Unauthorized', 'UNAUTHORIZED', { status: 401 });
   if (currentUser.role !== UserRole.ORGANIZER && currentUser.role !== UserRole.ADMIN) throw new ApiError('Forbidden', 'FORBIDDEN', { status: 403 });
-  if (!req.title?.trim() || !req.description?.trim()) throw new ApiError('Validation', 'VALIDATION', { status: 400 });
+  const isDraft = req.isDraft === true;
+  if (!req.title?.trim()) throw new ApiError('Validation', 'VALIDATION', { status: 400 });
+  if (!isDraft && !req.description?.trim()) throw new ApiError('Validation', 'VALIDATION', { status: 400 });
 
   const now = nowIso();
   const opportunity: Opportunity = {
@@ -324,6 +359,7 @@ export function mockCreateOpportunity(snapshot: ApiSnapshot, currentUser: User |
     updatedAt: now,
     isArchived: false,
     isClosed: false,
+    isDraft: isDraft,
   };
   return { opportunity };
 }

@@ -16,6 +16,11 @@ export class OrganizationsController {
     return this.organizations.create(user.id, dto);
   }
 
+  @Get('my/members')
+  findMyMembers(@CurrentUser() user: JwtPayloadUser) {
+    return this.organizations.findMyMembers(user.id);
+  }
+
   @Get(':id')
   findById(@Param('id') id: string) {
     return this.organizations.findById(id);

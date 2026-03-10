@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { EventBusService } from '../../common/event-bus/event-bus.service';
 import { AUDIT_EVENT } from './audit.constants';
 import type { CreateAuditEventDto } from './dto/create-audit-event.dto';
 import type { ListAuditQueryDto } from './dto/list-audit-query.dto';
@@ -52,17 +52,13 @@ export type AuditEventPayload = {
 export class AuditService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly eventBus: EventBusService,
   ) {}
 
   onModuleInit() {
-    if (!this.eventEmitter) return;
-    this.eventEmitter.on(
-      AUDIT_EVENT,
-      (payload: AuditEventPayload) => {
-        this.create(payload).catch(() => {});
-      },
-    );
+    this.eventBus.subscribe(AUDIT_EVENT, (payload: unknown) => {
+      this.create(payload as AuditEventPayload).catch(() => {});
+    });
   }
 
   async create(dto: CreateAuditEventDto | AuditEventPayload) {

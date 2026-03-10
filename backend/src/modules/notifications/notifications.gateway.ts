@@ -4,13 +4,13 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
-import { OnEvent } from '@nestjs/event-emitter';
 import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
 import { UserStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { EventBusService } from '../../common/event-bus/event-bus.service';
 import type { NotificationResponse } from './notifications.service';
 
 const NOTIFICATIONS_NAMESPACE = '/notifications';
@@ -29,7 +29,16 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   constructor(
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
+    private readonly eventBus: EventBusService,
   ) {}
+
+  onModuleInit() {
+    this.eventBus.subscribe('notification.created', (payload: unknown) => {
+      const p = payload as { userId: string; notification: NotificationResponse };
+      const room = `${USER_ROOM_PREFIX}${p.userId}`;
+      this.server.to(room).emit('notification:new', p.notification);
+    });
+  }
 
   async handleConnection(client: Socket) {
     const token =
@@ -69,11 +78,5 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   handleDisconnect(client: Socket) {
     this.logger.debug('Notifications disconnected');
     void client;
-  }
-
-  @OnEvent('notification.created')
-  handleNotificationCreated(payload: { userId: string; notification: NotificationResponse }) {
-    const room = `${USER_ROOM_PREFIX}${payload.userId}`;
-    this.server.to(room).emit('notification:new', payload.notification);
   }
 }

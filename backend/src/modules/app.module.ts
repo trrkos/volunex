@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { EventEmitterModule } from '@nestjs/event-emitter';
 import { APP_FILTER } from '@nestjs/core';
 import { validateEnv } from '../config/env.validation';
 import { HttpExceptionFilter } from '../common/filters/http-exception.filter';
@@ -20,20 +19,25 @@ import { ModerationModule } from './moderation/moderation.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OpportunitiesModule } from './opportunities/opportunities.module';
 import { OrgVerificationModule } from './org-verification/org-verification.module';
+import { RecommendationsModule } from './recommendations/recommendations.module';
+import { ExportModule } from './export/export.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { UsersModule } from './users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { RpcApiController } from './rpc-api.controller';
+import { ObservabilityModule } from '../common/observability/observability.module';
+import { EventBusModule } from '../common/event-bus/event-bus.module';
 
 @Module({
   imports: [
+    ObservabilityModule,
+    EventBusModule,
     ConfigModule.forRoot({
       isGlobal: true,
       validate: (config) => validateEnv(config as NodeJS.ProcessEnv),
     }),
-    EventEmitterModule.forRoot(),
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 100 }]),
     PrismaModule,
     RedisModule,
@@ -43,6 +47,8 @@ import { RpcApiController } from './rpc-api.controller';
     OrganizationsModule,
     OpportunitiesModule,
     OrgVerificationModule,
+    RecommendationsModule,
+    ExportModule,
     ApplicationsModule,
     AuditModule,
     AdminModule,

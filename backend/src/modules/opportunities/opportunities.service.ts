@@ -35,6 +35,7 @@ export interface OpportunityResponse {
   isHidden?: boolean;
   hiddenReason?: string;
   hiddenAt?: string;
+  isDraft?: boolean;
 }
 
 function prismaTypeToApi(type: PrismaOpportunityType): string {
@@ -75,6 +76,7 @@ function toResponse(row: {
   isHidden: boolean | null;
   hiddenReason: string | null;
   hiddenAt: Date | null;
+  isDraft: boolean | null;
 }): OpportunityResponse {
   const lat = row.geoLat != null ? Number(row.geoLat) : undefined;
   const lng = row.geoLng != null ? Number(row.geoLng) : undefined;
@@ -102,6 +104,7 @@ function toResponse(row: {
     isHidden: row.isHidden ?? undefined,
     hiddenReason: row.hiddenReason ?? undefined,
     hiddenAt: row.hiddenAt?.toISOString(),
+    isDraft: row.isDraft ?? undefined,
   };
 }
 
@@ -124,23 +127,25 @@ export class OpportunitiesService {
     }
 
     const orgName = dto.organizationName ?? member.organization.name;
+    const isDraft = dto.isDraft === true;
     const opp = await this.prisma.opportunity.create({
       data: {
         title: dto.title,
         organizerId: userId,
         organizationId: dto.organizationId,
         organizationName: orgName,
-        location: dto.location,
+        location: dto.location ?? null,
         geoLat: undefined,
         geoLng: undefined,
-        date: dto.date,
-        type: dto.type,
-        description: dto.description,
+        date: dto.date ?? new Date().toISOString().slice(0, 10),
+        type: dto.type ?? PrismaOpportunityType.Event,
+        description: dto.description ?? '',
         imageUrl: dto.imageUrl,
-        category: dto.category,
-        spotsTotal: dto.spotsTotal,
+        category: dto.category ?? 'other',
+        spotsTotal: dto.spotsTotal ?? 1,
         spotsFilled: 0,
         tags: dto.tags ?? [],
+        isDraft: isDraft,
       },
       include: { organization: true },
     });
@@ -187,6 +192,7 @@ export class OpportunitiesService {
       data.isArchived = dto.isArchived;
       data.archivedAt = dto.isArchived ? new Date() : null;
     }
+    if (dto.isDraft !== undefined) data.isDraft = dto.isDraft;
 
     const updated = await this.prisma.opportunity.update({
       where: { id },
@@ -196,7 +202,11 @@ export class OpportunitiesService {
     return toResponse(updated);
   }
 
-  async findById(id: string, requestorRole: UserRole | null): Promise<OpportunityResponse> {
+  async findById(
+    id: string,
+    requestorRole: UserRole | null,
+    requestorId?: string,
+  ): Promise<OpportunityResponse> {
     const opp = await this.prisma.opportunity.findUnique({
       where: { id },
       include: { organization: true },
@@ -207,6 +217,19 @@ export class OpportunitiesService {
     const isAdmin = requestorRole === UserRole.ADMIN || requestorRole === UserRole.MODERATOR;
     if (opp.isHidden && !isAdmin) {
       throw new NotFoundException({ message: 'Opportunity not found', code: 'NOT_FOUND' });
+    }
+    if (opp.isDraft) {
+      const isOwnerOrMember =
+        requestorId &&
+        (opp.organizerId === requestorId ||
+          (await this.prisma.orgMember.findUnique({
+            where: {
+              organizationId_userId: { organizationId: opp.organizationId, userId: requestorId },
+            },
+          })));
+      if (!isOwnerOrMember && !isAdmin) {
+        throw new NotFoundException({ message: 'Opportunity not found', code: 'NOT_FOUND' });
+      }
     }
     return toResponse(opp);
   }
@@ -221,6 +244,10 @@ export class OpportunitiesService {
     const where: Record<string, unknown> = {};
     if (!isAdmin) {
       where.isHidden = { not: true };
+    }
+    // Exclude drafts from catalog; organizer's own list (organizerId set) includes drafts
+    if (!query.organizerId) {
+      where.isDraft = { not: true };
     }
     if (query.category) {
       where.category = query.category;
