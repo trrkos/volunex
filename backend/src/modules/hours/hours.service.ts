@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ApplicationStatus, HourEntryStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { BadgesService } from '../badges/badges.service';
 import type { AddHourEntryDto } from './dto/add-hour-entry.dto';
 import type { SetHourEntryStatusDto } from './dto/set-hour-entry-status.dto';
 import type { ListHoursQueryDto } from './dto/list-hours.dto';
@@ -57,7 +58,10 @@ function toEntryResponse(row: {
 
 @Injectable()
 export class HoursService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly badgesService: BadgesService,
+  ) {}
 
   async addEntry(volunteerId: string, dto: AddHourEntryDto) {
     const opportunity = await this.prisma.opportunity.findUnique({
@@ -100,6 +104,8 @@ export class HoursService {
       },
     });
 
+    this.badgesService.evaluate(volunteerId).catch(() => {});
+
     return { entry: toEntryResponse(entry) };
   }
 
@@ -132,6 +138,10 @@ export class HoursService {
         ...(dto.reviewerNote !== undefined && { reviewerNote: dto.reviewerNote }),
       },
     });
+
+    if (dto.status === HourEntryStatus.VERIFIED) {
+      this.badgesService.evaluate(entry.volunteerId).catch(() => {});
+    }
 
     return { entry: toEntryResponse(updated) };
   }

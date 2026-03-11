@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { OrgInviteStatus, OrgMemberRole, UserRole } from '../types';
 import { PageContainer } from './ui/Layouts';
-import { Button, EmptyState, SelectField, TextField, toast } from './ui';
+import { Button, EmptyState, FormError, SelectField, TextField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
+import { parseFormError } from '../hooks/useFormError';
 
 const roleOptions = (t: (k: string) => string) => [
   { value: OrgMemberRole.MANAGER, label: t('orgTeam.roles.manager') },
@@ -42,6 +43,7 @@ export const OrgTeamPage: React.FC = () => {
   const [role, setRole] = useState<OrgMemberRole>(OrgMemberRole.RECRUITER);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isInviting, setIsInviting] = useState(false);
+  const [inviteFormErrors, setInviteFormErrors] = useState<{ field?: string; message: string }[]>([]);
 
   const orgId = useMemo(() => {
     if (!currentUser) return 'org_unknown';
@@ -279,17 +281,20 @@ export const OrgTeamPage: React.FC = () => {
                   }}
                 />
 
+                <FormError errors={inviteFormErrors} className="mb-4" />
                 <Button
                   className="w-full justify-center rounded-2xl"
                   onClick={async () => {
                     if (!email.trim()) return;
+                    setInviteFormErrors([]);
                     setIsInviting(true);
                     const res = await createOrgInvite(email.trim(), role);
                     setIsInviting(false);
                     if ('error' in res) {
-                      toast.error(getApiErrorMessage(t, res.error));
+                      setInviteFormErrors(parseFormError(res.error));
                       return;
                     }
+                    setInviteFormErrors([]);
                     setEmail('');
                     toast.success(t('orgTeam.invited'));
                     const link = makeInviteLink(res.invite.token);

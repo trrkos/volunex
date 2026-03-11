@@ -3,13 +3,39 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ArrowLeft, MessageCircle, Search, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
+import { getApiClient } from '../api';
+import type { BadgeItem } from '../api';
 import { ApplicationMethod, ApplicationStatus } from '../types';
 import { PageContainer } from './ui/Layouts';
+import { Badge } from './ui/Badge';
 import { Button, IconButton, Input, PillTabs, SelectField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 import { getApplicantMatch } from '../utils/matching';
 
 const APPLICANTS_PAGE_SIZE = 25;
+const APPLICANT_BADGES_SHOW = 3;
+
+const ApplicantBadges: React.FC<{ volunteerId: string }> = ({ volunteerId }) => {
+  const [badges, setBadges] = useState<BadgeItem[]>([]);
+  useEffect(() => {
+    getApiClient().getUserBadges(volunteerId).then(setBadges).catch(() => setBadges([]));
+  }, [volunteerId]);
+  if (badges.length === 0) return null;
+  const show = badges.slice(0, APPLICANT_BADGES_SHOW);
+  const rest = badges.length - show.length;
+  return (
+    <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+      {show.map((b) => (
+        <Badge key={b.id} badge={b} size="sm" />
+      ))}
+      {rest > 0 && (
+        <span className="text-xs text-stone-500 font-medium ml-0.5" title={badges.slice(APPLICANT_BADGES_SHOW).map((b) => b.name).join(', ')}>
+          +{rest} {rest === 1 ? 'ещё' : 'ещё'}
+        </span>
+      )}
+    </div>
+  );
+};
 
 export const ManageApplicantsPage: React.FC = () => {
   const { id } = useParams();
@@ -186,12 +212,35 @@ export const ManageApplicantsPage: React.FC = () => {
                   >
                     {name}
                   </button>
-                  {match && (
-                    <div className="mt-2 flex items-center gap-2 flex-wrap">
-                      <span className={`text-sm font-bold tabular-nums ${match.score > 80 ? 'text-emerald-600' : 'text-amber-600'}`}>{match.score}%</span>
-                      <span className="text-xs text-stone-500">{t(match.reasonKey)}</span>
-                    </div>
-                  )}
+                  <ApplicantBadges volunteerId={app.volunteerId} />
+                  <div className="mt-2">
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">ML рейтинг</div>
+                    {app.mlScore !== null && app.mlScore !== undefined ? (
+                      <div className="flex flex-col items-start gap-1">
+                        <div
+                          className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                            app.mlScore >= 0.7
+                              ? 'bg-green-100 text-green-700'
+                              : app.mlScore >= 0.4
+                                ? 'bg-yellow-100 text-yellow-700'
+                                : 'bg-gray-100 text-gray-500'
+                          }`}
+                        >
+                          {Math.round(app.mlScore * 100)}% совпадение
+                        </div>
+                        {app.mlReasons?.[0] && (
+                          <span className="text-xs text-gray-400">{app.mlReasons[0]}</span>
+                        )}
+                      </div>
+                    ) : match ? (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`text-sm font-bold tabular-nums ${match.score > 80 ? 'text-emerald-600' : 'text-amber-600'}`}>{match.score}%</span>
+                        <span className="text-xs text-stone-500">{t(match.reasonKey)}</span>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-gray-300">—</span>
+                    )}
+                  </div>
                   <div className="text-xs text-stone-500 font-medium mt-1">
                     {t('orgApplicants.applicationId')}: <span className="tabular-nums">{app.id}</span>
                   </div>

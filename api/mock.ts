@@ -65,6 +65,11 @@ import {
   TrackEventResult,
   ListProductEventsRequest,
   ListProductEventsResult,
+  GetAbComparisonResult,
+  GetMyBadgesResult,
+  GetUserBadgesResult,
+  GetNewBadgeCountResult,
+  BadgeItem,
 } from './contracts';
 import {
   Application,
@@ -235,6 +240,12 @@ export function mockListRecommendations(
   const withReason = notApplied.map((opp) => ({
     opportunity: opp,
     reason: categories.has(opp.category) ? 'pages.recommendations.reason.sameCategory' : 'pages.recommendations.reason.default',
+    mlScore: 0.82,
+    mlReasons: [
+      'Совпадение по категориям: экология',
+      'Ваш город совпадает',
+      'Высокое текстовое сходство с вашим профилем',
+    ],
   }));
   withReason.sort((a, b) => (categories.has(b.opportunity.category) ? 1 : 0) - (categories.has(a.opportunity.category) ? 1 : 0));
   return { items: withReason.slice(0, limit) };
@@ -252,7 +263,13 @@ export function mockListApplications(snapshot: ApiSnapshot, _currentUser: User |
     return true;
   });
   filtered.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
-  return applyCursorPage(filtered, req.page);
+  const page = applyCursorPage(filtered, req.page);
+  const items = page.items.map((app) => ({
+    ...app,
+    mlScore: 0.75,
+    mlReasons: ['Навыки: помощь'],
+  }));
+  return { ...page, items };
 }
 
 export function mockListConversations(snapshot: ApiSnapshot, _currentUser: User | null, req: ListConversationsRequest): ListConversationsResult {
@@ -309,6 +326,96 @@ export function mockListProductEvents(snapshot: ApiSnapshot, currentUser: User |
   });
   list.sort((a, b) => String(b.occurredAt).localeCompare(String(a.occurredAt)));
   return applyCursorPage(list, req.page);
+}
+
+const AB_MOCK_DELAY_MS = 550;
+
+export async function mockGetAbComparison(_volunteerId?: string): Promise<GetAbComparisonResult> {
+  await new Promise((r) => setTimeout(r, AB_MOCK_DELAY_MS));
+  return {
+    volunteer: {
+      id: 'mock-vol-1',
+      name: 'Анна Петрова',
+      city: 'Москва',
+      categories: ['экология', 'дети'],
+      skills: ['организация', 'коммуникация'],
+    },
+    mlResults: [
+      { opportunityId: '1', title: 'Уборка парка Сокольники', score: 0.87, reasons: ['Совпадение по категориям: экология', 'Ваш город: Москва', 'Высокое текстовое сходство'], algorithm: 'ml' },
+      { opportunityId: '2', title: 'Помощь детям в больнице', score: 0.81, reasons: ['Совпадение по категориям: дети', 'Навыки: коммуникация'], algorithm: 'ml' },
+      { opportunityId: '3', title: 'Экологический субботник', score: 0.76, reasons: ['Совпадение по категориям: экология', 'Высокое текстовое сходство'], algorithm: 'ml' },
+      { opportunityId: '4', title: 'Детский праздник', score: 0.71, reasons: ['Совпадение по категориям: дети'], algorithm: 'ml' },
+      { opportunityId: '5', title: 'Озеленение двора', score: 0.65, reasons: ['Совпадение по категориям: экология'], algorithm: 'ml' },
+      { opportunityId: '6', title: 'Сопровождение детей', score: 0.58, reasons: ['Категория: дети', 'Навыки: организация'], algorithm: 'ml' },
+      { opportunityId: '7', title: 'Раздельный сбор', score: 0.51, reasons: ['Экология'], algorithm: 'ml' },
+      { opportunityId: '8', title: 'Мастер-класс для детей', score: 0.44, reasons: ['Дети'], algorithm: 'ml' },
+      { opportunityId: '9', title: 'Парк Победы', score: 0.38, reasons: ['Город', 'Экология'], algorithm: 'ml' },
+      { opportunityId: '10', title: 'Волонтёры в больнице', score: 0.31, reasons: ['Дети'], algorithm: 'ml' },
+    ],
+    ruleResults: [
+      { opportunityId: '1', title: 'Уборка парка Сокольники', score: null, reasons: ['Город и категория: экология'], algorithm: 'rule-based' },
+      { opportunityId: '3', title: 'Экологический субботник', score: null, reasons: ['Совпадение по категории: экология'], algorithm: 'rule-based' },
+      { opportunityId: '2', title: 'Помощь детям в больнице', score: null, reasons: ['Совпадение по категории: дети'], algorithm: 'rule-based' },
+      { opportunityId: '4', title: 'Детский праздник', score: null, reasons: ['Совпадение по категории: дети'], algorithm: 'rule-based' },
+      { opportunityId: '5', title: 'Озеленение двора', score: null, reasons: ['Совпадение по категории: экология'], algorithm: 'rule-based' },
+      { opportunityId: '11', title: 'Субботник в парке', score: null, reasons: ['Совпадение по городу'], algorithm: 'rule-based' },
+      { opportunityId: '12', title: 'Экоакция', score: null, reasons: ['Совпадение по категории: экология'], algorithm: 'rule-based' },
+      { opportunityId: '13', title: 'Дети и природа', score: null, reasons: ['Совпадение по категории: дети'], algorithm: 'rule-based' },
+      { opportunityId: '14', title: 'Помощь приюту', score: null, reasons: ['Совпадение по городу'], algorithm: 'rule-based' },
+      { opportunityId: '15', title: 'Образовательный проект', score: null, reasons: ['Совпадение по категории: дети'], algorithm: 'rule-based' },
+    ],
+    mlAvailable: true,
+    metrics: {
+      avgMlScore: 0.62,
+      overlap: 6,
+      mlExclusive: 4,
+      ruleExclusive: 4,
+      mlCoverageScore: 0.92,
+      mlDiversity: 0.74,
+      ruleDiversity: 0.45,
+    },
+    totalOpportunities: 20,
+    generatedAt: nowIso(),
+  };
+}
+
+const MOCK_BADGES_ALL: BadgeItem[] = [
+  { id: 'first_application', name: 'Первый шаг', description: 'Подал первую заявку', emoji: '🌱', color: 'green', category: 'first_steps', earned: true, earnedAt: '2026-01-15T10:00:00Z', isNew: false },
+  { id: 'first_approved', name: 'Добро пожаловать', description: 'Первая заявка одобрена', emoji: '✅', color: 'emerald', category: 'first_steps', earned: true, earnedAt: '2026-01-20T12:00:00Z', isNew: false },
+  { id: 'profile_complete', name: 'Готов к делу', description: 'Заполнены город, био и навыки', emoji: '⚡', color: 'yellow', category: 'first_steps', earned: true, earnedAt: '2026-01-18T09:00:00Z', isNew: true },
+  { id: 'first_hour', name: 'Первый час', description: 'Записан первый волонтёрский час', emoji: '⏱️', color: 'blue', category: 'first_steps', earned: true, earnedAt: '2026-02-01T14:00:00Z', isNew: true },
+  { id: 'applications_5', name: 'Активный волонтёр', description: 'Подано 5 заявок', emoji: '🔥', color: 'orange', category: 'activity', earned: true, earnedAt: '2026-02-10T11:00:00Z', isNew: false },
+  { id: 'applications_10', name: 'Опытный волонтёр', description: 'Подано 10 заявок', emoji: '💪', color: 'red', category: 'activity', earned: true, earnedAt: '2026-02-25T16:00:00Z', isNew: true },
+  { id: 'applications_25', name: 'Ветеран', description: 'Подано 25 заявок', emoji: '🏅', color: 'gold', category: 'activity', earned: true, earnedAt: null, isNew: false },
+  { id: 'hours_10', name: '10 часов', description: '10 волонтёрских часов', emoji: '⏰', color: 'blue', category: 'activity', earned: true, earnedAt: '2026-02-15T10:00:00Z', isNew: false },
+  { id: 'hours_50', name: '50 часов', description: '50 волонтёрских часов', emoji: '🕐', color: 'indigo', category: 'activity', earned: false, earnedAt: null, isNew: false },
+  { id: 'hours_100', name: '100 часов', description: '100 волонтёрских часов', emoji: '💯', color: 'violet', category: 'activity', earned: false, earnedAt: null, isNew: false },
+  { id: 'categories_3', name: 'Разносторонний', description: 'Заявки в 3+ разных категориях', emoji: '🌈', color: 'pink', category: 'diversity', earned: false, earnedAt: null, isNew: false },
+  { id: 'categories_5', name: 'Универсальный', description: 'Заявки в 5+ разных категориях', emoji: '🦋', color: 'purple', category: 'diversity', earned: false, earnedAt: null, isNew: false },
+  { id: 'cities_2', name: 'Путешественник', description: 'Заявки в 2+ разных городах', emoji: '🗺️', color: 'teal', category: 'diversity', earned: false, earnedAt: null, isNew: false },
+  { id: 'certificate_1', name: 'Сертифицированный', description: 'Получен первый сертификат', emoji: '🎓', color: 'blue', category: 'excellence', earned: false, earnedAt: null, isNew: false },
+  { id: 'certificate_5', name: 'Профессионал', description: 'Получено 5 сертификатов', emoji: '🏆', color: 'gold', category: 'excellence', earned: false, earnedAt: null, isNew: false },
+  { id: 'approved_rate_80', name: 'Надёжный', description: '80%+ одобренных заявок (мин. 5)', emoji: '🎯', color: 'green', category: 'excellence', earned: false, earnedAt: null, isNew: false },
+  { id: 'streak_3', name: 'Постоянство', description: 'Заявки в 3 месяца подряд', emoji: '📅', color: 'orange', category: 'excellence', earned: false, earnedAt: null, isNew: false },
+  { id: 'early_adopter', name: 'Первопроходец', description: 'В числе первых 100 пользователей', emoji: '🚀', color: 'violet', category: 'special', earned: false, earnedAt: null, isNew: false },
+  { id: 'top_volunteer', name: 'Топ волонтёр', description: 'Топ-10% по часам за месяц', emoji: '⭐', color: 'yellow', category: 'special', earned: false, earnedAt: null, isNew: false },
+  { id: 'recommendation_used', name: 'По рекомендации', description: 'Подал заявку по ML-рекомендации', emoji: '🤖', color: 'indigo', category: 'special', earned: false, earnedAt: null, isNew: false },
+];
+
+export function mockGetMyBadges(): GetMyBadgesResult {
+  return MOCK_BADGES_ALL;
+}
+
+export function mockGetUserBadges(_userId: string): GetUserBadgesResult {
+  return MOCK_BADGES_ALL.filter((b) => b.earned).slice(0, 5);
+}
+
+export function mockMarkBadgesSeen(): { ok: boolean } {
+  return { ok: true };
+}
+
+export function mockGetNewBadgeCount(): GetNewBadgeCountResult {
+  return { count: 3 };
 }
 
 export function mockApplyToOpportunity(snapshot: ApiSnapshot, currentUser: User | null, req: ApplyToOpportunityRequest): ApplyToOpportunityResult {

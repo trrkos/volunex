@@ -33,13 +33,18 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new HttpExceptionFilter());
 
+  const nodeEnv = config.get<string>('NODE_ENV');
   const origin = config.get<string>('CORS_ORIGIN') ?? '*';
   const logger = app.get(LoggerService);
-  if (config.get<string>('NODE_ENV') === 'production' && origin === '*') {
-    logger.warn('CORS_ORIGIN is "*" in production. Consider setting CORS_ORIGIN to your frontend origin(s).', 'Bootstrap');
+  if (nodeEnv === 'production') {
+    if (!origin || origin === '*') {
+      throw new Error('CORS_ORIGIN must be set to your frontend origin(s) in production (e.g. https://app.example.com).');
+    }
   }
   app.enableCors({
     origin: origin === '*' ? true : origin.split(',').map((s) => s.trim()),
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   });
 
   const port = config.get<number>('PORT') ?? 3001;

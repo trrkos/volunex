@@ -69,8 +69,18 @@
     "team": "Team",
     "flow": "Applications",
     "workspace": "Workspace",
+    "stats": "Statistics",
     "openMenu": "Open menu",
     "closeMenu": "Close menu"
+  },
+  "orgStats": {
+    "title": "Statistics",
+    "subtitle": "Applications by initiative",
+    "exportCsv": "Export CSV",
+    "empty": "No published initiatives",
+    "tableTitle": "Initiative",
+    "tableTotal": "Total",
+    "fillRate": "Fill rate %"
   },
   "notifications": {
     "title": "Notifications",
@@ -1345,6 +1355,10 @@
     "spotsLeft": "Spots left: {{count}}",
     "results": "Found: {{count}}",
     "mapTitle": "Map",
+    "initiativesOnMap": "Initiatives on map",
+    "initiatives": "initiatives",
+    "spotsShort": "spots",
+    "legendCategories": "Categories",
     "selected": "Selected",
     "openDetails": "Open",
     "emptyTitle": "No results",

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -209,6 +210,20 @@ export class AuthService {
       await this.prisma.refreshToken.delete({ where: { id: row.id } });
     }
 
+    const userRow = await this.prisma.user.findUnique({
+      where: { id: (user as UserForTokens).id },
+      select: { refreshTokenHash: true, status: true },
+    });
+    if (!userRow?.refreshTokenHash || userRow.status !== UserStatus.ACTIVE) {
+      this.logger.warn('Refresh token invalidated (user blocked or token revoked)');
+      throw new UnauthorizedException({ message: 'Invalid or expired refresh token', code: 'UNAUTHORIZED' });
+    }
+    const tokenMatches = await bcrypt.compare(refreshToken, userRow.refreshTokenHash);
+    if (!tokenMatches) {
+      this.logger.warn('Refresh token hash mismatch');
+      throw new UnauthorizedException({ message: 'Invalid or expired refresh token', code: 'UNAUTHORIZED' });
+    }
+
     return this.issueTokens(user as NonNullable<typeof user>);
   }
 
@@ -246,13 +261,20 @@ export class AuthService {
     const refreshTtl = getEnv('JWT_REFRESH_TTL', '7d');
     const refreshExpires = this.parseTtlToDate(refreshTtl);
     const refreshToken = randomBytes(REFRESH_TOKEN_BYTES).toString('hex');
-    await this.prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        token: refreshToken,
-        expiresAt: refreshExpires,
-      },
-    });
+    const refreshTokenHash = await bcrypt.hash(refreshToken, SALT_ROUNDS);
+    await this.prisma.$transaction([
+      this.prisma.refreshToken.create({
+        data: {
+          userId: user.id,
+          token: refreshToken,
+          expiresAt: refreshExpires,
+        },
+      }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { refreshTokenHash },
+      }),
+    ]);
     const refreshTtlSeconds = Math.max(1, Math.floor((refreshExpires.getTime() - Date.now()) / 1000));
     if (this.redis.isEnabled) {
       await this.redis.setex(`refresh:${refreshToken}`, refreshTtlSeconds, user.id);
@@ -288,13 +310,16 @@ export class AuthService {
 
   async resetPassword(token: string, newPassword: string): Promise<{ ok: true }> {
     const row = await this.prisma.passwordResetToken.findUnique({ where: { token } });
-    if (!row || row.expiresAt < new Date()) {
+    if (!row) {
       throw new UnauthorizedException({ message: 'Invalid or expired reset token', code: 'UNAUTHORIZED' });
+    }
+    if (row.expiresAt < new Date()) {
+      throw new BadRequestException({ message: 'Token expired', code: 'TOKEN_EXPIRED' });
     }
     const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: row.userId }, data: { passwordHash } }),
-      this.prisma.passwordResetToken.deleteMany({ where: { userId: row.userId } }),
+      this.prisma.passwordResetToken.deleteMany({ where: { id: row.id } }),
     ]);
     return { ok: true };
   }
@@ -307,9 +332,10 @@ export class AuthService {
         await this.redis.del(`refresh:${refreshToken}`);
       }
     }
-    await this.prisma.refreshToken.deleteMany({
-      where: { token: refreshToken, userId },
-    });
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: userId }, data: { refreshTokenHash: null } }),
+      this.prisma.refreshToken.deleteMany({ where: { token: refreshToken, userId } }),
+    ]);
   }
 
   /** Выход со всех устройств — удаляет все refresh-токены пользователя. */
@@ -323,7 +349,10 @@ export class AuthService {
         await this.redis.del(`refresh:${row.token}`);
       }
     }
-    await this.prisma.refreshToken.deleteMany({ where: { userId } });
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: userId }, data: { refreshTokenHash: null } }),
+      this.prisma.refreshToken.deleteMany({ where: { userId } }),
+    ]);
   }
 
   private ttlToSeconds(ttl: string): number {

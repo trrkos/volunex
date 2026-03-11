@@ -7,6 +7,9 @@ import {
 } from '@nestjs/common';
 import { ApplicationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { EventBusService } from '../../common/event-bus/event-bus.service';
+import { MlService } from '../ml/ml.service';
+import { BadgesService } from '../badges/badges.service';
 import type { ApplyDto } from './dto/apply.dto';
 import type { UpdateStatusDto } from './dto/update-status.dto';
 import type { ListApplicationsQueryDto } from './dto/list-applications.dto';
@@ -22,6 +25,8 @@ export interface ApplicationResponse {
   method?: string;
   form?: Record<string, unknown>;
   volunteerName?: string;
+  mlScore?: number | null;
+  mlReasons?: string[];
 }
 
 /** API-facing Message (matches frontend Message) */
@@ -51,17 +56,20 @@ export interface ConversationResponse {
   unread: boolean;
 }
 
-function toApplicationResponse(row: {
-  id: string;
-  opportunityId: string;
-  volunteerId: string;
-  status: ApplicationStatus;
-  appliedDate: Date;
-  method: string | null;
-  formPayload: unknown;
-  createdAt: Date | null;
-  volunteer?: { name: string } | null;
-}): ApplicationResponse {
+function toApplicationResponse(
+  row: {
+    id: string;
+    opportunityId: string;
+    volunteerId: string;
+    status: ApplicationStatus;
+    appliedDate: Date;
+    method: string | null;
+    formPayload: unknown;
+    createdAt: Date | null;
+    volunteer?: { name: string } | null;
+  },
+  ml?: { score: number; reasons: string[] },
+): ApplicationResponse {
   return {
     id: row.id,
     opportunityId: row.opportunityId,
@@ -72,6 +80,8 @@ function toApplicationResponse(row: {
     method: row.method ?? undefined,
     form: (row.formPayload as Record<string, unknown>) ?? undefined,
     volunteerName: row.volunteer?.name,
+    mlScore: ml?.score ?? null,
+    mlReasons: ml?.reasons ?? [],
   };
 }
 
@@ -125,7 +135,12 @@ function toConversationResponse(
 
 @Injectable()
 export class ApplicationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventBus: EventBusService,
+    private readonly mlService: MlService,
+    private readonly badgesService: BadgesService,
+  ) {}
 
   async apply(volunteerId: string, opportunityId: string, dto: ApplyDto) {
     const opportunity = await this.prisma.opportunity.findUnique({
@@ -183,6 +198,15 @@ export class ApplicationsService {
         messages: true,
       },
     });
+
+    await this.eventBus.publish('application.created', {
+      applicationId: application.id,
+      opportunityId,
+      organizerId: opportunity.organizerId,
+      opportunityTitle: opportunity.title,
+    });
+
+    this.badgesService.evaluate(volunteerId).catch(() => {});
 
     return {
       application: toApplicationResponse(application),
@@ -300,6 +324,10 @@ export class ApplicationsService {
       return [app, msg] as const;
     });
 
+    if (to === ApplicationStatus.APPROVED) {
+      this.badgesService.evaluate(application.volunteerId).catch(() => {});
+    }
+
     let conversationResponse: ConversationResponse | null = null;
     if (convId) {
       const conv = await this.prisma.conversation.findUnique({
@@ -342,11 +370,87 @@ export class ApplicationsService {
       orderBy: { createdAt: 'desc' },
       take: limit + 1,
       cursor: cursor ?? undefined,
-      include: { volunteer: { select: { name: true } } },
+      include: {
+        volunteer: { select: { name: true, city: true, bio: true, skills: true } },
+        opportunity: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            location: true,
+            category: true,
+            tags: true,
+          },
+        },
+      },
     });
 
+    let items: ApplicationResponse[];
+    const slice = rows.slice(0, limit);
+
+    if (query.opportunityId && slice.length > 0 && slice[0].opportunity) {
+      const opportunity = slice[0].opportunity as {
+        id: string;
+        title: string;
+        description: string;
+        location: string | null;
+        category: string;
+        tags: string[];
+      };
+      const volunteerIds = [...new Set(slice.map((r) => r.volunteerId))];
+      const pastCategoriesByUser = await this.prisma.application.findMany({
+        where: { volunteerId: { in: volunteerIds } },
+        select: { volunteerId: true, opportunity: { select: { category: true } } },
+      });
+      const categoriesByUser = new Map<string, string[]>();
+      for (const a of pastCategoriesByUser) {
+        const cat = a.opportunity?.category;
+        if (!cat) continue;
+        const arr = categoriesByUser.get(a.volunteerId) ?? [];
+        if (!arr.includes(cat)) arr.push(cat);
+        categoriesByUser.set(a.volunteerId, arr);
+      }
+
+      const candidates = slice.map((r) => ({
+        applicationId: r.id,
+        userId: r.volunteerId,
+        city: (r.volunteer as { city?: string | null })?.city?.trim() ?? undefined,
+        categories: categoriesByUser.get(r.volunteerId) ?? [],
+        skills: (r.volunteer as { skills?: string[] })?.skills ?? [],
+        bio: (r.volunteer as { bio?: string | null })?.bio ?? undefined,
+      }));
+
+      const mlMatches = await this.mlService.getCandidateMatches({
+        opportunity: {
+          id: opportunity.id,
+          title: opportunity.title,
+          description: opportunity.description,
+          city: opportunity.location?.trim() || undefined,
+          categories: opportunity.category ? [opportunity.category] : [],
+          skills: opportunity.tags ?? [],
+        },
+        candidates,
+      });
+
+      const mlByAppId = new Map(mlMatches.map((m) => [m.applicationId, { score: m.score, reasons: m.reasons }]));
+      const withMl = slice
+        .map((r) => ({
+          row: r,
+          ml: mlByAppId.get(r.id),
+        }))
+        .sort((a, b) => {
+          const sa = a.ml?.score ?? -1;
+          const sb = b.ml?.score ?? -1;
+          return sb - sa;
+        });
+      items = withMl.map(({ row, ml }) =>
+        toApplicationResponse(row, ml ? { score: ml.score, reasons: ml.reasons } : undefined),
+      );
+    } else {
+      items = slice.map((r) => toApplicationResponse(r));
+    }
+
     const hasMore = rows.length > limit;
-    const items = rows.slice(0, limit).map((r) => toApplicationResponse(r));
     const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].id : null;
 
     return { items, nextCursor };

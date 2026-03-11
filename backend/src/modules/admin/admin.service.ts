@@ -106,7 +106,10 @@ export class AdminService {
     });
 
     if (dto.status === UserStatus.SUSPENDED || dto.status === UserStatus.DELETED) {
-      await this.prisma.refreshToken.deleteMany({ where: { userId } });
+      await this.prisma.$transaction([
+        this.prisma.user.update({ where: { id: userId }, data: { refreshTokenHash: null } }),
+        this.prisma.refreshToken.deleteMany({ where: { userId } }),
+      ]);
     }
 
     const auditEvent = await this.audit.create({

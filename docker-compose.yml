@@ -13,6 +13,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - volunex-network
 
   redis:
     image: redis:7-alpine
@@ -24,6 +26,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+    networks:
+      - volunex-network
 
   backend:
     build:
@@ -48,7 +52,23 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://45.66.118.144}
       WHITELIST_ENABLED: ${WHITELIST_ENABLED:-}
       WHITELIST_EMAILS: ${WHITELIST_EMAILS:-}
+      ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:8000}
     command: sh -c "npx prisma migrate deploy && node dist/main.js"
+    networks:
+      - volunex-network
+
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    container_name: volunex-ml
+    ports:
+      - "8000:8000"
+    environment:
+      - ALLOWED_ORIGIN=${CORS_ORIGIN:-http://localhost:5173}
+    restart: unless-stopped
+    networks:
+      - volunex-network
 
   web:
     build:
@@ -62,6 +82,12 @@ services:
       - "443:443"
     volumes:
       - /etc/letsencrypt:/etc/letsencrypt:ro
+    networks:
+      - volunex-network
+
+networks:
+  volunex-network:
+    driver: bridge
 
 volumes:
   pgdata:

@@ -6,7 +6,8 @@ import { useAppStore } from '../store';
 import { PageContainer } from './ui/Layouts';
 import { Button, EmptyState, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
-import { ApplicationStatus, ReviewTargetType, UserRole } from '../types';
+import { ApplicationStatus, ModerationTargetType, ReviewTargetType, UserRole } from '../types';
+import { ReportModal } from './ReportModal';
 import { getVolunteerOpportunityMatch } from '../utils/matching';
 
 export const OpportunityDetailsPage: React.FC = () => {

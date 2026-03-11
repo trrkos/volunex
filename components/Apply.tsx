@@ -6,8 +6,9 @@ import { useAppStore } from '../store';
 import { Attachment } from '../types';
 import { DEFAULT_FILE_CONSTRAINTS, formatBytes, validateFiles } from '../utils/files';
 import { getApiErrorMessage } from '../utils/apiError';
+import { parseFormError } from '../hooks/useFormError';
 import { PageContainer } from './ui/Layouts';
-import { Button, TextAreaField, TextField, toast } from './ui';
+import { Button, FormError, TextAreaField, TextField, toast } from './ui';
 
 export const ApplyPage: React.FC = () => {
   const { id } = useParams();
@@ -32,6 +33,7 @@ export const ApplyPage: React.FC = () => {
   const filledClass = (value: string) =>
     value.trim() ? 'border-emerald-200 focus:border-emerald-500 focus:ring-emerald-200' : undefined;
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState<{ field?: string; message: string }[]>([]);
   type PendingAttachment = Attachment & { status: 'uploading' | 'ready' | 'failed'; progress: number; error?: string; file?: File };
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const hasUploading = attachments.some((a) => a.status === 'uploading');
@@ -361,6 +363,7 @@ export const ApplyPage: React.FC = () => {
               </div>
             </div>
 
+            <FormError errors={formErrors} className="mb-4" />
             <div className="mt-10 flex items-center gap-3">
               <Button
                 onClick={async () => {
@@ -404,16 +407,10 @@ export const ApplyPage: React.FC = () => {
                   });
                   setIsSubmitting(false);
                   if ('error' in res) {
-                    toast.error(
-                      getApiErrorMessage(t, res.error, {
-                        CONFLICT: 'apply.errors.alreadyApplied',
-                        UNAUTHORIZED: 'apply.errors.unauthorized',
-                        NOT_FOUND: 'apply.errors.notFound',
-                        UNKNOWN: 'apply.errors.unknown',
-                      })
-                    );
+                    setFormErrors(parseFormError(res.error));
                     return;
                   }
+                  setFormErrors([]);
                   toast.success(t('apply.toastApplied'));
                   try {
                     localStorage.removeItem(draftKey);

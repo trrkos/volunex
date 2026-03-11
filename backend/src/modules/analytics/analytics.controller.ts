@@ -9,6 +9,18 @@ import { AnalyticsService } from './analytics.service';
 import { TrackEventDto } from './dto/track-event.dto';
 import { ListProductEventsQueryDto } from './dto/list-product-events-query.dto';
 
+@Controller('analytics')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ORGANIZER)
+export class AnalyticsOrganizerController {
+  constructor(private readonly analytics: AnalyticsService) {}
+
+  @Get('organizer')
+  getOrganizerStats(@CurrentUser() user: JwtPayloadUser) {
+    return this.analytics.getOrganizerStats(user.id);
+  }
+}
+
 @Controller('events')
 @UseGuards(OptionalJwtGuard)
 export class AnalyticsEventsController {
@@ -32,5 +44,17 @@ export class AnalyticsAdminController {
   @Get('events')
   listEvents(@Query() query: ListProductEventsQueryDto) {
     return this.analytics.list(query);
+  }
+}
+
+@Controller('analytics')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN)
+export class AnalyticsAbController {
+  constructor(private readonly analytics: AnalyticsService) {}
+
+  @Get('ab-comparison')
+  getAbComparison(@Query('volunteerId') volunteerId?: string) {
+    return this.analytics.getAbComparison(volunteerId?.trim() || undefined);
   }
 }

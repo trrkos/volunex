@@ -25,6 +25,7 @@ const ApplicantCard = ({ name, role, matchScore, matchReason, status, onProfileC
     app?: Application;
     isExpanded?: boolean;
     onToggleExpand?: () => void;
+    key?: React.Key;
 }) => {
     const { t } = useTranslation();
     const hasForm = app?.form && Object.values(app.form).some(v => v != null && String(v).trim() !== '');
@@ -102,10 +103,10 @@ const ApplicantCard = ({ name, role, matchScore, matchReason, status, onProfileC
     );
 };
 
-const KanbanColumn = ({ title, count, children, color = "bg-stone-100", onAdd, showVisible, showTotal, onShowMore, emptyMessage }: {
+const KanbanColumn = ({ title, count, children = null, color = "bg-stone-100", onAdd, showVisible, showTotal, onShowMore, emptyMessage }: {
     title: string;
     count: number;
-    children: React.ReactNode;
+    children?: React.ReactNode;
     color?: string;
     onAdd: () => void;
     showVisible?: number;

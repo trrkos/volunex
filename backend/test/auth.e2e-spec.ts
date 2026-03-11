@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import type { INestApplication } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
+import { UserStatus } from '@prisma/client';
 import { AppModule } from '../src/modules/app.module';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
@@ -120,4 +121,35 @@ describe('Auth (e2e)', () => {
       },
     });
   }, 15000);
+
+  it('POST /auth/refresh after user blocked → 401 (refresh token invalidated)', async () => {
+    const volunteerEmail = 'volunteer@volunex.local';
+    const volunteerPassword = 'VolunexVol2026!';
+    const loginRes = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: volunteerEmail, password: volunteerPassword })
+      .expect((res) => expect([200, 201]).toContain(res.status));
+    const refreshToken = (loginRes.body as { refreshToken?: string }).refreshToken;
+    expect(refreshToken).toBeDefined();
+
+    const volunteer = await prisma.user.findUnique({ where: { email: volunteerEmail } });
+    expect(volunteer).not.toBeNull();
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: volunteer!.id },
+        data: { status: UserStatus.SUSPENDED, refreshTokenHash: null },
+      }),
+      prisma.refreshToken.deleteMany({ where: { userId: volunteer!.id } }),
+    ]);
+
+    await request(app.getHttpServer())
+      .post('/auth/refresh')
+      .send({ refreshToken })
+      .expect(401);
+
+    await prisma.user.update({
+      where: { id: volunteer!.id },
+      data: { status: UserStatus.ACTIVE },
+    });
+  });
 });

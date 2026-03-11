@@ -47,6 +47,10 @@ export class RpcApiController {
     return v ? v : null;
   }
 
+  /**
+   * @deprecated Use REST endpoint: GET /opportunities
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/listOpportunities')
   async listOpportunities(
     @Body() req: { q?: string; category?: string; type?: string; organizerId?: string; page?: { limit?: number; cursor?: string | null } },
@@ -72,12 +76,16 @@ export class RpcApiController {
     @Body() req: { limit?: number },
     @CurrentUser() user: JwtPayloadUser | null,
   ) {
-    if (!user?.sub) throw new UnauthorizedException({ message: 'Unauthorized', code: 'UNAUTHORIZED' });
+    if (!user?.id) throw new UnauthorizedException({ message: 'Unauthorized', code: 'UNAUTHORIZED' });
     const limit = Math.min(Math.max(1, req.limit ?? 12), 24);
-    const items = await this.recommendations.list(user.sub, limit);
+    const items = await this.recommendations.list(user.id, limit);
     return { items };
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /opportunities
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/createOpportunity')
   async createOpportunity(
     @Body()
@@ -115,6 +123,10 @@ export class RpcApiController {
     return { opportunity };
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /opportunities/:id
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/updateOpportunity')
   async updateOpportunity(
     @Body() req: { id: string; patch: Record<string, unknown> },
@@ -125,6 +137,10 @@ export class RpcApiController {
     return { opportunity };
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /users/me
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/updateMe')
   async updateMe(
     @Body() req: Partial<{ name: string; email: string; bio: string; city: string; phone: string; telegram: string; skills: string[]; locale: string; settings: unknown }>,
@@ -135,6 +151,10 @@ export class RpcApiController {
     return { user: u };
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /organizations/:id/invites
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/createOrgInvite')
   async createOrgInvite(
     @Body() req: { organizationId: string; email: string; role: string },
@@ -163,6 +183,10 @@ export class RpcApiController {
     return { invite, auditEvent };
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /organizations/invites/:inviteId/revoke
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/revokeOrgInvite')
   async revokeOrgInvite(
     @Body() req: { inviteId: string },
@@ -188,6 +212,10 @@ export class RpcApiController {
     };
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /organizations/invites/accept
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/acceptOrgInvite')
   async acceptOrgInvite(
     @Body() req: { token: string },
@@ -212,6 +240,10 @@ export class RpcApiController {
     };
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /opportunities/:opportunityId/apply
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/applyToOpportunity')
   async applyToOpportunity(
     @Body() req: { opportunityId: string; method: string; form?: Record<string, unknown> },
@@ -224,6 +256,10 @@ export class RpcApiController {
     });
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /applications/:id/cancel
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/cancelApplication')
   async cancelApplication(
     @Body() req: { applicationId: string },
@@ -233,6 +269,10 @@ export class RpcApiController {
     return this.applications.cancel(req.applicationId, user.id);
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /applications/:id/status
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/updateApplicationStatus')
   async updateApplicationStatus(
     @Body() req: { applicationId: string; status: string },
@@ -242,6 +282,10 @@ export class RpcApiController {
     return this.applications.updateStatus(req.applicationId, { status: req.status as any }, user.id);
   }
 
+  /**
+   * @deprecated Use REST endpoint: GET /applications
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/listApplications')
   async listApplications(
     @Body() req: {
@@ -270,6 +314,10 @@ export class RpcApiController {
     return { items: result.items, nextCursor: result.nextCursor };
   }
 
+  /**
+   * @deprecated Use REST endpoint: GET /conversations
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/listConversations')
   async listConversations(
     @Body() req: {
@@ -291,6 +339,10 @@ export class RpcApiController {
     return { items: result.items, nextCursor: result.nextCursor };
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /conversations/:id/messages
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/sendMessage')
   async sendMessage(
     @Body() req: { conversationId: string; senderId: string; text: string; attachments?: unknown[] },
@@ -303,6 +355,10 @@ export class RpcApiController {
     });
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /organizations/:orgId/conversations/:conversationId/meta
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/updateOrgConversationMeta')
   async updateOrgConversationMeta(
     @Body() req: { organizationId: string; conversationId: string; patch: { state?: string; internalNote?: string } },
@@ -317,6 +373,10 @@ export class RpcApiController {
     );
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /hours
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/addHourEntry')
   async addHourEntry(
     @Body() req: { opportunityId: string; date: string; hours: number; note?: string },
@@ -331,6 +391,10 @@ export class RpcApiController {
     });
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /hours/:id/status
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/setHourEntryStatus')
   async setHourEntryStatus(
     @Body() req: { id: string; status: string; reviewerNote?: string },
@@ -340,6 +404,10 @@ export class RpcApiController {
     return this.hours.setStatus(req.id, { status: req.status as any, reviewerNote: req.reviewerNote }, user.id);
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /org-verification
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/submitOrgVerification')
   async submitOrgVerification(
     @Body()
@@ -361,6 +429,10 @@ export class RpcApiController {
     return this.orgVerification.submit(user.id, req);
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /org-verification/:id/status
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/setOrgVerificationStatus')
   async setOrgVerificationStatus(
     @Body() req: { id: string; status: string; reviewerNote?: string },
@@ -370,6 +442,10 @@ export class RpcApiController {
     return this.orgVerification.setStatus(req.id, { status: req.status as any, reviewerNote: req.reviewerNote }, user.id);
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /moderation/reports/:id
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/setModerationStatus')
   async setModerationStatus(
     @Body() req: { id: string; status: string; note?: string },
@@ -382,6 +458,10 @@ export class RpcApiController {
     return this.moderation.setStatus(req.id, { status: req.status as any, note: req.note }, user.id);
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /certificates/generate
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/generateCertificate')
   async generateCertificate(
     @Body() req: { periodLabel: string; periodStart?: string; periodEnd?: string },
@@ -395,6 +475,10 @@ export class RpcApiController {
     });
   }
 
+  /**
+   * @deprecated Use REST endpoint: GET /admin/audit
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/listAuditEvents')
   async listAuditEvents(
     @Body() req: { actorId?: string; targetType?: string; targetId?: string; page?: { limit?: number; cursor?: string | null } },
@@ -413,6 +497,10 @@ export class RpcApiController {
     });
   }
 
+  /**
+   * @deprecated Use REST endpoint: POST /events/track
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/trackEvent')
   async trackEvent(
     @Body() req: { name: string; occurredAt?: string; props?: Record<string, unknown> },
@@ -429,6 +517,10 @@ export class RpcApiController {
     );
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /admin/users/:id/role
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/setUserRole')
   async setUserRole(
     @Body() req: { userId: string; role: string },
@@ -439,6 +531,10 @@ export class RpcApiController {
     return this.admin.setUserRole(req.userId, { role: req.role as any }, user.id);
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /admin/users/:id/status
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/setUserStatus')
   async setUserStatus(
     @Body() req: { userId: string; status: string },
@@ -449,6 +545,10 @@ export class RpcApiController {
     return this.admin.setUserStatus(req.userId, { status: req.status as any }, user.id);
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /admin/settings
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/updatePlatformSettings')
   async updatePlatformSettings(
     @Body() req: { settings: { categories?: string[]; maxFilesPerUpload?: number; maxUploadSizeBytes?: number; allowedMimeTypes?: string[]; moderationSettings?: Record<string, unknown> } },
@@ -459,6 +559,10 @@ export class RpcApiController {
     return this.admin.updatePlatformSettings(req.settings, user.id);
   }
 
+  /**
+   * @deprecated Use REST endpoint: PATCH /admin/opportunities/:id/visibility
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/setOpportunityVisibility')
   async setOpportunityVisibility(
     @Body() req: { opportunityId: string; hidden: boolean; reason?: string },
@@ -469,6 +573,10 @@ export class RpcApiController {
     return this.admin.setVisibility(req.opportunityId, { hidden: req.hidden, reason: req.reason }, user.id);
   }
 
+  /**
+   * @deprecated Use REST endpoint: GET /admin/analytics/events
+   * Migration: 2026-03 — see docs/ARCHITECTURE.md
+   */
   @Post('/listProductEvents')
   async listProductEvents(
     @Body() req: { name?: string; actorId?: string; page?: { limit?: number; cursor?: string | null } },

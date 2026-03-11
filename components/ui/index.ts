@@ -12,4 +12,6 @@ export { PageLoader } from './PageLoader';
 export { ToastViewport, toast, useToastStore } from './toast';
 export { NotificationCenter } from './NotificationCenter';
 export { ErrorBoundary } from './ErrorBoundary';
+export { FormError } from './FormError';
+export { Badge } from './Badge';
 

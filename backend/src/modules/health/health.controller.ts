@@ -9,10 +9,12 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { TestValidateDto } from '../../common/dto/test-validate.dto';
 import { HealthService } from './health.service';
 
 @Controller()
+@SkipThrottle()
 export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 

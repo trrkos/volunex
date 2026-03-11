@@ -3,9 +3,10 @@ import { HoursController, CertificatesController } from './hours.controller';
 import { HoursService } from './hours.service';
 import { CertificatesService } from './certificates.service';
 import { PrismaModule } from '../prisma/prisma.module';
+import { BadgesModule } from '../badges/badges.module';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, BadgesModule],
   controllers: [HoursController, CertificatesController],
   providers: [HoursService, CertificatesService],
   exports: [HoursService, CertificatesService],

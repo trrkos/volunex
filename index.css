@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 /* Global styles and utilities.
    This file is linked in index.html as /index.css */
@@ -7,6 +6,18 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+  }
+  /* Accessible focus rings for keyboard users */
+  a:focus-visible,
+  button:focus-visible,
+  [type="button"]:focus-visible,
+  [type="submit"]:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1c1917;
   }
 }
 
@@ -30,18 +41,26 @@
   }
 }
 
-@layer utilities {
-  .leaflet-control-attribution {
-    font-size: 9px;
-    line-height: 1.1;
-    color: #57534e;
-    background: rgba(255, 255, 255, 0.7);
-    border: 1px solid rgba(214, 211, 209, 0.45);
-    border-radius: 999px;
-    padding: 1px 6px;
-    margin: 6px;
-    box-shadow: none;
-  }
+/* MapLibre popup reset — use our custom styling */
+.maplibregl-popup .maplibregl-popup-content {
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.maplibregl-popup .maplibregl-popup-tip {
+  display: none !important;
+}
+
+.maplibregl-popup-close-button {
+  display: none !important;
+}
+
+/* MapLibre attribution */
+.maplibregl-ctrl-attrib {
+  font-size: 10px !important;
+  opacity: 0.6;
 }
 
 @layer utilities {
@@ -169,6 +188,22 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* Print: A/B report and general hide/show */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: white !important;
+  }
+  .page-break {
+    page-break-before: always;
   }
 }
 

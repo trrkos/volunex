@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER } from '@nestjs/core';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { validateEnv } from '../config/env.validation';
 import { HttpExceptionFilter } from '../common/filters/http-exception.filter';
 import { AdminModule } from './admin/admin.module';
@@ -9,6 +12,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { AuditModule } from './audit/audit.module';
 import { BootstrapModule } from './bootstrap/bootstrap.module';
 import { AuthModule } from './auth/auth.module';
+import { BadgesModule } from './badges/badges.module';
 import { ChatModule } from './chat/chat.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { FilesModule } from './files/files.module';
@@ -25,7 +29,6 @@ import { OrganizationsModule } from './organizations/organizations.module';
 import { UsersModule } from './users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
-import { ThrottlerModule } from '@nestjs/throttler';
 import { RpcApiController } from './rpc-api.controller';
 import { ObservabilityModule } from '../common/observability/observability.module';
 import { EventBusModule } from '../common/event-bus/event-bus.module';
@@ -38,11 +41,27 @@ import { EventBusModule } from '../common/event-bus/event-bus.module';
       isGlobal: true,
       validate: (config) => validateEnv(config as NodeJS.ProcessEnv),
     }),
-    ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 100 }]),
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const ttl = Number(config.get<string>('THROTTLER_TTL')) || 60000;
+        const limit = Number(config.get<string>('THROTTLER_LIMIT')) || 60;
+        const redisUrl = config.get<string>('REDIS_URL')?.trim();
+        const storage = redisUrl
+          ? new ThrottlerStorageRedisService(redisUrl)
+          : undefined;
+        return {
+          throttlers: [{ name: 'default', ttl, limit }],
+          ...(storage && { storage }),
+        };
+      },
+    }),
     PrismaModule,
     RedisModule,
     BootstrapModule,
     AuthModule,
+    BadgesModule,
     UsersModule,
     OrganizationsModule,
     OpportunitiesModule,
@@ -63,6 +82,9 @@ import { EventBusModule } from '../common/event-bus/event-bus.module';
     HealthModule,
   ],
   controllers: [RpcApiController],
-  providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
+  providers: [
+    { provide: APP_FILTER, useClass: HttpExceptionFilter },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}

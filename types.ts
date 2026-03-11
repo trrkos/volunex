@@ -87,6 +87,7 @@ export interface ProductEvent {
 
 export enum NotificationType {
   APPLICATION_STATUS_CHANGED = 'APPLICATION_STATUS_CHANGED',
+  NEW_APPLICATION = 'NEW_APPLICATION',
   NEW_MESSAGE = 'NEW_MESSAGE',
   OPPORTUNITY_UPDATE = 'OPPORTUNITY_UPDATE',
   NEW_MODERATION_REPORT = 'NEW_MODERATION_REPORT',
@@ -259,6 +260,8 @@ export interface Application {
   method?: ApplicationMethod;
   form?: ApplicationFormPayload;
   volunteerName?: string; // Hydrated for organizer view
+  mlScore?: number | null;
+  mlReasons?: string[];
 }
 
 // --- Reviews ---

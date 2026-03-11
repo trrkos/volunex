@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { BadgesService } from '../badges/badges.service';
 import type { GenerateCertificateDto } from './dto/generate-certificate.dto';
 
 export interface CertificateResponse {
@@ -29,7 +30,10 @@ function toCertificateResponse(row: {
 
 @Injectable()
 export class CertificatesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly badgesService: BadgesService,
+  ) {}
 
   async generate(volunteerId: string, dto: GenerateCertificateDto) {
     let start: Date;
@@ -71,6 +75,8 @@ export class CertificatesService {
         hoursTotal: new Prisma.Decimal(hoursTotal),
       },
     });
+
+    this.badgesService.evaluate(volunteerId).catch(() => {});
 
     return { certificate: toCertificateResponse(certificate) };
   }

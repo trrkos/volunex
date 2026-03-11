@@ -102,6 +102,7 @@ enum HourEntryStatus {
 
 enum NotificationType {
   APPLICATION_STATUS_CHANGED
+  NEW_APPLICATION
   NEW_MESSAGE
   OPPORTUNITY_UPDATE
   NEW_MODERATION_REPORT
@@ -115,6 +116,7 @@ enum AttachmentKind {
 
 // ============ MODELS ============
 
+// TODO: ESG phase 2 — gated by FEATURE_ESG env var
 model Company {
   id        String   @id @default(cuid())
   name      String
@@ -129,25 +131,26 @@ model Company {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  passwordHash String    @map("password_hash")
-  name         String
-  role         UserRole
-  status       UserStatus @default(ACTIVE)
-  companyId    String?    @map("company_id")
-  avatar       String?
-  skills       String[]   @default([])
-  locale       String?
-  impactHours  Int        @default(0) @map("impact_hours")
-  bio          String?
-  city         String?
-  phone        String?
-  telegram     String?
-  settings        Json?
-  termsAcceptedAt DateTime? @map("terms_accepted_at")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+  id                String    @id @default(cuid())
+  email             String    @unique
+  passwordHash      String    @map("password_hash")
+  name              String
+  role              UserRole
+  status            UserStatus @default(ACTIVE)
+  companyId         String?    @map("company_id") // TODO: ESG phase 2
+  avatar            String?
+  skills            String[]   @default([])
+  locale            String?
+  impactHours       Int        @default(0) @map("impact_hours")
+  bio               String?
+  city              String?
+  phone             String?
+  telegram          String?
+  settings          Json?
+  termsAcceptedAt   DateTime?  @map("terms_accepted_at")
+  refreshTokenHash  String?    @map("refresh_token_hash")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
 
   company           Company?          @relation(fields: [companyId], references: [id])
   orgMembersAsMember    OrgMember[]           @relation("OrgMemberUser")
@@ -168,6 +171,7 @@ model User {
   hourEntries           HourEntry[]           @relation("HourEntryVolunteer")
   hourEntriesReviewer    HourEntry[]           @relation("HourEntryOrganizer")
   certificates          Certificate[]
+  userBadges            UserBadge[]
   notifications         Notification[]
   auditEvents           AuditEvent[]
   refreshTokens         RefreshToken[]
@@ -616,6 +620,36 @@ model ProductEvent {
   @@index([occurredAt])
   @@index([actorId])
   @@map("product_events")
+}
+
+model Badge {
+  id          String   @id
+  name        String
+  description String
+  emoji       String
+  color       String
+  category    String
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  userBadges  UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  id       String    @id @default(cuid())
+  userId   String    @map("user_id")
+  badgeId  String    @map("badge_id")
+  earnedAt DateTime @default(now()) @map("earned_at")
+  seenAt   DateTime? @map("seen_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id])
+
+  @@unique([userId, badgeId])
+  @@index([userId])
+  @@index([badgeId])
+  @@map("user_badges")
 }
 
 model PlatformSettings {

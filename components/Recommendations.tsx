@@ -13,7 +13,12 @@ export const RecommendationsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { currentUser, listRecommendations } = useAppStore();
-  const [items, setItems] = useState<Array<{ opportunity: { id: string; title: string; organization: string; location: string; category: string; imageUrl: string }; reason: string }>>([]);
+  const [items, setItems] = useState<Array<{
+    opportunity: { id: string; title: string; organization: string; location: string; category: string; imageUrl: string };
+    reason: string;
+    mlScore?: number | null;
+    mlReasons?: string[];
+  }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -29,7 +34,7 @@ export const RecommendationsPage: React.FC = () => {
       .then((res) => {
         if (cancelled) return;
         setLoaded(true);
-        if (res.ok) setItems(res.result.items);
+        if (res.ok === true) setItems(res.result.items);
         else toast.error(getApiErrorMessage(t, res.error));
       })
       .finally(() => {
@@ -116,7 +121,7 @@ export const RecommendationsPage: React.FC = () => {
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <AnimatePresence>
-                  {recommended.map(({ opportunity: opp, reason: reasonKey }, index) => (
+                  {recommended.map(({ opportunity: opp, reason: reasonKey, mlScore, mlReasons }, index) => (
                     <motion.article
                       key={opp.id}
                       initial={{ opacity: 0, y: 16 }}
@@ -145,7 +150,25 @@ export const RecommendationsPage: React.FC = () => {
                         <h3 className="text-lg font-serif text-stone-900 leading-snug mb-2 group-hover:text-amber-700 transition-colors line-clamp-2">
                           {opp.title}
                         </h3>
-                        <div className="flex items-center text-xs text-stone-500 gap-1.5 mb-4">
+                        {mlScore !== null && mlScore !== undefined && (
+                          <div className="flex items-center gap-1.5 mt-2">
+                            <div className="flex items-center gap-1 bg-violet-50 border border-violet-200 text-violet-700 text-xs font-semibold px-2 py-0.5 rounded-full">
+                              <span>★</span>
+                              <span>Совпадение {Math.round(mlScore * 100)}%</span>
+                            </div>
+                          </div>
+                        )}
+                        {mlReasons && mlReasons.length > 0 && (
+                          <ul className="mt-2 space-y-0.5">
+                            {mlReasons.map((reason, i) => (
+                              <li key={i} className="text-xs text-gray-500 flex items-start gap-1">
+                                <span className="text-violet-400 mt-0.5">•</span>
+                                <span>{reason}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <div className="flex items-center text-xs text-stone-500 gap-1.5 mb-4 mt-2">
                           <MapPin size={12} className="shrink-0 text-stone-400" />
                           <span className="truncate">{opp.location}</span>
                         </div>

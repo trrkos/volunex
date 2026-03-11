@@ -1,10 +1,13 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle, Mail, MapPin, Phone, Save, User as UserIcon } from 'lucide-react';
+import React, { useMemo, useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, CheckCircle, ChevronRight, Mail, MapPin, Phone, Save, Trophy, User as UserIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
+import { getApiClient } from '../api';
+import type { BadgeItem } from '../api';
 import { PageContainer } from './ui/Layouts';
+import { Badge } from './ui/Badge';
 import { Button, TextAreaField, TextField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 
@@ -14,6 +17,7 @@ export const ProfileMePage: React.FC = () => {
   const { currentUser, saveCurrentUser } = useAppStore();
   const [showSaved, setShowSaved] = useState(false);
   const [skillInput, setSkillInput] = useState('');
+  const [badges, setBadges] = useState<BadgeItem[]>([]);
   const [form, setForm] = useState(() => ({
     name: currentUser?.name ?? '',
     email: currentUser?.email ?? '',
@@ -36,6 +40,13 @@ export const ProfileMePage: React.FC = () => {
       JSON.stringify(currentUser.skills ?? []) === JSON.stringify(form.skills ?? []);
     return !same;
   }, [currentUser, form]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    getApiClient().getMyBadges().then(setBadges).catch(() => setBadges([]));
+  }, [currentUser]);
+
+  const earnedBadges = useMemo(() => badges.filter((b) => b.earned), [badges]);
 
   if (!currentUser) return null;
 
@@ -233,6 +244,28 @@ export const ProfileMePage: React.FC = () => {
                   >
                     {t('profile.openPublic')}
                   </Button>
+                </div>
+
+                <div className="bg-white rounded-2xl p-6 border border-stone-100">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-stone-400 mb-3">
+                    <Trophy size={14} className="text-amber-500" />
+                    {t('profile.achievements', 'Достижения')} ({earnedBadges.length})
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {earnedBadges.map((b) => (
+                      <Badge key={b.id} badge={b} size="sm" />
+                    ))}
+                    {earnedBadges.length === 0 && (
+                      <span className="text-sm text-stone-400 italic py-2">{t('profile.achievementsEmpty', 'Пока нет достижений')}</span>
+                    )}
+                  </div>
+                  <Link
+                    to="/achievements"
+                    className="mt-4 flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-stone-100 text-stone-700 text-sm font-medium hover:bg-stone-200 transition-colors"
+                  >
+                    {t('profile.viewAllAchievements', 'Посмотреть все')}
+                    <ChevronRight size={16} />
+                  </Link>
                 </div>
               </div>
             </div>

@@ -14,6 +14,10 @@ import type {
   CreateOpportunityResult,
   GenerateCertificateRequest,
   GenerateCertificateResult,
+  GetAbComparisonResult,
+  GetMyBadgesResult,
+  GetUserBadgesResult,
+  GetNewBadgeCountResult,
   RevokeOrgInviteRequest,
   RevokeOrgInviteResult,
   SendMessageRequest,
@@ -89,11 +93,17 @@ import {
   mockResetPassword,
   mockUpdateOrgConversationMeta,
   mockListOpportunities,
+  mockListRecommendations,
   mockListApplications,
   mockListConversations,
   mockListAuditEvents,
   mockTrackEvent,
   mockListProductEvents,
+  mockGetAbComparison,
+  mockGetMyBadges,
+  mockGetUserBadges,
+  mockMarkBadgesSeen,
+  mockGetNewBadgeCount,
 } from './mock';
 
 export type ApiMode = 'mock' | 'http';
@@ -158,6 +168,13 @@ export interface ApiClient {
 
   trackEvent: (snapshot: ApiSnapshot, currentUser: User | null, req: TrackEventRequest) => Promise<TrackEventResult>;
   listProductEvents: (snapshot: ApiSnapshot, currentUser: User | null, req: ListProductEventsRequest) => Promise<ListProductEventsResult>;
+
+  getAbComparison: (volunteerId?: string) => Promise<GetAbComparisonResult>;
+
+  getMyBadges: () => Promise<GetMyBadgesResult>;
+  getUserBadges: (userId: string) => Promise<GetUserBadgesResult>;
+  markBadgesSeen: () => Promise<{ ok: boolean }>;
+  getNewBadgeCount: () => Promise<GetNewBadgeCountResult>;
 }
 
 // TODO: При переходе на httpOnly cookies для JWT — добавить CSRF-защиту (csurf или double submit cookie).
@@ -250,6 +267,28 @@ export function setOnUnauthorized(cb: () => void): void {
   onUnauthorizedCb = cb;
 }
 
+/** HTTP only: GET /analytics/organizer. Returns opportunities with application stats for the current organizer. */
+export async function fetchOrganizerStats(): Promise<{
+  opportunities: Array<{
+    id: string;
+    title: string;
+    totalApplications: number;
+    byStatus: { pending: number; approved: number; rejected: number };
+    fillRate: number | null;
+  }>;
+}> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const token = getAuthToken();
+  if (!token) return { opportunities: [] };
+  const res = await fetch(`${baseUrl}/analytics/organizer`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) onUnauthorizedCb?.();
+  if (!res.ok) throw new ApiError('Failed to load stats', 'NETWORK', { status: res.status });
+  return res.json();
+}
+
 /** HTTP only: GET /organizations/my/members. Returns org members and user stubs for the current user's organization. */
 export async function fetchMyOrgMembers(): Promise<{ members: import('../types').OrgMember[]; users: User[] }> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
@@ -330,10 +369,15 @@ function createMockClient(): ApiClient {
     listAuditEvents: async (snapshot, currentUser, req) => mockListAuditEvents(snapshot, currentUser, req),
     trackEvent: async (snapshot, currentUser, req) => mockTrackEvent(snapshot, currentUser, req),
     listProductEvents: async (snapshot, currentUser, req) => mockListProductEvents(snapshot, currentUser, req),
+    getAbComparison: async (volunteerId) => mockGetAbComparison(volunteerId),
+    getMyBadges: async () => mockGetMyBadges(),
+    getUserBadges: async (userId) => mockGetUserBadges(userId),
+    markBadgesSeen: async () => mockMarkBadgesSeen(),
+    getNewBadgeCount: async () => mockGetNewBadgeCount(),
   };
 }
 
-function mapBackendUser(u: { avatar?: string | null; [key: string]: unknown }): User {
+function mapBackendUser(u: unknown): User {
   const user = u as User & { avatar?: string | null };
   return { ...user, avatar: user.avatar ?? '' };
 }
@@ -352,7 +396,7 @@ function createHttpClient(): ApiClient {
     return 'UNKNOWN';
   };
 
-  const rpc = async <T>(name: string, body: unknown, currentUser: User | null): Promise<T> => {
+  const rpc = async <T>(name: string, body: unknown, _currentUser: User | null): Promise<T> => {
     try {
       const headers: Record<string, string> = {
         'content-type': 'application/json',
@@ -393,12 +437,83 @@ function createHttpClient(): ApiClient {
     }
   };
 
-  const authFetch = async <T>(path: string, body: unknown): Promise<T> => {
+  const parseError = async (res: Response): Promise<never> => {
+    let payload: unknown = null;
+    try {
+      payload = await res.json();
+    } catch {
+      payload = await res.text().catch(() => null);
+    }
+    const code = (payload && typeof payload === 'object' && typeof (payload as { code?: string }).code === 'string'
+      ? (payload as { code: string }).code
+      : null) as ApiError['code'] | null;
+    throw new ApiError(
+      (payload && typeof payload === 'object' && typeof (payload as { message?: string }).message === 'string'
+        ? (payload as { message: string }).message
+        : 'Request failed') as string,
+      code ?? statusToCode(res.status),
+      { status: res.status, details: payload }
+    );
+  };
+
+  const restGet = async <T>(path: string, params?: Record<string, string | number | undefined | null>): Promise<T> => {
+    const search = new URLSearchParams();
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== null && v !== '') search.set(k, String(v));
+      }
+    }
+    const qs = search.toString();
+    const url = `${baseUrl}${path}${qs ? `?${qs}` : ''}`;
+    const headers: Record<string, string> = {};
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const res = await fetch(url, { method: 'GET', headers });
+    if (res.status === 401) onUnauthorizedCb?.();
+    if (!res.ok) await parseError(res);
+    return (await res.json()) as T;
+  };
+
+  const restPost = async <T>(path: string, body: unknown): Promise<T> => {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
     const res = await fetch(`${baseUrl}${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify(body ?? {}),
     });
+    if (res.status === 401) onUnauthorizedCb?.();
+    if (!res.ok) await parseError(res);
+    return (await res.json()) as T;
+  };
+
+  const restPatch = async <T>(path: string, body: unknown): Promise<T> => {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const res = await fetch(`${baseUrl}${path}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(body ?? {}),
+    });
+    if (res.status === 401) onUnauthorizedCb?.();
+    if (!res.ok) await parseError(res);
+    return (await res.json()) as T;
+  };
+
+  const authFetch = async <T>(path: string, body: unknown): Promise<T> => {
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body ?? {}),
+      });
+    } catch (e) {
+      throw new ApiError(
+        e instanceof Error ? e.message : 'Network error',
+        'NETWORK',
+        { details: e }
+      );
+    }
     if (!res.ok) {
       let payload: unknown = null;
       try {
@@ -422,17 +537,45 @@ function createHttpClient(): ApiClient {
 
   return {
     mode: 'http',
-    applyToOpportunity: async (_snapshot, currentUser, req) => rpc<ApplyToOpportunityResult>('applyToOpportunity', req, currentUser),
-    cancelApplication: async (_snapshot, currentUser, req) => rpc<CancelApplicationResult>('cancelApplication', req, currentUser),
-    updateApplicationStatus: async (_snapshot, req) => rpc<UpdateApplicationStatusResult>('updateApplicationStatus', req, null),
-    createOpportunity: async (_snapshot, currentUser, req) => rpc<CreateOpportunityResult>('createOpportunity', req, currentUser),
-    updateOpportunity: async (_snapshot, currentUser, req) => rpc<UpdateOpportunityResult>('updateOpportunity', req, currentUser),
-    sendMessage: async (_snapshot, req) => rpc<SendMessageResult>('sendMessage', req, null),
-    updateMe: async (_snapshot, currentUser, patch) => rpc<UpdateMeResult>('updateMe', patch, currentUser),
+    applyToOpportunity: async (_snapshot, _currentUser, req) =>
+      restPost<ApplyToOpportunityResult>(`/opportunities/${req.opportunityId}/apply`, { method: req.method, form: req.form }),
+    cancelApplication: async (_snapshot, _currentUser, req) =>
+      restPost<CancelApplicationResult>(`/applications/${req.applicationId}/cancel`, {}),
+    updateApplicationStatus: async (_snapshot, req) =>
+      restPatch<UpdateApplicationStatusResult>(`/applications/${req.applicationId}/status`, { status: req.status }),
+    createOpportunity: async (_snapshot, _currentUser, req) => {
+      const body = {
+        title: req.title,
+        organizationId: req.organizationId ?? '',
+        organizationName: (req as { organizationName?: string }).organizationName,
+        location: req.location,
+        date: req.date,
+        type: req.type,
+        description: req.description,
+        imageUrl: req.imageUrl,
+        category: req.category,
+        spotsTotal: req.spotsTotal,
+        tags: req.tags,
+        isDraft: req.isDraft,
+      };
+      return restPost<CreateOpportunityResult>('/opportunities', body);
+    },
+    updateOpportunity: async (_snapshot, _currentUser, req) =>
+      restPatch<UpdateOpportunityResult>(`/opportunities/${req.id}`, req.patch),
+    sendMessage: async (_snapshot, req) =>
+      restPost<SendMessageResult>(`/conversations/${req.conversationId}/messages`, { text: req.text, attachments: req.attachments }),
+    updateMe: async (_snapshot, _currentUser, patch) =>
+      restPatch<UpdateMeResult>('/users/me', patch),
     requestPasswordReset: async (req) => authFetch<RequestPasswordResetResult>('/auth/request-password-reset', { email: req.email }),
     resetPassword: async (req) => authFetch<ResetPasswordResult>('/auth/reset-password', { token: req.token, newPassword: req.newPassword }),
     login: async (req) => {
-      const res = await authFetch<LoginResult>('/auth/login', req);
+      let res: LoginResult;
+      try {
+        res = await authFetch<LoginResult>('/auth/login', req);
+      } catch (e) {
+        if (e instanceof ApiError) throw e;
+        throw new ApiError('Network error', 'NETWORK', { details: e });
+      }
       if (!res?.user) throw new ApiError('Invalid login response (no user)', 'UNKNOWN', { details: res });
       setAuthToken(res.accessToken);
       setRefreshToken(res.refreshToken ?? null);
@@ -445,26 +588,102 @@ function createHttpClient(): ApiClient {
       setRefreshToken(res.refreshToken ?? null);
       return { ...res, user: mapBackendUser(res.user) };
     },
-    submitOrgVerification: async (_snapshot, currentUser, req) => rpc<SubmitOrgVerificationResult>('submitOrgVerification', req, currentUser),
-    setOrgVerificationStatus: async (_snapshot, currentUser, req) => rpc<SetOrgVerificationStatusResult>('setOrgVerificationStatus', req, currentUser),
-    setModerationStatus: async (_snapshot, currentUser, req) => rpc<SetModerationStatusResult>('setModerationStatus', req, currentUser),
-    addHourEntry: async (_snapshot, currentUser, req) => rpc<AddHourEntryResult>('addHourEntry', req, currentUser),
-    generateCertificate: async (_snapshot, currentUser, req) => rpc<GenerateCertificateResult>('generateCertificate', req, currentUser),
-    setUserRole: async (_snapshot, currentUser, req) => rpc<SetUserRoleResult>('setUserRole', req, currentUser),
-    setUserStatus: async (_snapshot, currentUser, req) => rpc<SetUserStatusResult>('setUserStatus', req, currentUser),
-    setOpportunityVisibility: async (_snapshot, currentUser, req) => rpc<SetOpportunityVisibilityResult>('setOpportunityVisibility', req, currentUser),
-    updatePlatformSettings: async (_snapshot, currentUser, req) => rpc<UpdatePlatformSettingsResult>('updatePlatformSettings', req, currentUser),
-    createOrgInvite: async (_snapshot, currentUser, req) => rpc<CreateOrgInviteResult>('createOrgInvite', req, currentUser),
-    revokeOrgInvite: async (_snapshot, currentUser, req) => rpc<RevokeOrgInviteResult>('revokeOrgInvite', req, currentUser),
-    acceptOrgInvite: async (_snapshot, currentUser, req) => rpc<AcceptOrgInviteResult>('acceptOrgInvite', req, currentUser),
-    updateOrgConversationMeta: async (_snapshot, currentUser, req) => rpc<UpdateOrgConversationMetaResult>('updateOrgConversationMeta', req, currentUser),
-    listOpportunities: async (_snapshot, currentUser, req) => rpc<ListOpportunitiesResult>('listOpportunities', req, currentUser),
-    listRecommendations: async (_snapshot, currentUser, req) => rpc<ListRecommendationsResult>('listRecommendations', req, currentUser),
-    listApplications: async (_snapshot, currentUser, req) => rpc<ListApplicationsResult>('listApplications', req, currentUser),
-    listConversations: async (_snapshot, currentUser, req) => rpc<ListConversationsResult>('listConversations', req, currentUser),
-    listAuditEvents: async (_snapshot, currentUser, req) => rpc<ListAuditEventsResult>('listAuditEvents', req, currentUser),
-    trackEvent: async (_snapshot, currentUser, req) => rpc<TrackEventResult>('trackEvent', req, currentUser),
-    listProductEvents: async (_snapshot, currentUser, req) => rpc<ListProductEventsResult>('listProductEvents', req, currentUser),
+    submitOrgVerification: async (_snapshot, _currentUser, req) =>
+      restPost<SubmitOrgVerificationResult>('/org-verification', req),
+    setOrgVerificationStatus: async (_snapshot, _currentUser, req) =>
+      restPatch<SetOrgVerificationStatusResult>(`/org-verification/${req.id}/status`, { status: req.status, reviewerNote: req.reviewerNote }),
+    setModerationStatus: async (_snapshot, _currentUser, req) =>
+      restPatch<SetModerationStatusResult>(`/moderation/reports/${req.id}`, { status: req.status, note: req.note }),
+    addHourEntry: async (_snapshot, _currentUser, req) =>
+      restPost<AddHourEntryResult>('/hours', {
+        opportunityId: req.opportunityId,
+        date: req.date,
+        hours: req.hours,
+        note: req.note,
+      }),
+    generateCertificate: async (_snapshot, _currentUser, req) =>
+      restPost<GenerateCertificateResult>('/certificates/generate', { periodLabel: req.periodLabel }),
+    setUserRole: async (_snapshot, _currentUser, req) =>
+      restPatch<SetUserRoleResult>(`/admin/users/${req.userId}/role`, { role: req.role }),
+    setUserStatus: async (_snapshot, _currentUser, req) =>
+      restPatch<SetUserStatusResult>(`/admin/users/${req.userId}/status`, { status: req.status }),
+    setOpportunityVisibility: async (_snapshot, _currentUser, req) =>
+      restPatch<SetOpportunityVisibilityResult>(`/admin/opportunities/${req.opportunityId}/visibility`, { hidden: req.hidden, reason: req.reason }),
+    updatePlatformSettings: async (_snapshot, _currentUser, req) =>
+      restPatch<UpdatePlatformSettingsResult>('/admin/settings', req.settings),
+    createOrgInvite: async (_snapshot, _currentUser, req) =>
+      restPost<CreateOrgInviteResult>(`/organizations/${req.organizationId}/invites`, { email: req.email, role: req.role }),
+    revokeOrgInvite: async (_snapshot, _currentUser, req) =>
+      restPost<RevokeOrgInviteResult>(`/organizations/invites/${req.inviteId}/revoke`, {}),
+    acceptOrgInvite: async (_snapshot, _currentUser, req) =>
+      restPost<AcceptOrgInviteResult>('/organizations/invites/accept', { token: req.token }),
+    updateOrgConversationMeta: async (_snapshot, _currentUser, req) =>
+      restPatch<UpdateOrgConversationMetaResult>(`/organizations/${req.organizationId}/conversations/${req.conversationId}/meta`, req.patch),
+    listOpportunities: async (_snapshot, _currentUser, req) => {
+      const params: Record<string, string | number | undefined | null> = {
+        q: req.q,
+        category: req.category,
+        type: req.type,
+        organizerId: req.organizerId,
+        limit: req.page?.limit,
+        cursor: req.page?.cursor ?? undefined,
+      };
+      return restGet<ListOpportunitiesResult>('/opportunities', params);
+    },
+    listRecommendations: async (_snapshot, currentUser, req) =>
+      rpc<ListRecommendationsResult>('listRecommendations', req, currentUser),
+    listApplications: async (_snapshot, _currentUser, req) => {
+      const params: Record<string, string | number | undefined | null> = {
+        volunteerId: req.volunteerId,
+        organizerId: req.organizerId,
+        opportunityId: req.opportunityId,
+        status: req.status,
+        limit: req.page?.limit,
+        cursor: req.page?.cursor ?? undefined,
+      };
+      const data = await restGet<{ items: ListApplicationsResult['items']; nextCursor?: string | null }>('/applications', params);
+      return { items: data.items, nextCursor: data.nextCursor ?? null };
+    },
+    listConversations: async (_snapshot, _currentUser, req) => {
+      const params: Record<string, string | number | undefined | null> = {
+        volunteerId: req.volunteerId,
+        organizerId: req.organizerId,
+        opportunityId: req.opportunityId,
+        limit: req.page?.limit,
+        cursor: req.page?.cursor ?? undefined,
+      };
+      const data = await restGet<{ items: ListConversationsResult['items']; nextCursor?: string | null }>('/conversations', params);
+      return { items: data.items, nextCursor: data.nextCursor ?? null };
+    },
+    listAuditEvents: async (_snapshot, _currentUser, req) => {
+      const params: Record<string, string | number | undefined | null> = {
+        actorId: req.actorId,
+        targetType: req.targetType,
+        targetId: req.targetId,
+        limit: req.page?.limit,
+        cursor: req.page?.cursor ?? undefined,
+      };
+      const data = await restGet<{ items: ListAuditEventsResult['items']; nextCursor?: string | null }>('/admin/audit', params);
+      return { items: data.items, nextCursor: data.nextCursor ?? null };
+    },
+    trackEvent: async (_snapshot, _currentUser, req) =>
+      restPost<TrackEventResult>('/events/track', { name: req.name, occurredAt: req.occurredAt, props: req.props }),
+    listProductEvents: async (_snapshot, _currentUser, req) => {
+      const params: Record<string, string | number | undefined | null> = {
+        name: req.name,
+        actorId: req.actorId,
+        limit: req.page?.limit,
+        cursor: req.page?.cursor ?? undefined,
+      };
+      const data = await restGet<{ items: ListProductEventsResult['items']; nextCursor?: string | null }>('/admin/analytics/events', params);
+      return { items: data.items, nextCursor: data.nextCursor ?? null };
+    },
+    getAbComparison: async (volunteerId) =>
+      restGet<GetAbComparisonResult>('/analytics/ab-comparison', volunteerId ? { volunteerId } : undefined),
+    getMyBadges: async () => restGet<GetMyBadgesResult>('/badges/my'),
+    getUserBadges: async (userId) => restGet<GetUserBadgesResult>(`/badges/user/${userId}`),
+    markBadgesSeen: async () => restPost<{ ok: boolean }>('/badges/mark-seen', {}),
+    getNewBadgeCount: async () => restGet<GetNewBadgeCountResult>('/badges/new-count'),
   };
 }
 

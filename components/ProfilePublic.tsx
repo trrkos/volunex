@@ -1,10 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowLeft, MapPin, ShieldCheck, Sparkles, Star, Trophy, ChevronRight, Flag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
-import { ApplicationStatus, ReviewTargetType, UserRole } from '../types';
+import { getApiClient } from '../api';
+import type { BadgeItem } from '../api';
+import { ApplicationStatus, ModerationTargetType, ReviewTargetType, UserRole } from '../types';
+import { ReportModal } from './ReportModal';
 import { PageContainer } from './ui/Layouts';
+import { Badge } from './ui/Badge';
 import { Button } from './ui';
 
 export const ProfilePublicPage: React.FC = () => {
@@ -13,8 +17,17 @@ export const ProfilePublicPage: React.FC = () => {
   const { t } = useTranslation();
   const { users, opportunities, reviews, applications, currentUser } = useAppStore();
   const [reportOpen, setReportOpen] = useState(false);
+  const [profileBadges, setProfileBadges] = useState<BadgeItem[]>([]);
 
   const profile = useMemo(() => users.find(u => u.id === id), [users, id]);
+
+  useEffect(() => {
+    if (profile?.role === UserRole.VOLUNTEER && profile.id) {
+      getApiClient().getUserBadges(profile.id).then(setProfileBadges).catch(() => setProfileBadges([]));
+    } else {
+      setProfileBadges([]);
+    }
+  }, [profile?.id, profile?.role]);
 
   const volunteerStats = useMemo(() => {
     if (!profile || profile.role !== UserRole.VOLUNTEER) return null;
@@ -221,6 +234,32 @@ export const ProfilePublicPage: React.FC = () => {
                   </div>
                   <div className="text-sm text-amber-900/70 mt-1">{t('profile.hours')}</div>
                 </div>
+
+                {profile.role === UserRole.VOLUNTEER && (
+                  <div className="bg-white border border-stone-200 rounded-2xl p-6">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-stone-400 mb-3">
+                      <Trophy size={14} className="text-amber-500" />
+                      {t('profile.achievements', 'Достижения')} ({profileBadges.length})
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {profileBadges.map((b) => (
+                        <Badge key={b.id} badge={b} size="sm" />
+                      ))}
+                      {profileBadges.length === 0 && (
+                        <span className="text-sm text-stone-400 italic">{t('profile.achievementsEmpty', 'Пока нет достижений')}</span>
+                      )}
+                    </div>
+                    {currentUser?.id === profile.id && (
+                      <Link
+                        to="/achievements"
+                        className="mt-4 flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-stone-100 text-stone-700 text-sm font-medium hover:bg-stone-200 transition-colors"
+                      >
+                        {t('profile.viewAllAchievements', 'Посмотреть все')}
+                        <ChevronRight size={16} />
+                      </Link>
+                    )}
+                  </div>
+                )}
 
                 {profile.role === UserRole.VOLUNTEER && volunteerStats && (
                   <div className="bg-white border border-stone-200 rounded-2xl p-6">

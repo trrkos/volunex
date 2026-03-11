@@ -10,10 +10,14 @@ export default defineConfig(() => ({
         host: '0.0.0.0',
       },
       plugins: [tailwindcss(), react()],
+      optimizeDeps: {
+        include: ['maplibre-gl', 'react-map-gl/maplibre', 'supercluster'],
+      },
       test: {
         environment: 'jsdom',
         globals: true,
         setupFiles: './tests/setup.ts',
+        exclude: ['**/node_modules/**', '**/dist/**', '**/backend/**', '**/e2e/**'],
       },
       build: {
         rollupOptions: {

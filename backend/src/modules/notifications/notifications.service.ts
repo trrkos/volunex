@@ -1,4 +1,5 @@
-import { ForbiddenException, NotFoundException, Injectable } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, Injectable, OnModuleInit } from '@nestjs/common';
+import { NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../../common/event-bus/event-bus.service';
 import type { CreateNotificationDto } from './dto/create-notification.dto';
@@ -38,11 +39,28 @@ function toResponse(row: {
 }
 
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventBus: EventBusService,
   ) {}
+
+  onModuleInit(): void {
+    this.eventBus.subscribe('application.created', (payload: unknown) => {
+      void this.handleApplicationCreated(payload as { organizerId: string; opportunityId: string; opportunityTitle: string });
+    });
+  }
+
+  private async handleApplicationCreated(p: { organizerId: string; opportunityId: string; opportunityTitle: string }): Promise<void> {
+    const title = `Новый отклик на «${p.opportunityTitle}»`;
+    const link = `/org/opportunities/${p.opportunityId}/applicants`;
+    await this.create({
+      userId: p.organizerId,
+      type: NotificationType.NEW_APPLICATION,
+      title,
+      link,
+    });
+  }
 
   async create(dto: CreateNotificationDto): Promise<NotificationResponse> {
     const notification = await this.prisma.notification.create({

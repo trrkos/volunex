@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Mail, Lock, User, AlertCircle, Loader2, Github, Globe, Heart, Briefcase } from 'lucide-react';
+import { ArrowRight, Mail, Lock, User, Loader2, Github, Globe, Heart, Briefcase, Zap, ShieldCheck, UserCircle, Briefcase as OrgIcon } from 'lucide-react';
 import { useAppStore } from '../store';
 import { UserRole } from '../types';
-import { Button, TextField } from './ui';
+import { Button, TextField, FormError } from './ui';
 import { useTranslation } from 'react-i18next';
+import { parseFormError } from '../hooks/useFormError';
 
 // --- Shared Layout for Auth Pages ---
 const AuthLayout: React.FC<{ 
@@ -144,6 +145,32 @@ export const LoginPage: React.FC = () => {
         }
     };
 
+    const QUICK_PASSWORD = '123456';
+    const quickLogin = async (emailValue: string) => {
+        setEmail(emailValue);
+        setPassword(QUICK_PASSWORD);
+        await login(emailValue, QUICK_PASSWORD);
+        const store = useAppStore.getState();
+        if (store.currentUser) {
+            let pending: string | null = null;
+            try { pending = sessionStorage.getItem('volunex_pending_join_token'); } catch { pending = null; }
+            if (pending) {
+                try { sessionStorage.removeItem('volunex_pending_join_token'); } catch {}
+                navigate(`/join/${pending}`);
+                return;
+            }
+            const needsOnboarding =
+                (store.currentUser.role === UserRole.VOLUNTEER || store.currentUser.role === UserRole.ORGANIZER) &&
+                !store.currentUser.settings?.onboarding?.completed &&
+                (!store.currentUser.city || (store.currentUser.skills ?? []).length === 0);
+            if (needsOnboarding) navigate('/onboarding');
+            else if (store.currentUser.role === UserRole.ORGANIZER) navigate('/org');
+            else if (store.currentUser.role === UserRole.MODERATOR) navigate('/moderation');
+            else if (store.currentUser.role === UserRole.ADMIN) navigate('/admin');
+            else navigate('/app');
+        }
+    };
+
     return (
         <AuthLayout 
             title={t('auth.loginTitle')}
@@ -152,6 +179,40 @@ export const LoginPage: React.FC = () => {
             quote={t('auth.loginQuote')}
             author={t('auth.loginQuoteAuthor')}
         >
+            {/* Быстрый вход для проверки ссылок — только логин, пароль 123456 */}
+            <div className="mb-6 p-4 rounded-2xl border border-amber-200 bg-amber-50/80">
+                <div className="flex items-center gap-2 text-amber-800 text-sm font-semibold mb-3">
+                    <Zap size={16} /> Быстрый вход (для проверки)
+                </div>
+                <p className="text-xs text-amber-700/90 mb-3">Один клик — пароль 123456 не нужен</p>
+                <div className="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        onClick={() => quickLogin('admin@volunex.local')}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-50 text-amber-900 text-sm font-medium transition-colors disabled:opacity-60"
+                    >
+                        <ShieldCheck size={16} /> Админ
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => quickLogin('volunteer@volunex.local')}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-50 text-amber-900 text-sm font-medium transition-colors disabled:opacity-60"
+                    >
+                        <UserCircle size={16} /> Волонтёр
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => quickLogin('organizer@volunex.local')}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-50 text-amber-900 text-sm font-medium transition-colors disabled:opacity-60"
+                    >
+                        <OrgIcon size={16} /> Организатор
+                    </button>
+                </div>
+            </div>
+
             <form onSubmit={handleSubmit} className="mt-8">
                  {/* Social Login Mock */}
                  <div className="flex gap-4 mb-8">
@@ -186,18 +247,11 @@ export const LoginPage: React.FC = () => {
                     </Link>
                 </div>
 
-                <AnimatePresence>
-                    {authError && (
-                        <motion.div 
-                            initial={{ opacity: 0, y: -10 }} 
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -10 }}
-                            className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-6 flex items-center gap-2 border border-red-100"
-                        >
-                            <AlertCircle size={16} /> {authError}
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                {authError && (
+                    <div className="mb-6">
+                        <FormError errors={parseFormError(authError)} />
+                    </div>
+                )}
 
                 <Button
                     type="submit"
@@ -311,18 +365,11 @@ export const SignupPage: React.FC = () => {
                     />
                 </div>
 
-                <AnimatePresence>
-                    {authError && (
-                        <motion.div 
-                            initial={{ opacity: 0, y: -10 }} 
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -10 }}
-                            className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-6 flex items-center gap-2 border border-red-100"
-                        >
-                            <AlertCircle size={16} /> {authError}
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                {authError && (
+                    <div className="mb-6">
+                        <FormError errors={parseFormError(authError)} />
+                    </div>
+                )}
 
                 <div className="mb-8 flex items-start gap-3 mt-4">
                     <label className="mt-1 inline-flex items-center gap-3 cursor-pointer select-none">
@@ -402,18 +449,11 @@ export const ForgotPasswordPage: React.FC = () => {
                     onChange={(e) => setEmail(e.target.value)}
                 />
 
-                <AnimatePresence>
-                    {authError && (
-                        <motion.div
-                            initial={{ opacity: 0, y: -10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -10 }}
-                            className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-6 flex items-center gap-2 border border-red-100"
-                        >
-                            <AlertCircle size={16} /> {authError}
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                {authError && (
+                    <div className="mb-6">
+                        <FormError errors={parseFormError(authError)} />
+                    </div>
+                )}
 
                 {sent && (
                     <div className="mb-6 bg-emerald-50 text-emerald-700 text-sm p-3 rounded-lg border border-emerald-100">
@@ -495,18 +535,11 @@ export const ResetPasswordPage: React.FC = () => {
                     onChange={(e) => setConfirm(e.target.value)}
                 />
 
-                <AnimatePresence>
-                    {(authError || localError) && (
-                        <motion.div
-                            initial={{ opacity: 0, y: -10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -10 }}
-                            className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-6 flex items-center gap-2 border border-red-100"
-                        >
-                            <AlertCircle size={16} /> {localError ?? authError}
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                {(authError || localError) && (
+                    <div className="mb-6">
+                        <FormError errors={parseFormError(localError ?? authError)} />
+                    </div>
+                )}
 
                 {done && (
                     <div className="mb-6 bg-emerald-50 text-emerald-700 text-sm p-3 rounded-lg border border-emerald-100">

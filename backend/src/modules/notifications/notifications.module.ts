@@ -5,10 +5,12 @@ import { NotificationsController } from './notifications.controller';
 import { NotificationsGateway } from './notifications.gateway';
 import { NotificationsService } from './notifications.service';
 import { PrismaModule } from '../prisma/prisma.module';
+import { EventBusModule } from '../../common/event-bus/event-bus.module';
 
 @Module({
   imports: [
     PrismaModule,
+    EventBusModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => {

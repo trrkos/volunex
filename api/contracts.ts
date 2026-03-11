@@ -113,7 +113,12 @@ export type ListOpportunitiesResult = PageResult<Opportunity>;
 
 export type ListRecommendationsRequest = { limit?: number };
 export type ListRecommendationsResult = {
-  items: Array<{ opportunity: Opportunity; reason: string }>;
+  items: Array<{
+    opportunity: Opportunity;
+    reason: string;
+    mlScore?: number | null;
+    mlReasons?: string[];
+  }>;
 };
 
 export type ListApplicationsRequest = {
@@ -243,4 +248,42 @@ export type SetOpportunityVisibilityResult = { opportunity: Opportunity; auditEv
 
 export type UpdatePlatformSettingsRequest = { settings: PlatformSettings };
 export type UpdatePlatformSettingsResult = { settings: PlatformSettings; auditEvent: AuditEvent };
+
+// --- Badges ---
+
+export type BadgeItem = {
+  id: string;
+  name: string;
+  description: string;
+  emoji: string;
+  color: string;
+  category: string;
+  earned: boolean;
+  earnedAt: string | null;
+  isNew: boolean;
+};
+
+export type GetMyBadgesResult = BadgeItem[];
+export type GetUserBadgesResult = BadgeItem[];
+export type GetNewBadgeCountResult = { count: number };
+
+// --- Analytics: A/B comparison ---
+
+export type GetAbComparisonResult = {
+  volunteer: { id: string; name: string; city: string | null; categories: string[]; skills: string[] };
+  ruleResults: Array<{ opportunityId: string; title: string; score: number | null; reasons: string[]; algorithm: string }>;
+  mlResults: Array<{ opportunityId: string; title: string; score: number | null; reasons: string[]; algorithm: string }> | null;
+  mlAvailable: boolean;
+  metrics: {
+    avgMlScore: number;
+    overlap: number;
+    mlExclusive: number;
+    ruleExclusive: number;
+    mlCoverageScore: number;
+    mlDiversity: number;
+    ruleDiversity: number;
+  };
+  totalOpportunities: number;
+  generatedAt: string;
+};
 

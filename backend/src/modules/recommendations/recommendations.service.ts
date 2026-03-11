@@ -2,10 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import type { OpportunityResponse } from '../opportunities/opportunities.service';
 import { OpportunitiesService } from '../opportunities/opportunities.service';
+import { MlService } from '../ml/ml.service';
 
 export interface RecommendationItem {
   opportunity: OpportunityResponse;
   reason: string;
+  mlScore: number | null;
+  mlReasons: string[];
 }
 
 @Injectable()
@@ -13,6 +16,7 @@ export class RecommendationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly opportunities: OpportunitiesService,
+    private readonly mlService: MlService,
   ) {}
 
   /**
@@ -42,7 +46,7 @@ export class RecommendationsService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { city: true },
+      select: { city: true, bio: true, skills: true },
     });
     const userCity = user?.city?.trim();
 
@@ -55,28 +59,74 @@ export class RecommendationsService {
     );
 
     const notApplied = all.items.filter((o) => !appliedIds.has(o.id));
-    const withScore: { item: (typeof all.items)[0]; reason: string; score: number }[] = [];
+    const candidateOpps = notApplied.filter((o) => !o.isHidden && !o.isClosed);
 
-    for (const opp of notApplied) {
-      if (opp.isHidden || opp.isClosed) continue;
+    const volunteerProfile = {
+      userId,
+      city: userCity ?? undefined,
+      categories: preferredCategories,
+      skills: user?.skills ?? [],
+      bio: user?.bio ?? undefined,
+    };
+    const opportunitiesForMl = candidateOpps.map((o) => ({
+      id: o.id,
+      title: o.title,
+      description: o.description,
+      city: o.location?.trim() || undefined,
+      categories: o.category ? [o.category] : [],
+      skills: o.tags ?? [],
+    }));
+
+    const mlResults = await this.mlService.getRecommendations({
+      volunteer: volunteerProfile,
+      opportunities: opportunitiesForMl,
+      topN: limitClamped,
+    });
+
+    const mlMap = new Map(
+      mlResults.map((r) => [r.opportunityId, { score: r.score, reasons: r.reasons }]),
+    );
+
+    const withMl: { item: (typeof all.items)[0]; reason: string; mlScore: number | null; mlReasons: string[] }[] = [];
+    for (const opp of candidateOpps) {
       let reason = 'pages.recommendations.reason.default';
-      let score = 0;
       if (preferredCategories.length && preferredCategories.includes(opp.category)) {
-        score = 80;
         reason = 'pages.recommendations.reason.sameCategory';
       } else if (userCity && opp.location?.toLowerCase().includes(userCity.toLowerCase())) {
-        score = Math.max(score, 60);
         reason = 'pages.recommendations.reason.nearYou';
-      } else {
-        score = 40;
       }
-      withScore.push({ item: opp, reason, score });
+      const ml = mlMap.get(opp.id);
+      withMl.push({
+        item: opp,
+        reason,
+        mlScore: ml?.score ?? null,
+        mlReasons: ml?.reasons ?? [],
+      });
     }
 
-    withScore.sort((a, b) => b.score - a.score);
-    return withScore.slice(0, limitClamped).map(({ item, reason }) => ({
+    if (mlResults.length > 0) {
+      withMl.sort((a, b) => {
+        const sa = a.mlScore ?? -1;
+        const sb = b.mlScore ?? -1;
+        return sb - sa;
+      });
+    } else {
+      withMl.sort((a, b) => {
+        let scoreA = 40;
+        let scoreB = 40;
+        if (preferredCategories.length && preferredCategories.includes(a.item.category)) scoreA = 80;
+        else if (userCity && a.item.location?.toLowerCase().includes(userCity.toLowerCase())) scoreA = 60;
+        if (preferredCategories.length && preferredCategories.includes(b.item.category)) scoreB = 80;
+        else if (userCity && b.item.location?.toLowerCase().includes(userCity.toLowerCase())) scoreB = 60;
+        return scoreB - scoreA;
+      });
+    }
+
+    return withMl.slice(0, limitClamped).map(({ item, reason, mlScore, mlReasons }) => ({
       opportunity: item,
       reason,
+      mlScore,
+      mlReasons,
     }));
   }
 }

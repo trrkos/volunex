@@ -1021,11 +1021,11 @@ export const AdminAuditPage: React.FC = () => {
   const groupedByTarget = useMemo(() => {
     if (!groupByTarget) return null;
     return groupedRows.map((group) => {
-      const byTarget = group.items.reduce<Record<string, typeof group.items>>((acc, item) => {
+      const byTarget = group.items.reduce((acc: Record<string, typeof group.items>, item) => {
         if (!acc[item.targetType]) acc[item.targetType] = [];
         acc[item.targetType].push(item);
         return acc;
-      }, {});
+      }, {} as Record<string, typeof group.items>);
       const sections = Object.entries(byTarget)
         .map(([key, items]) => ({ key, label: targetLabel(key), items }))
         .sort((a, b) => a.label.localeCompare(b.label));
@@ -1572,7 +1572,6 @@ export const AdminAnalyticsPage: React.FC = () => {
   }, [appsProcessed, applications.length]);
 
   const avgAppsPerDay = useMemo(() => {
-    if (rangeDays === 0) return 0;
     return Math.round((newAppsInRange / rangeDays) * 10) / 10;
   }, [newAppsInRange, rangeDays]);
 

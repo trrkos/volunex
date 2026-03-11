@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { ShieldCheck, Users, Flag, Settings, FileText, BarChart3, Sliders, Download } from 'lucide-react';
+import { ShieldCheck, Users, Flag, Settings, FileText, BarChart3, Sliders, Download, FlaskConical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from '../ui/Layouts';
 
@@ -8,19 +8,24 @@ const SideLink = ({
   to,
   icon: Icon,
   label,
+  activeVariant = 'default',
 }: {
   to: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string;
+  activeVariant?: 'default' | 'indigo';
 }) => {
   return (
     <NavLink
       to={to}
-      className={({ isActive }) =>
-        `flex items-center gap-3 px-4 py-3 rounded-2xl border transition-colors ${
-          isActive ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300 hover:bg-stone-50'
-        }`
-      }
+      className={({ isActive }) => {
+        const activeClass = isActive
+          ? activeVariant === 'indigo'
+            ? 'bg-indigo-600 text-white border-indigo-600'
+            : 'bg-stone-900 text-white border-stone-900'
+          : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300 hover:bg-stone-50';
+        return `flex items-center gap-3 px-4 py-3 rounded-2xl border transition-colors ${activeClass}`;
+      }}
       end={to === '/admin'}
     >
       <Icon size={16} className="shrink-0" />
@@ -53,6 +58,7 @@ export const AdminLayout: React.FC = () => {
             <SideLink to="/admin/settings" icon={Settings} label={t('admin.nav.settings')} />
             <SideLink to="/admin/audit" icon={FileText} label={t('admin.nav.audit')} />
             <SideLink to="/admin/analytics" icon={BarChart3} label={t('admin.nav.analytics')} />
+            <SideLink to="/admin/ab-test" icon={FlaskConical} label={t('admin.nav.abTest', 'A/B Тест')} activeVariant="indigo" />
             <SideLink to="/admin/export" icon={Download} label={t('admin.nav.export')} />
           </div>
         </aside>

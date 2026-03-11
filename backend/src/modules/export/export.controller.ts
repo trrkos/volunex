@@ -1,5 +1,7 @@
 import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
+import { ConfigService } from '@nestjs/config';
+import { NotFoundException } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -10,7 +12,16 @@ import { ExportService } from './export.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class ExportController {
-  constructor(private readonly exportService: ExportService) {}
+  constructor(
+    private readonly exportService: ExportService,
+    private readonly config: ConfigService,
+  ) {}
+
+  private ensureEsgEnabled(): void {
+    if (this.config.get<string>('FEATURE_ESG') !== 'true') {
+      throw new NotFoundException({ message: 'ESG export not enabled', code: 'NOT_FOUND' });
+    }
+  }
 
   @Get('applications')
   async applicationsCsv(
@@ -18,6 +29,7 @@ export class ExportController {
     @Query('to') toStr: string,
     @Res() res: Response,
   ) {
+    this.ensureEsgEnabled();
     const from = new Date(fromStr || '2020-01-01');
     const to = new Date(toStr || '2030-12-31');
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
@@ -36,6 +48,7 @@ export class ExportController {
     @Query('to') toStr: string,
     @Res() res: Response,
   ) {
+    this.ensureEsgEnabled();
     const from = new Date(fromStr || '2020-01-01');
     const to = new Date(toStr || '2030-12-31');
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {

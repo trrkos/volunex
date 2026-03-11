@@ -40,6 +40,7 @@ export const NotificationCenter: React.FC = () => {
       return items.filter(
         (n) =>
           n.type === NotificationType.APPLICATION_STATUS_CHANGED ||
+          n.type === NotificationType.NEW_APPLICATION ||
           n.type === NotificationType.OPPORTUNITY_UPDATE
       );
     }

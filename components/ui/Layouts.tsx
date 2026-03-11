@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll } from 'framer-motion';
-import { Menu, X, LogOut, LayoutDashboard, User as UserIcon, Settings, Search, PlusCircle, FolderHeart, MessageCircle, ShieldCheck, Flag, Clock, Users, Inbox, ListChecks, ChevronDown, LayoutGrid, Sparkles } from 'lucide-react';
+import { Menu, X, LogOut, LayoutDashboard, User as UserIcon, Settings, Search, PlusCircle, FolderHeart, MessageCircle, ShieldCheck, Flag, Clock, Users, Inbox, ListChecks, ChevronDown, LayoutGrid, Sparkles, BarChart2, Trophy } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { OrgMemberRole, UserRole } from '../../types';
 import { getHomePath, getMyAreaPath, getMyAreaLabelKey } from '../../config/roleAccess';
@@ -9,7 +9,7 @@ import { IconButton, LinkButton, NotificationCenter } from './index';
 import { useTranslation } from 'react-i18next';
 
 export const Navbar: React.FC = () => {
-  const { currentUser, logout, conversations, orgMembers } = useAppStore();
+  const { currentUser, logout, conversations, orgMembers, newBadgeCount } = useAppStore();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isOrgWorkspaceOpen, setIsOrgWorkspaceOpen] = useState(false);
   const [isVolunteerWorkspaceOpen, setIsVolunteerWorkspaceOpen] = useState(false);
@@ -251,6 +251,10 @@ export const Navbar: React.FC = () => {
                                 <Inbox size={18} className="text-stone-400 shrink-0" />
                                 {t('orgInbox.title')}
                               </Link>
+                              <Link to="/org/stats" onClick={() => setIsOrgWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50 transition-colors">
+                                <BarChart2 size={18} className="text-stone-400 shrink-0" />
+                                {t('nav.stats', 'Статистика')}
+                              </Link>
                             </motion.div>
                           )}
                         </AnimatePresence>
@@ -293,6 +297,15 @@ export const Navbar: React.FC = () => {
                               <Link to="/hours" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50 transition-colors">
                                 <Clock size={18} className="text-stone-400 shrink-0" />
                                 {t('nav.hours')}
+                              </Link>
+                              <Link to="/achievements" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50 transition-colors relative">
+                                <Trophy size={18} className="text-stone-400 shrink-0" />
+                                {t('nav.achievements', 'Достижения')}
+                                {newBadgeCount > 0 && (
+                                  <span className="absolute -top-0.5 -right-1 bg-red-500 text-white text-xs rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 animate-pulse">
+                                    {newBadgeCount > 99 ? '99+' : newBadgeCount}
+                                  </span>
+                                )}
                               </Link>
                             </motion.div>
                           )}
@@ -452,9 +465,14 @@ export const Navbar: React.FC = () => {
                        </Link>
                      )}
                      {currentUser.role === UserRole.ORGANIZER && (
-                       <Link to="/org/team" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">
-                         <Users size={18} /> {t('nav.team')}
-                       </Link>
+                       <>
+                         <Link to="/org/team" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">
+                           <Users size={18} /> {t('nav.team')}
+                         </Link>
+                         <Link to="/org/stats" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">
+                           <BarChart2 size={18} /> {t('nav.stats', 'Статистика')}
+                         </Link>
+                       </>
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (
                        <Link to="/recommendations" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">

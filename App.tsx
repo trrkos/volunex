@@ -84,6 +84,9 @@ const OnboardingPage = React.lazy(() =>
 const OrgInboxPage = React.lazy(() =>
   import('./components/OrgInbox').then((m) => ({ default: m.OrgInboxPage }))
 );
+const OrgStatsPage = React.lazy(() =>
+  import('./components/OrgStatsPage').then((m) => ({ default: m.OrgStatsPage }))
+);
 const OrganizerFlowPage = React.lazy(() =>
   import('./components/OrganizerFlowPage').then((m) => ({ default: m.OrganizerFlowPage }))
 );
@@ -110,6 +113,9 @@ const VolunteerLeaderboardPage = React.lazy(() =>
 );
 const RecommendationsPage = React.lazy(() =>
   import('./components/Recommendations').then((m) => ({ default: m.RecommendationsPage }))
+);
+const AchievementsPage = React.lazy(() =>
+  import('./components/AchievementsPage').then((m) => ({ default: m.AchievementsPage }))
 );
 const MapPage = React.lazy(() =>
   import('./components/MapPage').then((m) => ({ default: m.MapPage }))
@@ -165,6 +171,9 @@ const ModerationMyActionsPage = React.lazy(() =>
 const AdminOrgVerificationPage = React.lazy(() =>
   import('./components/admin/AdminOrgVerification').then((m) => ({ default: m.AdminOrgVerificationPage }))
 );
+const AbTestPage = React.lazy(() =>
+  import('./components/admin/AbTestPage').then((m) => ({ default: m.AbTestPage }))
+);
 
 // Scroll to top wrapper
 const ScrollToTop = () => {
@@ -207,7 +216,7 @@ const App: React.FC = () => {
   }, []);
 
   // Pages where the marketing footer should NOT be visible
-  const hideFooterRoutes = ['/app', '/org', '/admin', '/moderator', '/moderation', '/hours', '/recommendations', '/org/verification', '/settings', '/create-event', '/my-projects', '/my-applications', '/my-initiatives', '/messages', '/me', '/profile', '/forgot-password', '/reset-password', '/suspended'];
+  const hideFooterRoutes = ['/app', '/org', '/admin', '/moderator', '/moderation', '/hours', '/recommendations', '/achievements', '/org/verification', '/settings', '/create-event', '/my-projects', '/my-applications', '/my-initiatives', '/messages', '/me', '/profile', '/forgot-password', '/reset-password', '/suspended'];
   const shouldHideFooter = hideFooterRoutes.some(route => location.pathname.startsWith(route));
 
   return (
@@ -338,6 +347,7 @@ const App: React.FC = () => {
                     <Route path="settings" element={<AdminSettingsPage />} />
                     <Route path="audit" element={<AdminAuditPage />} />
                     <Route path="analytics" element={<AdminAnalyticsPage />} />
+                    <Route path="ab-test" element={<AbTestPage />} />
                     <Route path="export" element={<AdminExportPage />} />
                   </Route>
 
@@ -393,12 +403,28 @@ const App: React.FC = () => {
                       </RoleRoute>
                     }
                   />
+                  <Route
+                    path="/org/stats"
+                    element={
+                      <RoleRoute allow={[UserRole.ORGANIZER]}>
+                        <OrgStatsPage />
+                      </RoleRoute>
+                    }
+                  />
 
                   <Route
                     path="/hours"
                     element={
                       <RoleRoute allow={[UserRole.VOLUNTEER]}>
                         <HoursCertificatesPage />
+                      </RoleRoute>
+                    }
+                  />
+                  <Route
+                    path="/achievements"
+                    element={
+                      <RoleRoute allow={[UserRole.VOLUNTEER]}>
+                        <AchievementsPage />
                       </RoleRoute>
                     }
                   />

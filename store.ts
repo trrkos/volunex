@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { AuditEvent, PlatformSettings, ProductEvent, User, UserRole, UserStatus, Application, Opportunity, ApplicationStatus, Conversation, Message, ApplicationMethod, ApplicationFormPayload, Attachment, OrgVerificationRequest, OrgVerificationStatus, ModerationReport, ModerationReportStatus, ModerationTargetType, HourEntry, HourEntryStatus, Certificate, OrgInvite, OrgInviteStatus, OrgMember, OrgMemberRole, OrgConversationAssignment, OrgConversationPriority, OrgQuickReply, OrgConversationMeta, Notification, NotificationType, Review } from './types';
-import { MOCK_USER_VOLUNTEER, MOCK_USER_ORGANIZER, MOCK_USER_ADMIN, MOCK_USER_MODERATOR, OPPORTUNITIES, APPLICATIONS, MOCK_CONVERSATIONS, USERS, ORG_VERIFICATION_REQUESTS, MODERATION_REPORTS, HOUR_ENTRIES, CERTIFICATES, PLATFORM_SETTINGS, ORG_MEMBERS, ORG_INVITES, ORG_CONVERSATION_ASSIGNMENTS, ORG_QUICK_REPLIES, ORG_CONVERSATION_METAS, NOTIFICATIONS, REVIEWS, AUDIT_EVENTS } from './constants';
+import { AuditEvent, PlatformSettings, ProductEvent, User, UserRole, UserStatus, Application, Opportunity, ApplicationStatus, Conversation, Message, ApplicationMethod, ApplicationFormPayload, Attachment, OrgVerificationRequest, OrgVerificationStatus, ModerationReport, ModerationReportStatus, ModerationReportHistoryEntry, ModerationSettings, ModerationTargetType, HourEntry, HourEntryStatus, Certificate, OrgInvite, OrgInviteStatus, OrgMember, OrgMemberRole, OrgConversationAssignment, OrgConversationPriority, OrgQuickReply, OrgConversationMeta, Notification, NotificationType, Review } from './types';
+import { DEFAULT_MODERATION_SETTINGS, MOCK_USER_VOLUNTEER, MOCK_USER_ORGANIZER, MOCK_USER_ADMIN, MOCK_USER_MODERATOR, OPPORTUNITIES, APPLICATIONS, MOCK_CONVERSATIONS, USERS, ORG_VERIFICATION_REQUESTS, MODERATION_REPORTS, HOUR_ENTRIES, CERTIFICATES, PLATFORM_SETTINGS, ORG_MEMBERS, ORG_INVITES, ORG_CONVERSATION_ASSIGNMENTS, ORG_QUICK_REPLIES, ORG_CONVERSATION_METAS, NOTIFICATIONS, REVIEWS, AUDIT_EVENTS } from './constants';
 import i18n from './i18n';
 import { normalizeLocale } from './i18n';
 import { ApiError, asApiError, clearAuthToken, fetchMyOrgMembers, getApiClient, logoutFromServer } from './api';
@@ -63,6 +63,7 @@ interface AppState {
   platformSettings: PlatformSettings;
   notifications: Notification[];
   reviews: Review[];
+  newBadgeCount: number;
 
   // Auth Actions
   login: (email: string, password: string) => Promise<void>;
@@ -80,7 +81,7 @@ interface AppState {
   loadOrgMembers: () => Promise<void>;
   listRecommendations: (req: ListRecommendationsRequest) => Promise<{ ok: true; result: ListRecommendationsResult } | { ok: false; error: ApiError }>;
   listConversations: (req: ListConversationsRequest) => Promise<{ ok: true; page: ListConversationsResult } | { ok: false; error: ApiError }>;
-  createOpportunity: (opp: Omit<Opportunity, 'id' | 'spotsFilled'>) => Promise<{ ok: true; opportunity: Opportunity } | { ok: false; error: ApiError }>;
+  createOpportunity: (opp: Omit<Opportunity, 'id' | 'spotsFilled'> & { organizationId?: string }) => Promise<{ ok: true; opportunity: Opportunity } | { ok: false; error: ApiError }>;
   updateOpportunity: (
     id: string,
     patch: Partial<Omit<Opportunity, 'id' | 'organizerId' | 'organization' | 'spotsFilled'>>
@@ -135,6 +136,10 @@ interface AppState {
   // Admin: platform settings
   updatePlatformSettings: (settings: PlatformSettings) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
 
+  setNewBadgeCount: (n: number) => void;
+  incrementNewBadgeCount: () => void;
+  loadNewBadgeCount: () => Promise<void>;
+
   // Org workspace: team & invites
   createOrgInvite: (email: string, role: OrgMemberRole) => Promise<{ ok: true; invite: OrgInvite } | { ok: false; error: ApiError }>;
   revokeOrgInvite: (inviteId: string) => Promise<{ ok: true; invite: OrgInvite } | { ok: false; error: ApiError }>;
@@ -185,6 +190,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   platformSettings: PLATFORM_SETTINGS,
   notifications: NOTIFICATIONS,
   reviews: REVIEWS,
+  newBadgeCount: 0,
+
+  setNewBadgeCount: (n) => set({ newBadgeCount: n }),
+  incrementNewBadgeCount: () => set((s) => ({ newBadgeCount: s.newBadgeCount + 1 })),
+  loadNewBadgeCount: async () => {
+    const api = getApiClient();
+    try {
+      const r = await api.getNewBadgeCount();
+      set({ newBadgeCount: r.count });
+    } catch {
+      set({ newBadgeCount: 0 });
+    }
+  },
 
   trackEvent: async (name, props) => {
     const api = getApiClient();
@@ -235,8 +253,13 @@ export const useAppStore = create<AppState>((set, get) => ({
           authError: null,
         }));
         if (nextUser.role === UserRole.ORGANIZER) void get().loadOrgMembers();
+        if (nextUser.role === UserRole.VOLUNTEER) api.getNewBadgeCount().then((r) => set({ newBadgeCount: r.count })).catch(() => {});
       } catch (e) {
-        set({ authError: getApiErrorMessage(i18n.t, asApiError(e)), isLoading: false });
+        const err = asApiError(e);
+        set({
+          authError: getApiErrorMessage(i18n.t, err, { UNKNOWN: 'errors.serverOrNetwork' }),
+          isLoading: false,
+        });
       }
       return;
     }
@@ -254,15 +277,24 @@ export const useAppStore = create<AppState>((set, get) => ({
         }
         const emailNormalized = email.trim().toLowerCase();
         const existing = get().users.find((u) => u.email.trim().toLowerCase() === emailNormalized);
+        // Единые логины для mock и для бэкенда (seed): *@volunex.local
         const user =
           existing ??
-          (emailNormalized === 'admin@volunex.dev'
-            ? MOCK_USER_ADMIN
-            : emailNormalized === 'moderator@volunex.dev'
-              ? MOCK_USER_MODERATOR
-              : emailNormalized.includes('org')
-                ? MOCK_USER_ORGANIZER
-                : { ...MOCK_USER_VOLUNTEER, email: emailNormalized });
+          (emailNormalized === 'admin@volunex.local'
+            ? { ...MOCK_USER_ADMIN, email: emailNormalized }
+            : emailNormalized === 'moderator@volunex.local'
+              ? { ...MOCK_USER_MODERATOR, email: emailNormalized }
+              : emailNormalized === 'organizer@volunex.local'
+                ? { ...MOCK_USER_ORGANIZER, email: emailNormalized }
+                : emailNormalized === 'volunteer@volunex.local'
+                  ? { ...MOCK_USER_VOLUNTEER, email: emailNormalized }
+                  : emailNormalized === 'admin@volunex.dev'
+                    ? MOCK_USER_ADMIN
+                    : emailNormalized === 'moderator@volunex.dev'
+                      ? MOCK_USER_MODERATOR
+                      : emailNormalized.includes('org')
+                        ? { ...MOCK_USER_ORGANIZER, email: emailNormalized }
+                        : { ...MOCK_USER_VOLUNTEER, email: emailNormalized });
         const locale = normalizeLocale(i18n.language);
         const nextUser = { ...user, locale };
         set((state) => ({
@@ -273,8 +305,11 @@ export const useAppStore = create<AppState>((set, get) => ({
           locale,
           isLoading: false,
         }));
+        if (nextUser.role === UserRole.VOLUNTEER) {
+          getApiClient().getNewBadgeCount().then((r) => set({ newBadgeCount: r.count })).catch(() => {});
+        }
         resolve();
-      }, 1000);
+      }, 300);
     });
   },
 
@@ -297,7 +332,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         }));
         if (nextUser.role === UserRole.ORGANIZER) void get().loadOrgMembers();
       } catch (e) {
-        set({ authError: getApiErrorMessage(i18n.t, asApiError(e)), isLoading: false });
+        const err = asApiError(e);
+        set({
+          authError: getApiErrorMessage(i18n.t, err, { UNKNOWN: 'errors.serverOrNetwork' }),
+          isLoading: false,
+        });
       }
       return;
     }
@@ -1497,8 +1536,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   updateModerationSettings: (settings) => {
       set((state) => {
-        const current = state.platformSettings?.moderationSettings ?? {};
-        const next = { ...current, ...settings };
+        const current = state.platformSettings?.moderationSettings ?? DEFAULT_MODERATION_SETTINGS;
+        const next: ModerationSettings = { ...DEFAULT_MODERATION_SETTINGS, ...current, ...settings };
         return {
           platformSettings: {
             ...state.platformSettings,

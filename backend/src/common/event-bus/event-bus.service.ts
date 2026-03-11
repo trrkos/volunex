@@ -82,7 +82,8 @@ export class EventBusService implements OnModuleInit, OnModuleDestroy {
             '>',
           );
           if (!result?.length) continue;
-          for (const [, messages] of result) {
+          const entries = result as [string, [string, string[]][]][];
+          for (const [, messages] of entries) {
             for (const [id, fields] of messages) {
               let payload: unknown = null;
               for (let i = 0; i < fields.length; i += 2) {

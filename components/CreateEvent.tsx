@@ -4,9 +4,9 @@ import { Calendar, MapPin, Image as ImageIcon, Sparkles, ArrowRight, Layers, Use
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../store';
 import { Opportunity, OpportunityType } from '../types';
-import { Button, SelectField, TextAreaField, TextField, toast } from './ui';
+import { Button, FormError, SelectField, TextAreaField, TextField, toast } from './ui';
 import { useTranslation } from 'react-i18next';
-import { getApiErrorMessage } from '../utils/apiError';
+import { parseFormError } from '../hooks/useFormError';
 
 export const CreateEventPage = () => {
     const navigate = useNavigate();
@@ -26,6 +26,7 @@ export const CreateEventPage = () => {
     const [type, setType] = useState(existing?.type === OpportunityType.REMOTE ? 'Онлайн / Удаленно' : existing?.type === OpportunityType.LONG_TERM ? 'Долгосрочный проект' : 'Офлайн мероприятие');
     const [lat, setLat] = useState(existing?.geo ? String(existing.geo.lat) : '');
     const [lng, setLng] = useState(existing?.geo ? String(existing.geo.lng) : '');
+    const [formErrors, setFormErrors] = useState<{ field?: string; message: string }[]>([]);
 
     useEffect(() => {
         if (!editing || !existing) return;
@@ -100,14 +101,16 @@ export const CreateEventPage = () => {
                 isDraft: false,
             });
             if ('error' in res) {
-                toast.error(getApiErrorMessage(t, res.error));
+                setFormErrors(parseFormError(res.error));
                 return;
             }
+            setFormErrors([]);
             toast.success(t('toast.publishedDemo'), { title: t('common.save') });
             navigate('/my-initiatives');
             return;
         }
 
+        setFormErrors([]);
         const res = await createOpportunity({
             organizerId: currentUser?.id || 'org_unknown',
             organizationId: orgId,
@@ -125,9 +128,10 @@ export const CreateEventPage = () => {
             isDraft: false,
         });
         if ('error' in res) {
-            toast.error(getApiErrorMessage(t, res.error));
+            setFormErrors(parseFormError(res.error));
             return;
         }
+        setFormErrors([]);
         toast.success(t('toast.publishedDemo'), { title: t('toast.publishSuccessTitle') });
         navigate('/my-initiatives');
     };
@@ -158,14 +162,16 @@ export const CreateEventPage = () => {
                 isDraft: true,
             });
             if ('error' in res) {
-                toast.error(getApiErrorMessage(t, res.error));
+                setFormErrors(parseFormError(res.error));
                 return;
             }
+            setFormErrors([]);
             toast.success(t('createEvent.draftSaved'), { title: t('common.save') });
             navigate('/my-initiatives');
             return;
         }
 
+        setFormErrors([]);
         const res = await createOpportunity({
             organizerId: currentUser?.id || 'org_unknown',
             organizationId: orgId,
@@ -183,9 +189,10 @@ export const CreateEventPage = () => {
             isDraft: true,
         });
         if ('error' in res) {
-            toast.error(getApiErrorMessage(t, res.error));
+            setFormErrors(parseFormError(res.error));
             return;
         }
+        setFormErrors([]);
         toast.success(t('createEvent.draftSaved'), { title: t('common.save') });
         navigate('/my-initiatives');
     };
@@ -316,6 +323,7 @@ export const CreateEventPage = () => {
                             </div>
                         </div>
 
+                        <FormError errors={formErrors} className="mb-4" />
                         <div className="flex flex-wrap justify-end gap-4 pt-4">
                             <Button variant="ghost" className="px-10 py-5 text-stone-500 font-bold uppercase tracking-wider text-xs" onClick={() => navigate(-1)}>
                                 {t('common.cancel')}

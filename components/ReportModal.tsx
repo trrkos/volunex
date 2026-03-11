@@ -3,7 +3,7 @@ import { Flag, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button, TextAreaField, toast } from './ui';
 import { useAppStore } from '../store';
-import { ModerationTargetType } from '../types';
+import { ModerationReportStatus, ModerationTargetType } from '../types';
 import { DEFAULT_MODERATION_SETTINGS } from '../constants';
 
 type Props = {
@@ -34,6 +34,7 @@ export const ReportModal: React.FC<Props> = ({ targetType, targetId, targetLabel
       reason: reason.trim(),
       details: details.trim() || undefined,
       reporterId: currentUser.id,
+      status: ModerationReportStatus.OPEN,
     });
     toast.success(t('reportModal.submitted'));
     onClose();

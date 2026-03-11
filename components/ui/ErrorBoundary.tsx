@@ -6,7 +6,9 @@ type ErrorBoundaryState = {
   error: unknown;
 };
 
-export class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBoundaryState> {
+type ErrorBoundaryProps = React.PropsWithChildren;
+
+export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false, error: null };
 
   static getDerivedStateFromError(error: unknown) {
@@ -19,7 +21,7 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Erro
   }
 
   render() {
-    if (!this.state.hasError) return this.props.children;
+    if (!this.state.hasError) return (this as React.Component<ErrorBoundaryProps, ErrorBoundaryState>).props.children;
 
     const errMsg = this.state.error instanceof Error ? this.state.error.message : String(this.state.error);
     const isDev = import.meta.env.DEV;
