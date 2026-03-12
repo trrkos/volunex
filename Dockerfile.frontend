@@ -11,6 +11,7 @@ COPY api ./api/
 COPY components ./components/
 COPY config ./config/
 COPY store.ts types.ts constants.ts ./
+COPY store ./store/
 COPY App.tsx index.tsx index.css i18n.ts ./
 COPY locales ./locales/
 COPY utils ./utils/
