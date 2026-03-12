@@ -1,0 +1,181 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - navigation [ref=e4]:
+    - generic [ref=e5]:
+      - link "Volunteer." [ref=e6] [cursor=pointer]:
+        - /url: "#/"
+        - generic [ref=e7]: Volunteer.
+      - generic [ref=e8]:
+        - link "Opportunities" [ref=e9] [cursor=pointer]:
+          - /url: "#/opportunities"
+        - link "Map" [ref=e10] [cursor=pointer]:
+          - /url: "#/map"
+        - generic [ref=e11]:
+          - link "Log in" [ref=e12] [cursor=pointer]:
+            - /url: "#/login"
+          - link "Join" [ref=e13] [cursor=pointer]:
+            - /url: "#/signup"
+          - button "Language" [ref=e15]:
+            - generic [ref=e16]: EN
+  - generic [ref=e17]:
+    - generic [ref=e18]:
+      - img "Volunteers emotion" [ref=e21]
+      - generic [ref=e22]:
+        - heading "Volunteer" [level=1] [ref=e24]
+        - paragraph [ref=e26]: A platform where empathy meets technology. Find meaning in every action.
+        - link "Start acting" [ref=e28] [cursor=pointer]:
+          - /url: "#/opportunities"
+          - text: Start acting
+    - generic [ref=e31]:
+      - generic [ref=e32]: Manifesto
+      - paragraph [ref=e35]: Volunteering is not a sacrifice. It’s an exchange of energy that makes both sides richer.
+      - paragraph [ref=e38]: Technology should remove barriers between the desire to help and real action.
+      - paragraph [ref=e41]: Every hour matters. Every person matters. Every story is unique.
+    - generic [ref=e43]:
+      - generic [ref=e44]:
+        - heading "Bureaucracy" [level=2] [ref=e45]
+        - paragraph [ref=e46]: Endless spreadsheets and chat chaos.
+        - generic [ref=e47]:
+          - button "Chaos" [ref=e49]
+          - button "Structure" [ref=e50]
+      - generic [ref=e52]:
+        - generic [ref=e59]:
+          - img [ref=e60]
+          - paragraph [ref=e67]: “The spreadsheet ‘Volunteers_2023_final_copy(2)’ won’t open!”
+        - generic [ref=e68]:
+          - generic [ref=e69]:
+            - img [ref=e70]
+            - generic [ref=e72]: Alarm
+          - paragraph [ref=e73]: “I forgot where we meet…”
+    - generic [ref=e74]:
+      - generic [ref=e75]:
+        - heading "Our principles" [level=2] [ref=e76]
+        - generic [ref=e77]:
+          - text: Scroll
+          - img [ref=e78]
+      - generic [ref=e81]:
+        - generic [ref=e82]:
+          - generic [ref=e83]:
+            - generic [ref=e84]: / 01
+            - heading "Local, yet global" [level=3] [ref=e85]
+          - generic [ref=e86]:
+            - paragraph [ref=e87]: Change starts in your own neighborhood, but the echo of good deeds travels far.
+            - img [ref=e89]
+        - generic [ref=e91]:
+          - generic [ref=e92]:
+            - generic [ref=e93]: / 02
+            - heading "Trust as a foundation" [level=3] [ref=e94]
+          - generic [ref=e95]:
+            - paragraph [ref=e96]: Only verified organizations and responsible volunteers. A community of integrity.
+            - img [ref=e98]
+        - generic [ref=e100]:
+          - generic [ref=e101]:
+            - generic [ref=e102]: / 03
+            - heading "Human-first design" [level=3] [ref=e103]
+          - generic [ref=e104]:
+            - paragraph [ref=e105]: Convenience is care. Technology should help, not get in the way.
+            - img [ref=e107]
+        - generic [ref=e109]:
+          - generic [ref=e110]:
+            - generic [ref=e111]: / 04
+            - heading "Transparent results" [level=3] [ref=e112]
+          - generic [ref=e113]:
+            - paragraph [ref=e114]: Every hour is counted, every effort is visible. Seeing impact inspires.
+            - img [ref=e116]
+    - generic [ref=e119]:
+      - generic [ref=e121]:
+        - heading "Community" [level=2] [ref=e122]
+        - paragraph [ref=e123]: This is not just statistics. Behind every number there’s a story, a smile, and real help.
+      - generic [ref=e124]:
+        - generic [ref=e125]:
+          - img "Community" [ref=e126]
+          - generic [ref=e128]:
+            - generic [ref=e129]: 15k+
+            - generic [ref=e130]: Volunteers with us
+        - generic [ref=e131]:
+          - img [ref=e133]
+          - generic [ref=e136]:
+            - generic [ref=e137]: 890k
+            - generic [ref=e138]: Hours helped
+        - generic [ref=e139]:
+          - img [ref=e141]
+          - generic [ref=e144]:
+            - generic [ref=e145]: "120"
+            - generic [ref=e146]: Cities
+        - generic [ref=e147]:
+          - generic [ref=e148]:
+            - heading "Trending" [level=3] [ref=e149]
+            - paragraph [ref=e150]: "Most popular areas: Ecology, Helping children, Animal volunteering."
+          - img [ref=e153]
+    - generic [ref=e156]:
+      - img [ref=e158]
+      - img [ref=e161]
+      - img [ref=e167]
+      - img [ref=e178]
+      - generic [ref=e184]:
+        - generic [ref=e185]:
+          - heading "Ready to make the world a little warmer?" [level=2] [ref=e186]:
+            - text: Ready to make the world
+            - text: a little warmer?
+          - paragraph [ref=e187]: Every good deed is a ray of light. Join our warm community of people who care.
+        - link "Become a volunteer" [ref=e188] [cursor=pointer]:
+          - /url: "#/opportunities"
+          - button "Become a volunteer" [ref=e189]:
+            - img [ref=e190]
+            - text: Become a volunteer
+        - generic [ref=e192]:
+          - generic [ref=e193]:
+            - img "Volunteer" [ref=e195]
+            - img "Volunteer" [ref=e197]
+            - img "Volunteer" [ref=e199]
+            - img "Volunteer" [ref=e201]
+          - generic [ref=e202]: 15k+ already with us
+  - contentinfo [ref=e203]:
+    - generic [ref=e205]:
+      - generic [ref=e206]:
+        - generic [ref=e207]:
+          - generic [ref=e208]: Volunteer.
+          - paragraph [ref=e209]: A tech platform for people who can’t stay aside. We turn intention into action and chaos into results.
+        - generic [ref=e210]:
+          - heading "Navigation" [level=4] [ref=e211]
+          - list [ref=e212]:
+            - listitem [ref=e213]:
+              - link "Opportunities" [ref=e214] [cursor=pointer]:
+                - /url: "#/opportunities"
+            - listitem [ref=e215]:
+              - link "For organizers" [ref=e216] [cursor=pointer]:
+                - /url: "#/org/verification"
+            - listitem [ref=e217]:
+              - link "Kindness map" [ref=e218] [cursor=pointer]:
+                - /url: "#/map"
+        - generic [ref=e219]:
+          - heading "Project" [level=4] [ref=e220]
+          - list [ref=e221]:
+            - listitem [ref=e222]:
+              - link "About" [ref=e223] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=e224]:
+              - link "Manifesto" [ref=e225] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=e226]:
+              - link "Contacts" [ref=e227] [cursor=pointer]:
+                - /url: "#"
+        - generic [ref=e228]:
+          - heading "Social" [level=4] [ref=e229]
+          - list [ref=e230]:
+            - listitem [ref=e231]:
+              - link "Telegram" [ref=e232] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=e233]:
+              - link "VK" [ref=e234] [cursor=pointer]:
+                - /url: "#"
+      - generic [ref=e235]:
+        - generic [ref=e236]: © 2024 Volunteer Platform.
+        - generic [ref=e237]:
+          - link "Privacy Policy" [ref=e238] [cursor=pointer]:
+            - /url: "#/privacy"
+          - link "Terms of Service" [ref=e239] [cursor=pointer]:
+            - /url: "#/terms"
+```

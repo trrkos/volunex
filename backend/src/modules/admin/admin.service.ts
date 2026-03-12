@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
   Injectable,
@@ -11,6 +12,13 @@ import type { SetUserStatusDto } from './dto/set-user-status.dto';
 import type { ListUsersQueryDto } from './dto/list-users-query.dto';
 import type { SetVisibilityDto } from './dto/set-visibility.dto';
 import type { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
+import type { MlSettings, MlSettingsDto } from './dto/ml-settings.dto';
+
+const DEFAULT_ML_SETTINGS: MlSettings = {
+  bertWeight: 0.4,
+  cfWeight: 0.4,
+  rulesWeight: 0.2,
+};
 
 const USER_SELECT = {
   id: true,
@@ -176,6 +184,81 @@ export class AdminService {
       moderationSettings: row.moderationSettings as Record<string, unknown> | null,
       updatedAt: row.updatedAt.toISOString(),
     };
+  }
+
+  async getMlSettings(): Promise<MlSettings> {
+    const row = await this.prisma.platformSettings.findFirst();
+    if (!row?.value || typeof row.value !== 'object') {
+      return { ...DEFAULT_ML_SETTINGS };
+    }
+    const value = row.value as Record<string, unknown>;
+    const ml = value.mlSettings;
+    if (!ml || typeof ml !== 'object') {
+      return { ...DEFAULT_ML_SETTINGS };
+    }
+    const m = ml as Record<string, unknown>;
+    const bert = typeof m.bertWeight === 'number' ? m.bertWeight : DEFAULT_ML_SETTINGS.bertWeight;
+    const cf = typeof m.cfWeight === 'number' ? m.cfWeight : DEFAULT_ML_SETTINGS.cfWeight;
+    const rules = typeof m.rulesWeight === 'number' ? m.rulesWeight : DEFAULT_ML_SETTINGS.rulesWeight;
+    return { bertWeight: bert, cfWeight: cf, rulesWeight: rules };
+  }
+
+  async updateMlSettings(dto: MlSettingsDto, adminId: string): Promise<MlSettings> {
+    const admin = await this.prisma.user.findUnique({
+      where: { id: adminId },
+      select: { role: true },
+    });
+    if (!admin || admin.role !== UserRole.ADMIN) {
+      throw new ForbiddenException({ message: 'Admin only', code: 'FORBIDDEN' });
+    }
+    const sum = dto.bertWeight + dto.cfWeight + dto.rulesWeight;
+    if (Math.abs(sum - 1.0) > 1e-6) {
+      throw new BadRequestException({
+        message: 'Weights must sum to 1.0',
+        code: 'VALIDATION',
+      });
+    }
+    const settings: MlSettings = {
+      bertWeight: dto.bertWeight,
+      cfWeight: dto.cfWeight,
+      rulesWeight: dto.rulesWeight,
+    };
+    let row = await this.prisma.platformSettings.findFirst();
+    const valueUpdate = (row?.value && typeof row.value === 'object'
+      ? { ...(row.value as Record<string, unknown>) }
+      : {}) as Record<string, unknown>;
+    const ml: Record<string, unknown> = {
+      bertWeight: settings.bertWeight,
+      cfWeight: settings.cfWeight,
+      rulesWeight: settings.rulesWeight,
+    };
+    valueUpdate.mlSettings = ml;
+
+    if (!row) {
+      row = await this.prisma.platformSettings.create({
+        data: {
+          categories: [],
+          maxFilesPerUpload: 5,
+          maxUploadSizeBytes: 10 * 1024 * 1024,
+          allowedMimeTypes: ['image/*', 'application/pdf'],
+          value: valueUpdate as Prisma.InputJsonValue,
+        },
+      });
+    } else {
+      row = await this.prisma.platformSettings.update({
+        where: { id: row.id },
+        data: { value: valueUpdate as Prisma.InputJsonValue },
+      });
+    }
+    await this.audit.create({
+      actorId: adminId,
+      actorRole: UserRole.ADMIN,
+      action: 'UPDATE_ML_SETTINGS',
+      targetType: 'PLATFORM_SETTINGS',
+      targetId: row.id,
+      details: ml,
+    });
+    return settings;
   }
 
   async updatePlatformSettings(

@@ -82,12 +82,16 @@ def get_hybrid_recommendations(req: HybridRecommendRequest):
     Hybrid Recommender: BERT Neural Network + CF + Rules.
     Main production endpoint.
     """
+    if req.weights and isinstance(req.weights, dict) and all(k in req.weights for k in ("bert", "cf", "rules")):
+        weights = {"bert": req.weights["bert"], "cf": req.weights["cf"], "rules": req.weights["rules"]}
+    else:
+        weights = {"bert": req.bert_weight, "cf": req.cf_weight, "rules": req.rules_weight}
     results = hybrid_recommend(
         volunteer=req.volunteer,
         opportunities=req.opportunities,
         interactions=req.interactions,
         top_n=req.topN,
-        weights=req.weights,
+        weights=weights,
     )
 
     cf_available = len(req.interactions) >= 10
@@ -109,7 +113,7 @@ def get_hybrid_recommendations(req: HybridRecommendRequest):
             "cf_algorithm": "SVD Matrix Factorization",
             "n_factors": 20,
             "interactions_count": len(req.interactions),
-            "weights": req.weights,
+            "weights": weights,
             "cf_threshold": "10+ interactions required",
         },
     )

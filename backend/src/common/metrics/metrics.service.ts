@@ -6,7 +6,6 @@ interface RouteStats {
 }
 
 const MAX_LATENCIES_PER_ROUTE = 1000;
-const LATENCY_BUCKETS = [10, 50, 100, 200, 500, 1000, 3000, 10000];
 
 @Injectable()
 export class MetricsService {

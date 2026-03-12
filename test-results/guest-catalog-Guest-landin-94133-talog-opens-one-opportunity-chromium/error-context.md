@@ -1,0 +1,172 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - navigation [ref=e4]:
+    - generic [ref=e5]:
+      - link "Volunteer." [ref=e6] [cursor=pointer]:
+        - /url: "#/"
+        - generic [ref=e7]: Volunteer.
+      - generic [ref=e8]:
+        - link "Opportunities" [ref=e9] [cursor=pointer]:
+          - /url: "#/opportunities"
+        - link "Map" [ref=e10] [cursor=pointer]:
+          - /url: "#/map"
+        - generic [ref=e11]:
+          - link "Log in" [ref=e12] [cursor=pointer]:
+            - /url: "#/login"
+          - link "Join" [ref=e13] [cursor=pointer]:
+            - /url: "#/signup"
+          - button "Language" [ref=e15]:
+            - generic [ref=e16]: EN
+  - generic [ref=e18]:
+    - generic [ref=e19]:
+      - heading "Current opportunities" [level=1] [ref=e20]
+      - paragraph [ref=e21]: Choose with your heart. We curated verified projects where your help is needed right now.
+    - generic [ref=e22]:
+      - generic [ref=e23]:
+        - generic [ref=e24]:
+          - generic [ref=e26]:
+            - button "All" [ref=e27]
+            - button "Ecology" [ref=e28]
+            - button "Education" [ref=e29]
+            - button "Food help" [ref=e30]
+            - button "Event" [ref=e31]
+            - button "Remote" [ref=e32]
+            - button "Long-term" [ref=e33]
+          - button "Filters" [ref=e35]:
+            - img [ref=e36]
+        - generic [ref=e37]:
+          - generic [ref=e39]:
+            - img [ref=e40]
+            - textbox "Search initiatives" [ref=e43]:
+              - /placeholder: Search initiatives...
+          - generic [ref=e45]:
+            - generic [ref=e46]: Sort
+            - button "relevance" [ref=e48]:
+              - generic [ref=e49]: relevance
+              - img [ref=e50]
+      - generic [ref=e53]: "Found: 4"
+    - generic [ref=e54]:
+      - generic [ref=e55] [cursor=pointer]:
+        - generic [ref=e56]:
+          - img "Восстановление городского сада" [ref=e58]
+          - generic [ref=e60]:
+            - generic [ref=e61]: Экология
+            - generic [ref=e62]: Event
+            - generic [ref=e63]:
+              - img [ref=e64]
+              - text: Hot
+        - generic [ref=e67]:
+          - generic [ref=e68]:
+            - button "Profile" [ref=e69]: Зеленая Инициатива
+            - generic [ref=e71]:
+              - img [ref=e72]
+              - text: 5.0 (1)
+            - generic [ref=e75]: 12 Окт 2024
+          - heading "Восстановление городского сада" [level=3] [ref=e76]
+          - generic [ref=e77]:
+            - img [ref=e78]
+            - generic [ref=e81]: Парк Горького, Москва
+          - img [ref=e88]
+      - generic [ref=e90] [cursor=pointer]:
+        - generic [ref=e91]:
+          - img "Обучение пенсионеров IT" [ref=e93]
+          - generic [ref=e95]:
+            - generic [ref=e96]: Образование
+            - generic [ref=e97]: Remote
+            - generic [ref=e98]:
+              - img [ref=e99]
+              - text: Hot
+        - generic [ref=e102]:
+          - generic [ref=e103]:
+            - button "Profile" [ref=e104]: Серебряный Век
+            - generic [ref=e106]:
+              - img [ref=e107]
+              - text: 5.0 (1)
+            - generic [ref=e110]: Постоянно
+          - heading "Обучение пенсионеров IT" [level=3] [ref=e111]
+          - generic [ref=e112]:
+            - img [ref=e113]
+            - generic [ref=e116]: Онлайн
+          - img [ref=e123]
+      - generic [ref=e125] [cursor=pointer]:
+        - generic [ref=e126]:
+          - img "Логистика банка еды" [ref=e128]
+          - generic [ref=e130]:
+            - generic [ref=e131]: Помощь голодающим
+            - generic [ref=e132]: Long-term
+        - generic [ref=e133]:
+          - generic [ref=e134]:
+            - button "Profile" [ref=e135]: Городской Урожай
+            - generic [ref=e137]: Каждую субботу
+          - heading "Логистика банка еды" [level=3] [ref=e138]
+          - generic [ref=e139]:
+            - img [ref=e140]
+            - generic [ref=e143]: Санкт-Петербург
+          - img [ref=e150]
+      - generic [ref=e152] [cursor=pointer]:
+        - generic [ref=e153]:
+          - img "Уборка побережья" [ref=e155]
+          - generic [ref=e157]:
+            - generic [ref=e158]: Экология
+            - generic [ref=e159]: Event
+            - generic [ref=e160]:
+              - img [ref=e161]
+              - text: Hot
+        - generic [ref=e164]:
+          - generic [ref=e165]:
+            - button "Profile" [ref=e166]: Стражи Океана
+            - generic [ref=e168]: 05 Ноя 2024
+          - heading "Уборка побережья" [level=3] [ref=e169]
+          - generic [ref=e170]:
+            - img [ref=e171]
+            - generic [ref=e174]: Сочи
+          - img [ref=e181]
+  - contentinfo [ref=e183]:
+    - generic [ref=e185]:
+      - generic [ref=e186]:
+        - generic [ref=e187]:
+          - generic [ref=e188]: Volunteer.
+          - paragraph [ref=e189]: A tech platform for people who can’t stay aside. We turn intention into action and chaos into results.
+        - generic [ref=e190]:
+          - heading "Navigation" [level=4] [ref=e191]
+          - list [ref=e192]:
+            - listitem [ref=e193]:
+              - link "Opportunities" [ref=e194] [cursor=pointer]:
+                - /url: "#/opportunities"
+            - listitem [ref=e195]:
+              - link "For organizers" [ref=e196] [cursor=pointer]:
+                - /url: "#/org/verification"
+            - listitem [ref=e197]:
+              - link "Kindness map" [ref=e198] [cursor=pointer]:
+                - /url: "#/map"
+        - generic [ref=e199]:
+          - heading "Project" [level=4] [ref=e200]
+          - list [ref=e201]:
+            - listitem [ref=e202]:
+              - link "About" [ref=e203] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=e204]:
+              - link "Manifesto" [ref=e205] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=e206]:
+              - link "Contacts" [ref=e207] [cursor=pointer]:
+                - /url: "#"
+        - generic [ref=e208]:
+          - heading "Social" [level=4] [ref=e209]
+          - list [ref=e210]:
+            - listitem [ref=e211]:
+              - link "Telegram" [ref=e212] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=e213]:
+              - link "VK" [ref=e214] [cursor=pointer]:
+                - /url: "#"
+      - generic [ref=e215]:
+        - generic [ref=e216]: © 2024 Volunteer Platform.
+        - generic [ref=e217]:
+          - link "Privacy Policy" [ref=e218] [cursor=pointer]:
+            - /url: "#/privacy"
+          - link "Terms of Service" [ref=e219] [cursor=pointer]:
+            - /url: "#/terms"
+```

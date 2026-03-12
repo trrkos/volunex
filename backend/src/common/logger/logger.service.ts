@@ -21,35 +21,29 @@ export class LoggerService implements NestLoggerService {
   }
 
   log(message: string, context = 'Application', ...rest: unknown[]): void {
-    // eslint-disable-next-line no-console
     console.log(LoggerService.formatMessage('log', context, message, ...rest));
   }
 
   error(message: string, trace?: string, context = 'Application', ...rest: unknown[]): void {
     const out = LoggerService.formatMessage('error', context, message, ...rest);
-    // eslint-disable-next-line no-console
     console.error(out);
     if (trace) {
-      // eslint-disable-next-line no-console
       console.error(trace);
     }
   }
 
   warn(message: string, context = 'Application', ...rest: unknown[]): void {
-    // eslint-disable-next-line no-console
     console.warn(LoggerService.formatMessage('warn', context, message, ...rest));
   }
 
   debug(message: string, context = 'Application', ...rest: unknown[]): void {
     if (LoggerService.isLevelEnabled('debug')) {
-      // eslint-disable-next-line no-console
       console.debug(LoggerService.formatMessage('debug', context, message, ...rest));
     }
   }
 
   verbose(message: string, context = 'Application', ...rest: unknown[]): void {
     if (LoggerService.isLevelEnabled('verbose')) {
-      // eslint-disable-next-line no-console
       console.log(LoggerService.formatMessage('verbose', context, message, ...rest));
     }
   }

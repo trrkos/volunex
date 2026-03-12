@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { OpportunityResponse } from '../opportunities/opportunities.service';
 import { OpportunitiesService } from '../opportunities/opportunities.service';
 import { MlService } from '../ml/ml.service';
+import { AdminService } from '../admin/admin.service';
 
 export interface RecommendationItem {
   opportunity: OpportunityResponse;
@@ -21,6 +22,7 @@ export class RecommendationsService {
     private readonly prisma: PrismaService,
     private readonly opportunities: OpportunitiesService,
     private readonly mlService: MlService,
+    private readonly adminService: AdminService,
   ) {}
 
   /**
@@ -105,11 +107,19 @@ export class RecommendationsService {
             : 0.3,
     }));
 
+    const mlSettings = await this.adminService.getMlSettings();
+    const weights = {
+      bert: mlSettings.bertWeight,
+      cf: mlSettings.cfWeight,
+      rules: mlSettings.rulesWeight,
+    };
+
     const hybridResults = await this.mlService.getHybridRecommendations({
       volunteer: volunteerProfile,
       opportunities: opportunitiesForMl,
       interactions,
       topN: limitClamped,
+      weights,
     });
 
     const hybridMap = new Map(

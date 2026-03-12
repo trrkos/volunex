@@ -67,6 +67,7 @@ export class MlService {
       weight: number;
     }>;
     topN?: number;
+    weights?: { bert: number; cf: number; rules: number };
   }): Promise<
     Array<{
       opportunityId: string;
@@ -80,10 +81,14 @@ export class MlService {
     }>
   > {
     try {
+      const body = {
+        ...payload,
+        weights: payload.weights ?? { bert: 0.4, cf: 0.4, rules: 0.2 },
+      };
       const res = await fetch(`${this.baseUrl}/hybrid-recommend`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) throw new Error(`ML error: ${res.status}`);

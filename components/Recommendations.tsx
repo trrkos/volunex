@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Info, MapPin, ArrowRight, ArrowLeft, TrendingUp } from 'lucide-react';

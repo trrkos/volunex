@@ -17,10 +17,10 @@ function TestApp() {
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { ErrorBoundary, PageLoader, ToastViewport } from './components/ui';
 import { UserRole, UserStatus } from './types';
+import { LandingPage } from './components/Landing';
+import { LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage } from './components/Auth';
+import { NotFoundPage } from './components/NotFound';
 
-const LandingPage = React.lazy(() =>
-  import('./components/Landing').then((m) => ({ default: m.LandingPage }))
-);
 const OpportunitiesPage = React.lazy(() =>
   import('./components/Opportunities').then((m) => ({ default: m.OpportunitiesPage }))
 );
@@ -32,18 +32,6 @@ const ApplyPage = React.lazy(() =>
 );
 const Dashboard = React.lazy(() =>
   import('./components/Dashboard').then((m) => ({ default: m.Dashboard }))
-);
-const LoginPage = React.lazy(() =>
-  import('./components/Auth').then((m) => ({ default: m.LoginPage }))
-);
-const SignupPage = React.lazy(() =>
-  import('./components/Auth').then((m) => ({ default: m.SignupPage }))
-);
-const ForgotPasswordPage = React.lazy(() =>
-  import('./components/Auth').then((m) => ({ default: m.ForgotPasswordPage }))
-);
-const ResetPasswordPage = React.lazy(() =>
-  import('./components/Auth').then((m) => ({ default: m.ResetPasswordPage }))
 );
 const SuspendedPage = React.lazy(() =>
   import('./components/SuspendedPage').then((m) => ({ default: m.SuspendedPage }))
@@ -93,7 +81,7 @@ const OrganizerFlowPage = React.lazy(() =>
 const ModerationPage = React.lazy(() =>
   import('./components/Moderation').then((m) => ({ default: m.ModerationPage }))
 );
-const ModerationPanel = React.lazy(() =>
+const _ModerationPanel = React.lazy(() =>
   import('./components/Moderation').then((m) => ({ default: m.ModerationPanel }))
 );
 const ProfilePublicPage = React.lazy(() =>
@@ -125,9 +113,6 @@ const TermsPage = React.lazy(() =>
 );
 const PrivacyPage = React.lazy(() =>
   import('./components/PrivacyPage').then((m) => ({ default: m.PrivacyPage }))
-);
-const NotFoundPage = React.lazy(() =>
-  import('./components/NotFound').then((m) => ({ default: m.NotFoundPage }))
 );
 const ForbiddenPage = React.lazy(() =>
   import('./components/Forbidden').then((m) => ({ default: m.ForbiddenPage }))

@@ -3,13 +3,15 @@ import {
   Body,
   Controller,
   Get,
+  HttpStatus,
   NotFoundException,
   Post,
-  ServiceUnavailableException,
+  Res,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
+import { Response } from 'express';
 import { TestValidateDto } from '../../common/dto/test-validate.dto';
 import { HealthService } from './health.service';
 
@@ -19,17 +21,12 @@ export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
   @Get('health')
-  async health() {
-    try {
-      await this.healthService.check();
-      return { ok: true };
-    } catch (e: unknown) {
-      const message =
-        process.env.NODE_ENV === 'development' && e instanceof Error
-          ? e.message
-          : 'Database unavailable';
-      throw new ServiceUnavailableException({ message, code: 'NETWORK' });
+  async health(@Res({ passthrough: true }) res: Response) {
+    const result = await this.healthService.getDetailedHealth();
+    if (result.status === 'error') {
+      res.status(HttpStatus.SERVICE_UNAVAILABLE);
     }
+    return result;
   }
 
   /** POST with body validated; used to verify ApiError format. Отключён в production. */

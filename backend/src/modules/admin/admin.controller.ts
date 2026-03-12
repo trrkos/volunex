@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Param,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -14,12 +15,14 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '@prisma/client';
+import { isFeatureEnabled } from '../../config/env.validation';
 import { AdminService } from './admin.service';
 import { SetUserRoleDto } from './dto/set-user-role.dto';
 import { SetUserStatusDto } from './dto/set-user-status.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { SetVisibilityDto } from './dto/set-visibility.dto';
 import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
+import { MlSettingsDto } from './dto/ml-settings.dto';
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -32,7 +35,7 @@ export class AdminController {
 
   @Get('companies')
   async listCompanies() {
-    if (this.config.get<string>('FEATURE_ESG') !== 'true') {
+    if (!isFeatureEnabled(this.config.get<string>('FEATURE_ESG'))) {
       throw new NotFoundException({ message: 'ESG not enabled', code: 'NOT_FOUND' });
     }
     return this.admin.listCompanies();
@@ -81,5 +84,18 @@ export class AdminController {
     @Body() dto: SetVisibilityDto,
   ) {
     return this.admin.setVisibility(opportunityId, dto, user.id);
+  }
+
+  @Get('ml-settings')
+  getMlSettings() {
+    return this.admin.getMlSettings();
+  }
+
+  @Post('ml-settings')
+  updateMlSettings(
+    @CurrentUser() user: JwtPayloadUser,
+    @Body() dto: MlSettingsDto,
+  ) {
+    return this.admin.updateMlSettings(dto, user.id);
   }
 }

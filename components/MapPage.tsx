@@ -120,7 +120,7 @@ export const MapPage: React.FC = () => {
     void loadOpportunities();
   }, [loadOpportunities]);
 
-  const categories = useMemo(
+  const _categories = useMemo(
     () => categoriesFromOpportunities(items),
     [items]
   );
@@ -153,7 +153,7 @@ export const MapPage: React.FC = () => {
     });
   }, [withGeo, radiusKm, radiusCenter]);
 
-  const withoutGeo = useMemo(
+  const _withoutGeo = useMemo(
     () => filtered.filter((o) => !o.geo?.lat || !o.geo?.lng),
     [filtered]
   );

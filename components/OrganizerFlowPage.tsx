@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Mail, Plus, CheckCircle, Calendar, Search, Pencil, FileText, ChevronDown, ChevronUp } from 'lucide-react';

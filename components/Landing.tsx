@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Globe, MessageCircle, Clock, MoveRight, ArrowUpRight, Zap, Users2, FileSpreadsheet, Sparkles, Heart, HandHeart, Sun, Smile } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -487,7 +488,7 @@ const CommunityBento = () => {
 }
 
 // --- FRIENDLY CTA SECTION (New Cute Design) ---
-const FloatingIcon = ({ icon: Icon, delay, x, y, color, size = 24 }: { icon: any, delay: number, x: string, y: string, color: string, size?: number }) => (
+const FloatingIcon = ({ icon: Icon, delay, x, y, color: _color, size = 24 }: { icon: React.ElementType; delay: number; x: string; y: string; color: string; size?: number }) => (
     <motion.div
         animate={{ y: [0, -15, 0], rotate: [0, 5, -5, 0] }}
         transition={{ duration: 4, delay: delay, repeat: Infinity, ease: "easeInOut" }}
@@ -592,6 +593,12 @@ export const LandingPage: React.FC = () => {
 
     return (
         <div className="bg-stone-50 min-h-screen">
+            <Helmet>
+                <title>Volunex — волонтёрство рядом с вами</title>
+                <meta name="description" content="Найдите возможности для волонтёрства в своём городе. Участвуйте в экологических акциях, помогайте нуждающимся и делайте мир лучше вместе с Volunex." />
+                <meta property="og:title" content="Volunex — волонтёрство рядом с вами" />
+                <meta property="og:description" content="Найдите возможности для волонтёрства в своём городе. Участвуйте в экологических акциях, помогайте нуждающимся и делайте мир лучше." />
+            </Helmet>
             <AnimatePresence>
                 {showIntro && <IntroSequence onComplete={() => setShowIntro(false)} />}
             </AnimatePresence>

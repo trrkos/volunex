@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, FileText, Flag, Settings, ShieldCheck, Users, Search, UserCog, MoreVertical, Copy, ExternalLink, Plus, Trash2 } from 'lucide-react';
@@ -7,7 +8,8 @@ import { ApplicationStatus, ModerationReportStatus, OrgVerificationStatus, UserR
 import { Button, EmptyState, Input, PillTabs, SelectField, TextAreaField, TextField, toast } from '../ui';
 import { cn } from '../../utils/cn';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { getAuthToken } from '../../api/client';
+import { getAuthToken, getApiClient, fetchMlSettings, updateMlSettings } from '../../api/client';
+import { ApiError } from '../../api';
 import { DEFAULT_MODERATION_SETTINGS, PLATFORM_SETTINGS } from '../../constants';
 import { ModerationPanel } from '../Moderation';
 import { ModerationStatsContent } from '../ModerationStatsPage';
@@ -413,7 +415,7 @@ export const AdminUsersPage: React.FC = () => {
           const status = u.status ?? UserStatus.ACTIVE;
           const isSelf = currentUser?.id === u.id;
           const editable = canEdit(u.id);
-          const isBlocked = status === UserStatus.SUSPENDED || status === UserStatus.DELETED;
+          const _isBlocked = status === UserStatus.SUSPENDED || status === UserStatus.DELETED;
           return (
             <div key={u.id} className="border border-stone-200 rounded-[1.75rem] p-5 hover:border-stone-300 transition-colors">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -807,6 +809,12 @@ export const AdminSettingsPage: React.FC = () => {
   const [maxSizeMb, setMaxSizeMb] = useState(String(Math.round(platformSettings.maxUploadSizeBytes / (1024 * 1024))));
   const [mimeTypes, setMimeTypes] = useState(platformSettings.allowedMimeTypes.join('\n'));
 
+  const [mlBert, setMlBert] = useState('0.4');
+  const [mlCf, setMlCf] = useState('0.4');
+  const [mlRules, setMlRules] = useState('0.2');
+  const [mlSaving, setMlSaving] = useState(false);
+  const isHttpMode = getApiClient().mode === 'http';
+
   useEffect(() => {
     setCategories(platformSettings.categories.join('\n'));
     setMaxFiles(String(platformSettings.maxFilesPerUpload));
@@ -814,10 +822,46 @@ export const AdminSettingsPage: React.FC = () => {
     setMimeTypes(platformSettings.allowedMimeTypes.join('\n'));
   }, [platformSettings.categories, platformSettings.maxFilesPerUpload, platformSettings.maxUploadSizeBytes, platformSettings.allowedMimeTypes]);
 
+  useEffect(() => {
+    if (!isHttpMode) return;
+    fetchMlSettings()
+      .then((s) => {
+        setMlBert(String(s.bertWeight));
+        setMlCf(String(s.cfWeight));
+        setMlRules(String(s.rulesWeight));
+      })
+      .catch(() => {});
+  }, [isHttpMode]);
+
   const maxFilesNum = Number(maxFiles);
   const maxSizeNum = Number(maxSizeMb);
   const maxFilesValid = !Number.isNaN(maxFilesNum) && maxFilesNum >= 1 && maxFilesNum <= 20;
   const maxSizeValid = !Number.isNaN(maxSizeNum) && maxSizeNum >= 1 && maxSizeNum <= 100;
+
+  const mlBertNum = Number(mlBert);
+  const mlCfNum = Number(mlCf);
+  const mlRulesNum = Number(mlRules);
+  const mlSum = mlBertNum + mlCfNum + mlRulesNum;
+  const mlSumValid = Math.abs(mlSum - 1.0) < 1e-6;
+  const mlNumsValid = !Number.isNaN(mlBertNum) && !Number.isNaN(mlCfNum) && !Number.isNaN(mlRulesNum)
+    && mlBertNum >= 0 && mlBertNum <= 1 && mlCfNum >= 0 && mlCfNum <= 1 && mlRulesNum >= 0 && mlRulesNum <= 1;
+
+  const handleSaveMl = async () => {
+    if (!mlSumValid || !mlNumsValid) return;
+    setMlSaving(true);
+    try {
+      await updateMlSettings({
+        bertWeight: mlBertNum,
+        cfWeight: mlCfNum,
+        rulesWeight: mlRulesNum,
+      });
+      toast.success(t('admin.mlSettings.saved'));
+    } catch (e) {
+      toast.error(getApiErrorMessage(t, e instanceof ApiError ? e : new ApiError('Request failed', 'UNKNOWN', {})));
+    } finally {
+      setMlSaving(false);
+    }
+  };
 
   const handleRestoreDefaults = () => {
     setCategories(PLATFORM_SETTINGS.categories.join('\n'));
@@ -894,6 +938,71 @@ export const AdminSettingsPage: React.FC = () => {
         >
           {t('common.save')}
         </Button>
+      </div>
+
+      <div className="mt-10 pt-8 border-t border-stone-200">
+        <div className="text-xl font-serif text-stone-900">{t('admin.mlSettings.title')}</div>
+        <p className="mt-1 text-sm text-stone-600">{t('admin.mlSettings.subtitle')}</p>
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-stone-500 mb-1">{t('admin.mlSettings.bertWeight')}</label>
+            <Input
+              type="number"
+              min={0}
+              max={1}
+              step={0.01}
+              value={mlBert}
+              onChange={(e) => setMlBert(e.target.value)}
+              className={cn('rounded-xl border bg-white', !mlNumsValid && mlBert !== '' && 'border-amber-400')}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-stone-500 mb-1">{t('admin.mlSettings.cfWeight')}</label>
+            <Input
+              type="number"
+              min={0}
+              max={1}
+              step={0.01}
+              value={mlCf}
+              onChange={(e) => setMlCf(e.target.value)}
+              className={cn('rounded-xl border bg-white', !mlNumsValid && mlCf !== '' && 'border-amber-400')}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-stone-500 mb-1">{t('admin.mlSettings.rulesWeight')}</label>
+            <Input
+              type="number"
+              min={0}
+              max={1}
+              step={0.01}
+              value={mlRules}
+              onChange={(e) => setMlRules(e.target.value)}
+              className={cn('rounded-xl border bg-white', !mlNumsValid && mlRules !== '' && 'border-amber-400')}
+            />
+          </div>
+        </div>
+        <div className="mt-3 flex items-center gap-3">
+          <span className="text-xs font-medium text-stone-500">{t('admin.mlSettings.sum')}:</span>
+          <span
+            className={cn(
+              'text-sm font-mono font-semibold',
+              mlSumValid ? 'text-emerald-600' : 'text-red-600'
+            )}
+          >
+            {Number.isNaN(mlSum) ? '—' : mlSum.toFixed(2)}
+          </span>
+        </div>
+        {!isHttpMode && (
+          <p className="mt-2 text-xs text-stone-500">{t('admin.mlSettings.needHttp')}</p>
+        )}
+        <div className="mt-4">
+          <Button
+            disabled={!mlSumValid || !mlNumsValid || !isHttpMode || mlSaving}
+            onClick={handleSaveMl}
+          >
+            {mlSaving ? '…' : t('admin.mlSettings.save')}
+          </Button>
+        </div>
       </div>
     </div>
   );

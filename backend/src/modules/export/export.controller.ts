@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '@prisma/client';
+import { isFeatureEnabled } from '../../config/env.validation';
 import { ExportService } from './export.service';
 
 @Controller('admin/export')
@@ -18,7 +19,7 @@ export class ExportController {
   ) {}
 
   private ensureEsgEnabled(): void {
-    if (this.config.get<string>('FEATURE_ESG') !== 'true') {
+    if (!isFeatureEnabled(this.config.get<string>('FEATURE_ESG'))) {
       throw new NotFoundException({ message: 'ESG export not enabled', code: 'NOT_FOUND' });
     }
   }

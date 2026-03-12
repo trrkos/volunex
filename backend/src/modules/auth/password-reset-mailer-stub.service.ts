@@ -9,7 +9,6 @@ import type { PasswordResetMailer } from './password-reset-mailer.interface';
 export class PasswordResetMailerStubService implements PasswordResetMailer {
   async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
     if (process.env.NODE_ENV === 'development') {
-      // eslint-disable-next-line no-console
       console.log(`[password-reset] To: ${to} → ${resetLink}`);
     }
   }

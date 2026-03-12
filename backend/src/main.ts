@@ -11,6 +11,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { IoAdapter } from '@nestjs/platform-socket.io';
+import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './modules/app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
@@ -33,18 +34,32 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  const nodeEnv = config.get<string>('NODE_ENV');
-  const origin = config.get<string>('CORS_ORIGIN') ?? '*';
+  const corsOrigin = config.get<string>('CORS_ORIGIN');
   const logger = app.get(LoggerService);
-  if (nodeEnv === 'production') {
-    if (!origin || origin === '*') {
-      throw new Error('CORS_ORIGIN must be set to your frontend origin(s) in production (e.g. https://app.example.com).');
-    }
+  if (process.env.NODE_ENV === 'production' && (!corsOrigin || corsOrigin === '*')) {
+    logger.warn('WARNING: CORS_ORIGIN is not set or is wildcard in production!');
   }
   app.enableCors({
-    origin: origin === '*' ? true : origin.split(',').map((s) => s.trim()),
+    origin:
+      process.env.NODE_ENV === 'production'
+        ? corsOrigin
+        : (corsOrigin || '*'),
     credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  });
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Volunex API')
+    .setDescription('Volunteering platform API')
+    .setVersion('1.0')
+    .addBearerAuth(
+      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      'access-token',
+    )
+    .build();
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('api/docs', app, document, {
+    swaggerOptions: { persistAuthorization: true },
   });
 
   const port = config.get<number>('PORT') ?? 3001;

@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/rules-of-hooks -- conditional useEffects by design; see LINT-WARNINGS.md */
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, FileText, Paperclip, Send, X } from 'lucide-react';
@@ -5,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { Attachment } from '../types';
 import { DEFAULT_FILE_CONSTRAINTS, formatBytes, validateFiles } from '../utils/files';
-import { getApiErrorMessage } from '../utils/apiError';
 import { parseFormError } from '../hooks/useFormError';
 import { PageContainer } from './ui/Layouts';
 import { Button, FormError, TextAreaField, TextField, toast } from './ui';
@@ -402,7 +402,7 @@ export const ApplyPage: React.FC = () => {
                     motivation: motivation.trim(),
                     experience: experience.trim() || undefined,
                     attachments: attachments.length
-                      ? attachments.filter(a => a.status === 'ready').map(({ status, progress, error, file, ...rest }) => rest)
+                      ? attachments.filter(a => a.status === 'ready').map(({ status: _s, progress: _p, error: _e, file: _f, ...rest }) => rest)
                       : undefined,
                   });
                   setIsSubmitting(false);

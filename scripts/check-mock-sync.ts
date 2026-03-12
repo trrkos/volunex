@@ -54,7 +54,7 @@ function methodToMockExport(method: string): string {
 }
 
 function main(): void {
-  const contractsSrc = readFileSync(CONTRACTS_PATH, 'utf-8');
+  const _contractsSrc = readFileSync(CONTRACTS_PATH, 'utf-8');
   const mockSrc = readFileSync(MOCK_PATH, 'utf-8');
 
   const requiredMethods = new Set<string>(

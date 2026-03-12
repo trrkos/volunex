@@ -79,7 +79,7 @@ export const Navbar: React.FC = () => {
           : c.organizerId === orgOwnerUserId && c.unread
       ).length
     : 0;
-  const myAreaPath = () => {
+  const _myAreaPath = () => {
     if (!currentUser) return '/my-projects';
     if (currentUser.role === UserRole.ORGANIZER) return '/my-initiatives';
     if (currentUser.role === UserRole.VOLUNTEER) return '/my-applications';
@@ -90,7 +90,7 @@ export const Navbar: React.FC = () => {
 
   const moderationPath = () => (currentUser?.role === UserRole.ADMIN ? '/admin/moderation' : '/moderation');
   const orgVerificationPath = () => (currentUser?.role === UserRole.ADMIN ? '/admin/org-verification' : '/org/verification');
-  const adminHomePath = () => '/admin';
+  const _adminHomePath = () => '/admin';
 
   const primaryAction = () => {
     if (!currentUser) return null;

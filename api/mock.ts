@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- mock types; see LINT-WARNINGS.md */
 import i18n from '../i18n';
 import { normalizeLocale } from '../i18n';
 import { ApiError } from './errors';

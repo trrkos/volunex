@@ -97,9 +97,10 @@ class HybridRecommendRequest(BaseModel):
     opportunities: list[OpportunityItem]
     interactions: list[InteractionRecord] = []  # optional CF data
     topN: int = 10
-    weights: dict = Field(
-        default_factory=lambda: {'bert': 0.4, 'cf': 0.4, 'rules': 0.2}
-    )
+    weights: dict | None = None  # optional; overridden by scalar weights if not set
+    bert_weight: float = 0.4
+    cf_weight: float = 0.4
+    rules_weight: float = 0.2
 
 
 class HybridScore(BaseModel):

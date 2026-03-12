@@ -81,7 +81,8 @@ export class EventBusService implements OnModuleInit, OnModuleDestroy {
             stream,
             '>',
           );
-          if (!result?.length) continue;
+          if (!Array.isArray(result) || result.length === 0) continue;
+          // ioredis types xreadgroup as unknown[] — guard then cast for iteration
           const entries = result as [string, [string, string[]][]][];
           for (const [, messages] of entries) {
             for (const [id, fields] of messages) {

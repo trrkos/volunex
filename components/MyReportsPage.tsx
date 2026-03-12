@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Flag, ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from './ui/Layouts';
-import { Button, EmptyState } from './ui';
+import { EmptyState } from './ui';
 import { useAppStore } from '../store';
 import { ModerationReportStatus, ModerationTargetType } from '../types';
 import { cn } from '../utils/cn';

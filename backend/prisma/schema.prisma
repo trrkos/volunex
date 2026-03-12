@@ -668,6 +668,7 @@ model PlatformSettings {
   maxUploadSizeBytes Int      @map("max_upload_size_bytes")
   allowedMimeTypes   String[] @map("allowed_mime_types")
   moderationSettings Json?    @map("moderation_settings")
+  value              Json?    @map("value")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   @@map("platform_settings")

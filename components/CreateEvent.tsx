@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps -- existing intentionally excluded; see LINT-WARNINGS.md */
 import React, { useEffect, useMemo, useState } from 'react';
 import { PageContainer } from './ui/Layouts';
 import { Calendar, MapPin, Image as ImageIcon, Sparkles, ArrowRight, Layers, Users, AlignLeft } from 'lucide-react';

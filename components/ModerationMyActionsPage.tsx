@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { History, ArrowLeft, CheckCircle2, XCircle, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from './ui/Layouts';
-import { Button, EmptyState } from './ui';
+import { EmptyState } from './ui';
 import { useAppStore } from '../store';
 import { ModerationReportStatus, UserRole } from '../types';
 import type { ModerationReportHistoryEntry } from '../types';

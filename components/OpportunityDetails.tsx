@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { MapPin, Calendar, Users, ArrowLeft, ArrowRight, Star, CheckCircle2, ChevronRight, Flag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -121,6 +122,10 @@ export const OpportunityDetailsPage: React.FC = () => {
 
   return (
     <PageContainer className="pb-20">
+      <Helmet>
+        <title>{opportunity.title} | Volunex</title>
+        <meta name="description" content={(opportunity.description ?? '').slice(0, 160)} />
+      </Helmet>
       <div className="mb-8">
         <Button variant="ghost" onClick={() => navigate(-1)} className="px-0 rounded-none text-stone-500 hover:text-stone-900">
           <ArrowLeft size={16} />
@@ -154,7 +159,7 @@ export const OpportunityDetailsPage: React.FC = () => {
           )}
           <div className="bg-white rounded-[2.5rem] border border-stone-200 overflow-hidden shadow-sm">
             <div className="relative h-[360px] bg-stone-100">
-              <img src={opportunity.imageUrl} alt={opportunity.title} className="w-full h-full object-cover" />
+              <img src={opportunity.imageUrl} alt={opportunity.title} loading="lazy" className="w-full h-full object-cover" />
               <div className="absolute inset-0 bg-gradient-to-t from-stone-950/60 via-transparent to-transparent" />
               <div className="absolute bottom-0 left-0 right-0 p-8">
                 <div className="flex flex-wrap gap-2 mb-4">

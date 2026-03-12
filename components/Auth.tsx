@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ArrowRight, Mail, Lock, User, Loader2, Github, Globe, Heart, Briefcase, Zap, ShieldCheck, UserCircle, Briefcase as OrgIcon } from 'lucide-react';
 import { useAppStore } from '../store';
 import { UserRole } from '../types';

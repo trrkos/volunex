@@ -262,7 +262,7 @@ export const OrgVerificationPage: React.FC = () => {
                   contactName: contactName.trim(),
                   contactEmail: contactEmail.trim(),
                   contactPhone: contactPhone.trim() || undefined,
-                  attachments: attachments.filter(a => a.status === 'ready').map(({ status, progress, error, file, ...rest }) => rest),
+                  attachments: attachments.filter(a => a.status === 'ready').map(({ status: _s, progress: _p, error: _e, file: _f, ...rest }) => rest),
                 });
                 if ('error' in res) {
                   toast.error(

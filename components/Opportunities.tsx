@@ -1,4 +1,6 @@
+/* eslint-disable react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
 import React, { useEffect, useMemo, useState } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Filter, MapPin, ArrowRight, Search, Sparkles, SlidersHorizontal, Star } from 'lucide-react';
 import { ApplicationStatus, Opportunity, OpportunityType, UserRole, ReviewTargetType } from '../types';
@@ -76,10 +78,11 @@ const OpportunityCard: React.FC<{
         >
             <div className="relative h-64 overflow-hidden">
                 <div className="w-full h-full">
-                     <img 
-                        src={opp.imageUrl} 
-                        alt={opp.title} 
-                        className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700" 
+                     <img
+                        src={opp.imageUrl}
+                        alt={opp.title}
+                        loading="lazy"
+                        className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700"
                     />
                 </div>
                 <div className="absolute inset-0 bg-stone-900/0 group-hover:bg-stone-900/10 transition-colors z-10 duration-500" />
@@ -323,7 +326,6 @@ export const OpportunitiesPage: React.FC = () => {
 
     useEffect(() => {
         void loadFirst();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeCategory, searchQuery, activeSort]);
 
     const filtered = useMemo(() => {
@@ -368,6 +370,9 @@ export const OpportunitiesPage: React.FC = () => {
 
     return (
         <PageContainer>
+            <Helmet>
+                <title>Возможности для волонтёрства | Volunex</title>
+            </Helmet>
             <div className="mb-10 text-center md:text-left">
                 <h1 className="text-5xl md:text-7xl font-serif text-stone-900 mb-6 tracking-tight">
                     {t('opportunities.title')}

@@ -29,7 +29,12 @@ export function validateEnv(env: NodeJS.ProcessEnv): Record<string, string | num
 
   out.PORT = typeof out.PORT === 'number' ? out.PORT : Number(env.PORT ?? 3001) || 3001;
   out.CORS_ORIGIN = (env.CORS_ORIGIN as string) || '*';
+  out.FEATURE_ESG =
+    env.FEATURE_ESG === 'true' || env.FEATURE_ESG === 'false' ? env.FEATURE_ESG : 'false';
   return out;
 }
 
 export type EnvConfig = ReturnType<typeof validateEnv>;
+
+/** Typed helper for feature flags from validated config (e.g. FEATURE_ESG). */
+export const isFeatureEnabled = (flag: string | undefined): boolean => flag === 'true';

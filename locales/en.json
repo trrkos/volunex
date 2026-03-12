@@ -292,6 +292,17 @@
       "invalidMaxFiles": "Enter a number between 1 and 20.",
       "invalidMaxSize": "Enter a number between 1 and 100."
     },
+    "mlSettings": {
+      "title": "ML recommender weights",
+      "subtitle": "Hybrid recommender: BERT, collaborative filtering, rules. Weights must sum to 1.0.",
+      "bertWeight": "BERT weight",
+      "cfWeight": "CF weight",
+      "rulesWeight": "Rules weight",
+      "sum": "Sum",
+      "saved": "ML settings saved.",
+      "save": "Save ML settings",
+      "needHttp": "Connect backend (HTTP mode) to change ML weights."
+    },
     "audit": {
       "title": "Audit log",
       "subtitle": "v1: stored on frontend (mock).",

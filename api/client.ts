@@ -26,6 +26,8 @@ import type {
   SetModerationStatusResult,
   SetOrgVerificationStatusRequest,
   SetOrgVerificationStatusResult,
+  SetHourEntryStatusRequest,
+  SetHourEntryStatusResult,
   UpdateOpportunityRequest,
   UpdateOpportunityResult,
   SetUserRoleRequest,
@@ -74,6 +76,7 @@ import type { User } from '../types';
 import { ApiError } from './errors';
 import {
   mockAddHourEntry,
+  mockSetHourEntryStatus,
   mockApplyToOpportunity,
   mockCancelApplication,
   mockAcceptOrgInvite,
@@ -137,6 +140,7 @@ export interface ApiClient {
   setModerationStatus: (snapshot: ApiSnapshot, currentUser: User | null, req: SetModerationStatusRequest) => Promise<SetModerationStatusResult>;
 
   addHourEntry: (snapshot: ApiSnapshot, currentUser: User | null, req: AddHourEntryRequest) => Promise<AddHourEntryResult>;
+  setHourEntryStatus: (snapshot: ApiSnapshot, currentUser: User | null, req: SetHourEntryStatusRequest) => Promise<SetHourEntryStatusResult>;
   generateCertificate: (snapshot: ApiSnapshot, currentUser: User | null, req: GenerateCertificateRequest) => Promise<GenerateCertificateResult>;
 
   setUserRole: (snapshot: ApiSnapshot, currentUser: User | null, req: SetUserRoleRequest) => Promise<SetUserRoleResult>;
@@ -296,6 +300,48 @@ export async function fetchOrganizerStats(): Promise<{
   return res.json();
 }
 
+export interface MlSettings {
+  bertWeight: number;
+  cfWeight: number;
+  rulesWeight: number;
+}
+
+/** HTTP only: GET /admin/ml-settings. Returns ML recommender weights (defaults if not set). */
+export async function fetchMlSettings(): Promise<MlSettings> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const token = getAuthToken();
+  if (!token) return { bertWeight: 0.4, cfWeight: 0.4, rulesWeight: 0.2 };
+  const res = await fetch(`${baseUrl}/admin/ml-settings`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) onUnauthorizedCb?.();
+  if (!res.ok) throw new ApiError('Failed to load ML settings', 'NETWORK', { status: res.status });
+  return res.json();
+}
+
+/** HTTP only: POST /admin/ml-settings. Weights must sum to 1.0. */
+export async function updateMlSettings(settings: MlSettings): Promise<void> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const token = getAuthToken();
+  if (!token) throw new ApiError('Unauthorized', 'UNAUTHORIZED', { status: 401 });
+  const res = await fetch(`${baseUrl}/admin/ml-settings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(settings),
+  });
+  if (res.status === 401) onUnauthorizedCb?.();
+  if (!res.ok) {
+    const payload = await res.json().catch(() => null);
+    const code = (payload?.code as ApiError['code']) ?? 'UNKNOWN';
+    throw new ApiError(
+      (payload?.message as string) ?? 'Failed to update ML settings',
+      code,
+      { status: res.status }
+    );
+  }
+}
+
 /** HTTP only: GET /organizations/my/members. Returns org members and user stubs for the current user's organization. */
 export async function fetchMyOrgMembers(): Promise<{ members: import('../types').OrgMember[]; users: User[] }> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
@@ -360,6 +406,7 @@ function createMockClient(): ApiClient {
     setOrgVerificationStatus: async (snapshot, currentUser, req) => mockSetOrgVerificationStatus(snapshot, currentUser, req),
     setModerationStatus: async (snapshot, currentUser, req) => mockSetModerationStatus(snapshot, currentUser, req),
     addHourEntry: async (snapshot, currentUser, req) => mockAddHourEntry(snapshot, currentUser, req),
+    setHourEntryStatus: async (snapshot, currentUser, req) => mockSetHourEntryStatus(snapshot, currentUser, req),
     generateCertificate: async (snapshot, currentUser, req) => mockGenerateCertificate(snapshot, currentUser, req),
     setUserRole: async (snapshot, currentUser, req) => mockSetUserRole(snapshot, currentUser, req),
     setUserStatus: async (snapshot, currentUser, req) => mockSetUserStatus(snapshot, currentUser, req),
@@ -406,7 +453,7 @@ function createHttpClient(): ApiClient {
     return 'UNKNOWN';
   };
 
-  const rpc = async <T>(name: string, body: unknown, _currentUser: User | null): Promise<T> => {
+  const _rpc = async <T>(name: string, body: unknown, _currentUser: User | null): Promise<T> => {
     try {
       const headers: Record<string, string> = {
         'content-type': 'application/json',
@@ -611,6 +658,8 @@ function createHttpClient(): ApiClient {
         hours: req.hours,
         note: req.note,
       }),
+    setHourEntryStatus: async (_snapshot, _currentUser, req) =>
+      restPatch<SetHourEntryStatusResult>(`/hours/${req.id}/status`, { status: req.status, reviewerNote: req.reviewerNote }),
     generateCertificate: async (_snapshot, _currentUser, req) =>
       restPost<GenerateCertificateResult>('/certificates/generate', { periodLabel: req.periodLabel }),
     setUserRole: async (_snapshot, _currentUser, req) =>

@@ -1,11 +1,12 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- see LINT-WARNINGS.md */
 import React, { useState, useEffect } from 'react';
 import { PageContainer } from './ui/Layouts';
 import { useAppStore } from '../store';
-import { UserRole, Opportunity, ReviewTargetType } from '../types';
+import { UserRole, ReviewTargetType } from '../types';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Calendar, MapPin, CheckCircle, Clock, XCircle, ArrowRight, Download,
-    MoreHorizontal, Users, Eye, Edit, Archive, MessageCircle, Ban, Loader2, Share2, AlertCircle, Star, LayoutList, ArrowLeft
+    MoreHorizontal, Users, Eye, Edit, Archive, MessageCircle, Ban, Loader2, Share2, Star, LayoutList, ArrowLeft
 } from 'lucide-react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { getMyAreaPath } from '../config/roleAccess';

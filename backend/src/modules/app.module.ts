@@ -47,7 +47,7 @@ import { EventBusModule } from '../common/event-bus/event-bus.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
         const ttl = Number(config.get<string>('THROTTLER_TTL')) || 60000;
-        const limit = Number(config.get<string>('THROTTLER_LIMIT')) || 60;
+        const limit = Number(config.get<string>('THROTTLER_LIMIT')) || 10;
         const redisUrl = config.get<string>('REDIS_URL')?.trim();
         const storage = redisUrl
           ? new ThrottlerStorageRedisService(redisUrl)

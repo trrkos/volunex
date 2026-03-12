@@ -1,0 +1,132 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - navigation [ref=e4]:
+    - generic [ref=e5]:
+      - link "Volunteer." [ref=e6] [cursor=pointer]:
+        - /url: "#/org"
+        - generic [ref=e7]: Volunteer.
+      - generic [ref=e8]:
+        - link "Map" [ref=e9] [cursor=pointer]:
+          - /url: "#/map"
+        - link "Create" [ref=e10] [cursor=pointer]:
+          - /url: "#/create-event"
+          - img [ref=e11]
+          - text: Create
+        - generic [ref=e13]:
+          - link "My initiatives" [ref=e14] [cursor=pointer]:
+            - /url: "#/my-initiatives"
+            - img [ref=e15]
+            - generic [ref=e18]: My initiatives
+          - link "1" [ref=e19] [cursor=pointer]:
+            - /url: "#/messages"
+            - img [ref=e20]
+            - generic [ref=e22]: "1"
+          - button "Workspace" [ref=e24]:
+            - img [ref=e25]
+            - img [ref=e30]
+          - button "Open notifications" [ref=e33]:
+            - img [ref=e34]
+          - button "Language" [ref=e37]:
+            - generic [ref=e38]: EN
+          - img "Profile" [ref=e41] [cursor=pointer]
+  - generic [ref=e44]:
+    - generic [ref=e45]:
+      - link "← Вернуться в дэшборд" [ref=e46] [cursor=pointer]:
+        - /url: "#/org"
+      - heading "Create an initiative" [level=1] [ref=e47]
+      - paragraph [ref=e48]: Заполните детали, чтобы найти единомышленников для вашего доброго дела.
+    - generic [ref=e49]:
+      - generic [ref=e50]:
+        - generic [ref=e51]:
+          - heading "1 Основная информация" [level=2] [ref=e52]:
+            - generic [ref=e53]: "1"
+            - text: Основная информация
+          - generic [ref=e54]:
+            - generic [ref=e55]: Название события
+            - generic [ref=e56]:
+              - img [ref=e58]
+              - textbox "Название события" [ref=e60]:
+                - /placeholder: "Например: Уборка пляжа «Солнечный»"
+                - text: E2E Test Opportunity
+          - generic [ref=e61]:
+            - generic [ref=e62]:
+              - generic [ref=e63]: Категория
+              - generic [ref=e64]:
+                - img
+                - button "Экология" [ref=e65]:
+                  - generic [ref=e66]: Экология
+                  - img [ref=e67]
+            - generic [ref=e69]:
+              - generic [ref=e70]: Тип участия
+              - generic [ref=e71]:
+                - img
+                - button "Офлайн мероприятие" [ref=e72]:
+                  - generic [ref=e73]: Офлайн мероприятие
+                  - img [ref=e74]
+        - generic [ref=e76]:
+          - heading "2 Детали и логистика" [level=2] [ref=e77]:
+            - generic [ref=e78]: "2"
+            - text: Детали и логистика
+          - generic [ref=e79]:
+            - generic [ref=e80]: Описание
+            - generic [ref=e81]:
+              - img [ref=e82]
+              - textbox "Описание" [ref=e83]:
+                - /placeholder: Опишите цель, задачи волонтеров и что они получат взамен...
+                - text: E2E test description for volunteer event.
+          - generic [ref=e84]:
+            - generic [ref=e85]:
+              - generic [ref=e86]: Дата и время
+              - generic [ref=e87]:
+                - img [ref=e89]
+                - textbox "Дата и время" [ref=e91]:
+                  - /placeholder: 12 Окт, 10:00
+                  - text: 2026-12-01
+            - generic [ref=e92]:
+              - generic [ref=e93]: Место проведения
+              - generic [ref=e94]:
+                - img [ref=e96]
+                - textbox "Место проведения" [ref=e99]:
+                  - /placeholder: Адрес или ссылка
+          - generic [ref=e100]:
+            - generic [ref=e101]:
+              - generic [ref=e102]: Широта (опционально)
+              - generic [ref=e103]:
+                - img [ref=e105]
+                - textbox "Широта (опционально)" [ref=e108]:
+                  - /placeholder: "Например: 55.751244"
+            - generic [ref=e109]:
+              - generic [ref=e110]: Долгота (опционально)
+              - generic [ref=e111]:
+                - img [ref=e113]
+                - textbox "Долгота (опционально)" [ref=e116]:
+                  - /placeholder: "Например: 37.618423"
+        - generic [ref=e117]:
+          - heading "3 Визуализация" [level=2] [ref=e118]:
+            - generic [ref=e119]: "3"
+            - text: Визуализация
+          - generic [ref=e120]:
+            - generic [ref=e121]: Обложка мероприятия
+            - generic [ref=e122] [cursor=pointer]:
+              - img [ref=e124]
+              - generic [ref=e128]: Перетащите изображение
+              - generic [ref=e129]: или нажмите для загрузки
+        - generic [ref=e130]:
+          - button "Cancel" [ref=e131]
+          - button "Save as draft" [ref=e132]
+          - button "Publish" [active] [ref=e133]:
+            - text: Publish
+            - img [ref=e134]
+      - generic [ref=e138]:
+        - img [ref=e140]
+        - heading "Советы по заполнению" [level=3] [ref=e143]
+        - list [ref=e144]:
+          - listitem [ref=e145]:
+            - generic [ref=e147]: Используйте яркий, призывающий к действию заголовок.
+          - listitem [ref=e148]:
+            - generic [ref=e150]: Четко опишите, что нужно делать. Прозрачность повышает доверие.
+          - listitem [ref=e151]:
+            - generic [ref=e153]: Добавьте качественное фото. Это лицо вашего проекта.
+```

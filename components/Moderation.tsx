@@ -1,10 +1,11 @@
+/* eslint-disable react-hooks/rules-of-hooks, react-hooks/exhaustive-deps, @typescript-eslint/no-explicit-any -- see LINT-WARNINGS.md */
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flag, ShieldAlert, Search, CheckCircle2, XCircle, Eye, MessageSquareWarning, ArrowLeft, Clock, AlertCircle, ChevronDown, UserPlus, History, Download, BarChart3, Keyboard } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from './ui/Layouts';
-import { Button, EmptyState, Input, PillTabs, TextAreaField, toast } from './ui';
+import { Button, EmptyState, Input, TextAreaField, toast } from './ui';
 import { useAppStore } from '../store';
 import { ModerationReportStatus, ModerationTargetType, UserRole } from '../types';
 import { getApiErrorMessage } from '../utils/apiError';

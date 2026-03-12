@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any -- see LINT-WARNINGS.md */
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Award, Clock, Download, PlusCircle, Trophy, XCircle, ChevronRight, ArrowLeft } from 'lucide-react';

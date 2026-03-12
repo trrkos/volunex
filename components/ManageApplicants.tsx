@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- see LINT-WARNINGS.md */
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ArrowLeft, MessageCircle, Search, FileText } from 'lucide-react';

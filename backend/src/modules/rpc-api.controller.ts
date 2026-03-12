@@ -1,4 +1,6 @@
-import { Body, Controller, ForbiddenException, Headers, Post, UnauthorizedException, UseGuards } from '@nestjs/common';
+/* eslint-disable @typescript-eslint/no-explicit-any -- RPC payloads are method-specific; see backend/LINT-WARNINGS.md */
+import { ApiExcludeController } from '@nestjs/swagger';
+import { Body, Controller, ForbiddenException, Post, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { CurrentUser, type JwtPayloadUser } from '../common/decorators/current-user.decorator';
 import { OptionalJwtGuard } from '../common/guards/optional-jwt.guard';
 import { ApplicationsService } from './applications/applications.service';
@@ -22,6 +24,7 @@ import { UserRole } from '@prisma/client';
  * POST /api/<methodName>
  * Uses OptionalJwtGuard so currentUser is set when Authorization: Bearer <token> is sent.
  */
+@ApiExcludeController()
 @Controller('/api')
 @UseGuards(OptionalJwtGuard)
 export class RpcApiController {

@@ -17,15 +17,15 @@ test.describe('Volunteer: login, apply, my applications', () => {
     await page.goto('/#/opportunities');
     await page.waitForLoadState('networkidle');
 
-    const firstOpportunityLink = page.locator('a[href^="#/opportunities/"]').filter({ hasNot: page.getByText(/каталог|catalog/i) }).first();
-    await firstOpportunityLink.click();
-    await expect(page).toHaveURL(/opportunities\/[a-z0-9]+/);
+    await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible({ timeout: 10000 });
+    await page.getByRole('heading', { level: 3 }).first().click();
+    await expect(page).toHaveURL(/opportunities\/[^/?#]+/);
 
-    const applyBtn = page.getByRole('link', { name: /откликнуться|apply|отправить заявку/i }).or(page.getByRole('button', { name: /откликнуться|apply/i }));
+    const applyBtn = page.getByRole('button', { name: /откликнуться|apply|отправить заявку|apply now/i });
     if (await applyBtn.isVisible()) {
       await applyBtn.click();
-      await page.goto('/#/my-applications');
-      await expect(page.getByText(/мои заявки|my applications|заявки/i)).toBeVisible();
+      await expect(page).toHaveURL(/\/(#\/)?my-applications/, { timeout: 10000 });
+      await expect(page.getByText(/мои заявки|my applications|заявки|my journey|journey/i)).toBeVisible();
     }
   });
 });

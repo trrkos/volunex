@@ -1,7 +1,8 @@
+/* eslint-disable react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useAppStore } from '../store';
 import { UserRole, Conversation, Message, ApplicationStatus, Attachment, OrgMemberRole, OrgConversationState } from '../types';
-import { Send, CheckCircle, XCircle, Search, ChevronLeft, MoreHorizontal, MessageCircle, Paperclip, Smile, FileText, Image, Loader2, X, Check, AlertTriangle, Clock, Zap, UserCircle2, ExternalLink } from 'lucide-react';
+import { Send, CheckCircle, XCircle, Search, ChevronLeft, MoreHorizontal, MessageCircle, Paperclip, Smile, FileText, Image, Loader2, X, AlertTriangle, Clock, Zap, UserCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, IconButton, Input, SelectField, TextAreaField, toast } from './ui';
@@ -189,7 +190,7 @@ const ChatBubble: React.FC<{ message: Message, isMe: boolean }> = ({ message, is
     );
 };
 
-const copyToClipboard = async (text: string) => {
+const _copyToClipboard = async (text: string) => {
     try {
         await navigator.clipboard.writeText(text);
         return true;
@@ -322,7 +323,6 @@ export const MessagesPage = () => {
 
     useEffect(() => {
         void loadListFirst();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentUser?.id, currentUser?.role, orgOwnerUserId]);
 
     // Keep list view in sync with local store updates (e.g., new messages)
@@ -559,7 +559,7 @@ export const MessagesPage = () => {
 
         const toSend = pendingAttachments
             .filter(a => a.status === 'ready')
-            .map(({ status, progress, error, file, ...rest }) => rest);
+            .map(({ status: _st, progress: _pr, error: _er, file: _fl, ...rest }) => rest);
 
         await sendMessage(activeId, inputText.trim(), currentUser.id, toSend.length ? toSend : undefined);
         setInputText('');
