@@ -1927,14 +1927,32 @@ export const AdminAnalyticsPage: React.FC = () => {
   );
 };
 
+const ESG_COMPANIES_ENABLED = (import.meta.env.VITE_FEATURE_ESG ?? '').toLowerCase() === 'true';
+
+type CompanyOption = { id: string; name: string; slug: string };
+
 export const AdminExportPage: React.FC = () => {
   const { t } = useTranslation();
   const [from, setFrom] = useState(() => new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
   const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState<'applications' | 'hours' | null>(null);
+  const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  const [companyId, setCompanyId] = useState<string>('');
 
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
   const token = getAuthToken();
+
+  useEffect(() => {
+    if (!ESG_COMPANIES_ENABLED || !baseUrl || !token) return;
+    const abort = new AbortController();
+    fetch(`${baseUrl}/admin/companies`, { headers: { Authorization: `Bearer ${token}` }, signal: abort.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: CompanyOption[] | null) => {
+        if (Array.isArray(data)) setCompanies(data);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [baseUrl, token]);
 
   const download = async (type: 'applications' | 'hours') => {
     if (!token || !baseUrl) {
@@ -1943,7 +1961,9 @@ export const AdminExportPage: React.FC = () => {
     }
     setLoading(type);
     try {
-      const url = `${baseUrl}/admin/export/${type}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+      const params = new URLSearchParams({ from, to });
+      if (companyId) params.set('companyId', companyId);
+      const url = `${baseUrl}/admin/export/${type}?${params.toString()}`;
       const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -1983,6 +2003,25 @@ export const AdminExportPage: React.FC = () => {
           onChange={(e) => setTo(e.target.value)}
         />
       </div>
+      {ESG_COMPANIES_ENABLED && companies.length > 0 && (
+        <div className="mt-4 max-w-md">
+          <label className="block text-xs font-bold uppercase text-stone-400 mb-2 ml-1">
+            {t('admin.export.company')}
+          </label>
+          <select
+            value={companyId}
+            onChange={(e) => setCompanyId(e.target.value)}
+            className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-stone-900 focus:border-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900/20"
+          >
+            <option value="">{t('admin.export.allCompanies')}</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap gap-3">
         <Button
           variant="primary"

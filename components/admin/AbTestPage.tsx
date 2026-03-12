@@ -460,21 +460,41 @@ export const AbTestPage: React.FC = () => {
             <h3 className="text-lg font-serif font-semibold text-stone-900 flex items-center gap-2">
               <FlaskConical size={20} /> Методология
             </h3>
-            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <div className="text-xs font-bold uppercase tracking-widest text-violet-600 mb-2">ML алгоритм</div>
-                <ul className="text-sm text-stone-700 space-y-1 list-disc list-inside">
-                  <li>TF-IDF векторизация текстов профиля и инициатив</li>
-                  <li>Косинусное сходство в n-gram пространстве</li>
-                  <li>Буст +15% за совпадение города</li>
+                <h4 className="text-sm font-semibold text-violet-700 mb-2">
+                  🧠 Нейросеть BERT
+                </h4>
+                <ul className="text-xs text-gray-600 space-y-1">
+                  <li>• paraphrase-multilingual-MiniLM</li>
+                  <li>• 117M параметров</li>
+                  <li>• 384-мерные эмбеддинги</li>
+                  <li>• Понимает смысл текста</li>
+                  <li>• Вес в гибриде: 40%</li>
                 </ul>
               </div>
               <div>
-                <div className="text-xs font-bold uppercase tracking-widest text-amber-700 mb-2">Rule-Based алгоритм</div>
-                <ul className="text-sm text-stone-700 space-y-1 list-disc list-inside">
-                  <li>Точное совпадение города и категорий</li>
-                  <li>Приоритет: город &gt; категория</li>
-                  <li>Нет персонализации текстового контента</li>
+                <h4 className="text-sm font-semibold text-indigo-700 mb-2">
+                  🤝 Коллаборативная фильтрация
+                </h4>
+                <ul className="text-xs text-gray-600 space-y-1">
+                  <li>• SVD матричная факторизация</li>
+                  <li>• 20 латентных факторов</li>
+                  <li>• Анализ поведения пользователей</li>
+                  <li>• &quot;Похожие волонтёры выбирали&quot;</li>
+                  <li>• Вес в гибриде: 40%</li>
+                </ul>
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-amber-700 mb-2">
+                  📋 Rule-Based
+                </h4>
+                <ul className="text-xs text-gray-600 space-y-1">
+                  <li>• Точное совпадение города</li>
+                  <li>• Совпадение категорий</li>
+                  <li>• Работает без данных</li>
+                  <li>• Прозрачная логика</li>
+                  <li>• Вес в гибриде: 20%</li>
                 </ul>
               </div>
             </div>

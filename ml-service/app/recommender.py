@@ -7,6 +7,22 @@ from .models import (
     RecommendationResult,
 )
 
+# Optional BERT: set USE_BERT=true and install torch, transformers
+def _bert_similarities(volunteer_text: str, opp_texts: list[str]) -> np.ndarray | None:
+    try:
+        from .bert_embedder import is_available, embed
+        if not is_available():
+            return None
+        corpus = [volunteer_text] + opp_texts
+        emb = embed(corpus)
+        if emb is None or len(emb) != len(corpus):
+            return None
+        vol_vec = emb[0:1]
+        opp_matrix = emb[1:]
+        return cosine_similarity(vol_vec, opp_matrix).flatten()
+    except Exception:
+        return None
+
 
 def _build_volunteer_text(v: VolunteerProfile) -> str:
     parts = []
@@ -86,20 +102,22 @@ def recommend(
             for o in opportunities[:top_n]
         ]
 
-    vectorizer = TfidfVectorizer(
-        min_df=1,
-        ngram_range=(1, 2),
-        sublinear_tf=True,
-    )
-    try:
-        tfidf_matrix = vectorizer.fit_transform(corpus)
-    except ValueError:
-        return []
+    # Prefer BERT if USE_BERT=true and model is available
+    similarities = _bert_similarities(volunteer_text, opp_texts)
 
-    volunteer_vec = tfidf_matrix[0]
-    opp_matrix = tfidf_matrix[1:]
-
-    similarities = cosine_similarity(volunteer_vec, opp_matrix).flatten()
+    if similarities is None:
+        vectorizer = TfidfVectorizer(
+            min_df=1,
+            ngram_range=(1, 2),
+            sublinear_tf=True,
+        )
+        try:
+            tfidf_matrix = vectorizer.fit_transform(corpus)
+        except ValueError:
+            return []
+        volunteer_vec = tfidf_matrix[0]
+        opp_matrix = tfidf_matrix[1:]
+        similarities = cosine_similarity(volunteer_vec, opp_matrix).flatten()
 
     # city boost: +0.15 if cities match
     for i, opp in enumerate(opportunities):

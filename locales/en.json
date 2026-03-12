@@ -133,6 +133,8 @@
       "subtitle": "Download applications and verified hours for a date range (CSV). Admin only.",
       "from": "From date",
       "to": "To date",
+      "company": "Company",
+      "allCompanies": "All companies",
       "downloadApplications": "Download applications (CSV)",
       "downloadHours": "Download hours (CSV)",
       "downloaded": "File downloaded",

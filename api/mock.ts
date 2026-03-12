@@ -53,6 +53,9 @@ import {
   ListOpportunitiesResult,
   ListRecommendationsRequest,
   ListRecommendationsResult,
+  CreateReviewRequest,
+  CreateReviewResult,
+  OpportunitySentiment,
   ListApplicationsRequest,
   ListApplicationsResult,
   ListConversationsRequest,
@@ -237,18 +240,55 @@ export function mockListRecommendations(
   const notApplied = snapshot.opportunities.filter(
     (o) => !appliedIds.has(o.id) && !o.isHidden && !o.isClosed,
   );
-  const withReason = notApplied.map((opp) => ({
+  const withReason = notApplied.map((opp, i) => ({
     opportunity: opp,
     reason: categories.has(opp.category) ? 'pages.recommendations.reason.sameCategory' : 'pages.recommendations.reason.default',
-    mlScore: 0.82,
+    mlScore: i === 0 ? 0.85 : i === 1 ? 0.78 : 0.72,
     mlReasons: [
       'Совпадение по категориям: экология',
       'Ваш город совпадает',
-      'Высокое текстовое сходство с вашим профилем',
+      i === 0 ? 'Похожие волонтёры участвовали в этой инициативе' : 'Высокое текстовое сходство с вашим профилем',
     ],
+    mlAlgorithm: i < 2 ? 'hybrid' : 'bert_only',
+    bertScore: i < 2 ? 0.72 : 0.68,
+    cfScore: i < 2 ? 0.81 : null,
   }));
   withReason.sort((a, b) => (categories.has(b.opportunity.category) ? 1 : 0) - (categories.has(a.opportunity.category) ? 1 : 0));
-  return { items: withReason.slice(0, limit) };
+  const items = withReason.slice(0, limit).map((item, i) => ({
+    ...item,
+    sentimentBoost: i === 0 ? 0.09 : i === 1 ? 0.06 : 0,
+  }));
+  return { items };
+}
+
+export function mockCreateReview(
+  _snapshot: ApiSnapshot,
+  currentUser: User | null,
+  req: CreateReviewRequest,
+): CreateReviewResult {
+  if (!currentUser) throw new ApiError('Unauthorized', 'UNAUTHORIZED', {});
+  return {
+    id: `rev_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+    opportunityId: req.opportunityId,
+    rating: req.rating,
+    text: req.text ?? null,
+  };
+}
+
+export function mockGetOpportunitySentiment(
+  _snapshot: ApiSnapshot,
+  _currentUser: User | null,
+  _opportunityId: string,
+): OpportunitySentiment {
+  return {
+    overallScore: 0.82,
+    label: 'positive',
+    reviewCount: 7,
+    positiveRatio: 0.86,
+    negativeRatio: 0.14,
+    topEmotions: ['радость', 'энтузиазм'],
+    sentimentBoost: 0.09,
+  };
 }
 
 export function mockListApplications(snapshot: ApiSnapshot, _currentUser: User | null, req: ListApplicationsRequest): ListApplicationsResult {

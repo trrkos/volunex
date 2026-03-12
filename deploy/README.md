@@ -44,6 +44,12 @@ FRONTEND_URL=https://dobro.tech
 
 Сохрани (Ctrl+O, Enter, Ctrl+X). Не коммить `.env` в Git.
 
+Для реальной отправки писем сброса пароля задайте в `.env`: `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` (и при необходимости `SMTP_USER`/`SMTP_PASS`). Без SMTP ссылка для сброса выводится в лог бэкенда.
+
+**Redis (опционально):** при задании `REDIS_URL` бэкенд использует Redis для хранения refresh-токенов и для хранилища throttler (rate limit). Без Redis используются in-memory реализации.
+
+**Переменные для прода:** обязательные — `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGIN`, `FRONTEND_URL`. Опционально: `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_PUBLIC_BASE` (загрузка файлов); `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, `SMTP_USER`, `SMTP_PASS` (письма сброса пароля); `FEATURE_ESG=true` (экспорт по компаниям; на фронте для выбора компании в экспорте задать `VITE_FEATURE_ESG=true`); `ML_SERVICE_URL` (рекомендации/ранжирование); `REDIS_URL`; `WHITELIST_ENABLED`, `WHITELIST_EMAILS`.
+
 - Файл `.env` должен лежать **в той же папке**, что и `docker-compose.yml` (например `/opt/volunex/.env`).
 - Строки без пробелов вокруг `=`: `CORS_ORIGIN=http://45.66.118.144`.
 - Если менял `.env` — перезапусти контейнеры: `docker compose down && docker compose up -d`.

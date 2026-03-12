@@ -118,7 +118,24 @@ export type ListRecommendationsResult = {
     reason: string;
     mlScore?: number | null;
     mlReasons?: string[];
+    mlAlgorithm?: string | null;
+    bertScore?: number | null;
+    cfScore?: number | null;
+    sentimentBoost?: number;
   }>;
+};
+
+export type CreateReviewRequest = { opportunityId: Id; rating: number; text?: string };
+export type CreateReviewResult = { id: string; opportunityId: string; rating: number; text?: string | null };
+
+export type OpportunitySentiment = {
+  overallScore: number | null;
+  label: string;
+  reviewCount: number;
+  positiveRatio: number;
+  negativeRatio: number;
+  topEmotions: string[];
+  sentimentBoost: number;
 };
 
 export type ListApplicationsRequest = {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { MapPin, Calendar, Users, ArrowLeft, ArrowRight, Star, CheckCircle2, ChevronRight, Flag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -9,13 +9,17 @@ import { getApiErrorMessage } from '../utils/apiError';
 import { ApplicationStatus, ModerationTargetType, ReviewTargetType, UserRole } from '../types';
 import { ReportModal } from './ReportModal';
 import { getVolunteerOpportunityMatch } from '../utils/matching';
+import { ReviewForm } from './reviews/ReviewForm';
+import { SentimentBadge } from './reviews/SentimentBadge';
+import type { OpportunitySentiment } from '../api/contracts';
 
 export const OpportunityDetailsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { opportunities, currentUser, applications, applyToOpportunity, reviews } = useAppStore();
+  const { opportunities, currentUser, applications, applyToOpportunity, reviews, loadOpportunitySentiment } = useAppStore();
   const [reportOpen, setReportOpen] = useState(false);
+  const [sentiment, setSentiment] = useState<OpportunitySentiment | null>(null);
 
   const opportunity = useMemo(() => opportunities.find((o) => o.id === id), [opportunities, id]);
   const myApplication = useMemo(() => {
@@ -44,6 +48,30 @@ export const OpportunityDetailsPage: React.FC = () => {
     const sum = organizerReviews.reduce((acc, r) => acc + r.rating, 0);
     return Math.round((sum / organizerReviews.length) * 10) / 10;
   }, [organizerReviews]);
+
+  const matchResult = useMemo(
+    () => (currentUser && opportunity ? getVolunteerOpportunityMatch(currentUser, opportunity) : null),
+    [currentUser, opportunity],
+  );
+
+  useEffect(() => {
+    if (!opportunity?.id) return;
+    loadOpportunitySentiment(opportunity.id).then((res) => {
+      if (res.ok) setSentiment(res.sentiment);
+    });
+  }, [opportunity?.id, loadOpportunitySentiment]);
+
+  const canReview =
+    currentUser?.role === UserRole.VOLUNTEER &&
+    myApplication &&
+    (myApplication.status === ApplicationStatus.APPROVED || myApplication.status === ApplicationStatus.COMPLETED);
+  const refetchSentiment = () => {
+    if (opportunity?.id) {
+      loadOpportunitySentiment(opportunity.id).then((res) => {
+        if (res.ok) setSentiment(res.sentiment);
+      });
+    }
+  };
 
   const renderStars = (rating: number) => (
     <div className="flex items-center gap-1">
@@ -90,8 +118,6 @@ export const OpportunityDetailsPage: React.FC = () => {
 
   const fillPct = Math.min(100, Math.round((opportunity.spotsFilled / opportunity.spotsTotal) * 100));
   const isClosed = !!opportunity.isClosed;
-
-  const matchResult = useMemo(() => currentUser ? getVolunteerOpportunityMatch(currentUser, opportunity) : null, [currentUser, opportunity]);
 
   return (
     <PageContainer className="pb-20">
@@ -209,6 +235,22 @@ export const OpportunityDetailsPage: React.FC = () => {
                 </div>
               )}
 
+              {sentiment && (
+                <div className="mt-8">
+                  <SentimentBadge
+                    label={sentiment.label}
+                    score={sentiment.overallScore}
+                    reviewCount={sentiment.reviewCount}
+                  />
+                </div>
+              )}
+
+              {canReview && (
+                <div className="mt-8">
+                  <ReviewForm opportunityId={opportunity.id} onSuccess={refetchSentiment} />
+                </div>
+              )}
+
               <div className="mt-8">
                 <h2 className="text-sm font-bold uppercase tracking-widest text-stone-500">
                   {t('details.aboutTitle')}
@@ -303,6 +345,7 @@ export const OpportunityDetailsPage: React.FC = () => {
                           return;
                         }
                         toast.success(t('apply.toastApplied'));
+                        navigate('/my-applications');
                       }}
                       className="w-full justify-center"
                     >

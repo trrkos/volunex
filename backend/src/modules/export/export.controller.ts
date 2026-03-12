@@ -27,6 +27,7 @@ export class ExportController {
   async applicationsCsv(
     @Query('from') fromStr: string,
     @Query('to') toStr: string,
+    @Query('companyId') companyId: string | undefined,
     @Res() res: Response,
   ) {
     this.ensureEsgEnabled();
@@ -36,7 +37,7 @@ export class ExportController {
       res.status(400).json({ message: 'Invalid date range', code: 'VALIDATION' });
       return;
     }
-    const csv = await this.exportService.getApplicationsCsv(from, to);
+    const csv = await this.exportService.getApplicationsCsv(from, to, companyId || undefined);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="applications-${fromStr}-${toStr}.csv"`);
     res.send(csv);
@@ -46,6 +47,7 @@ export class ExportController {
   async hoursCsv(
     @Query('from') fromStr: string,
     @Query('to') toStr: string,
+    @Query('companyId') companyId: string | undefined,
     @Res() res: Response,
   ) {
     this.ensureEsgEnabled();
@@ -55,7 +57,7 @@ export class ExportController {
       res.status(400).json({ message: 'Invalid date range', code: 'VALIDATION' });
       return;
     }
-    const csv = await this.exportService.getHoursCsv(from, to);
+    const csv = await this.exportService.getHoursCsv(from, to, companyId || undefined);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="hours-verified-${fromStr}-${toStr}.csv"`);
     res.send(csv);

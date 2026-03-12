@@ -6,7 +6,7 @@ import React, {
   useEffect,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Map, { MapRef, Marker } from 'react-map-gl/maplibre';
+import Map, { MapRef } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { motion, AnimatePresence } from 'framer-motion';
 import Supercluster from 'supercluster';
@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { MapPin, Loader2, ArrowRight } from 'lucide-react';
 
 import { useAppStore } from '../store';
+import type { GeocodingResult } from '../services/geocodingService';
 import { Button, EmptyState, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 import { Opportunity, OpportunityType } from '../types';
@@ -29,6 +30,12 @@ import { OpportunityMarker } from './map/OpportunityMarker';
 import { ClusterMarker } from './map/ClusterMarker';
 import { OpportunityPopup } from './map/OpportunityPopup';
 import { MapControls } from './map/MapControls';
+import { FakeLocationPicker } from './map/FakeLocationPicker';
+import { UserLocationMarker } from './map/UserLocationMarker';
+import { AddressSearch } from './map/AddressSearch';
+import { RadiusFilter } from './map/RadiusFilter';
+import { RadiusCircleLayer } from './map/RadiusCircleLayer';
+import { MapStats } from './map/MapStats';
 
 interface ClusterPoint {
   type: 'Feature';
@@ -81,7 +88,17 @@ export const MapPage: React.FC = () => {
     zoom: MAP_CONFIG.defaultZoom,
   });
   const [clusters, setClusters] = useState<MapClusterItem[]>([]);
-  const [userLocation, setUserLocation] = useState<{ lng: number; lat: number } | null>(null);
+  const [userLocation, setUserLocation] = useState<{
+    lat: number;
+    lng: number;
+    name: string;
+  } | null>(null);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+  const [radiusKm, setRadiusKm] = useState<number | null>(null);
+  const [radiusCenter, setRadiusCenter] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
 
   const loadOpportunities = useCallback(async () => {
     setLoading(true);
@@ -123,6 +140,19 @@ export const MapPage: React.FC = () => {
       ),
     [filtered]
   );
+
+  /** С учётом радиуса: если заданы radiusKm и radiusCenter — только точки в радиусе. */
+  const displayedWithGeo = useMemo(() => {
+    if (radiusKm == null || !radiusCenter) return withGeo;
+    return withGeo.filter((o) => {
+      const dist = haversineKm(radiusCenter, {
+        lat: o.geo!.lat,
+        lng: o.geo!.lng,
+      });
+      return dist <= radiusKm;
+    });
+  }, [withGeo, radiusKm, radiusCenter]);
+
   const withoutGeo = useMemo(
     () => filtered.filter((o) => !o.geo?.lat || !o.geo?.lng),
     [filtered]
@@ -130,7 +160,7 @@ export const MapPage: React.FC = () => {
 
   const points: ClusterPoint[] = useMemo(
     () =>
-      withGeo.map((opp) => ({
+      displayedWithGeo.map((opp) => ({
         type: 'Feature' as const,
         properties: {
           opportunityId: opp.id,
@@ -141,7 +171,7 @@ export const MapPage: React.FC = () => {
           coordinates: [opp.geo!.lng, opp.geo!.lat] as [number, number],
         },
       })),
-    [withGeo]
+    [displayedWithGeo]
   );
 
   const supercluster = useMemo(() => {
@@ -189,12 +219,48 @@ export const MapPage: React.FC = () => {
     setSelectedId(id);
   }, []);
 
+  const handleLocationSelect = useCallback(
+    (loc: { lat: number; lng: number; name: string }) => {
+      setUserLocation(loc);
+      setShowLocationPicker(false);
+      setRadiusCenter({ lat: loc.lat, lng: loc.lng });
+
+      mapRef.current?.flyTo({
+        center: [loc.lng, loc.lat],
+        zoom: 12,
+        duration: 800,
+      });
+    },
+    []
+  );
+
+  const handleUseRealLocation = useCallback(() => {
+    navigator.geolocation?.getCurrentPosition(
+      (pos) => {
+        handleLocationSelect({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          name: 'Вы здесь',
+        });
+      },
+      () => {
+        handleLocationSelect({
+          lat: 55.7558,
+          lng: 37.6173,
+          name: 'Москва (центр)',
+        });
+      },
+      { enableHighAccuracy: true }
+    );
+    setShowLocationPicker(false);
+  }, [handleLocationSelect]);
+
   /** Подогнать карту так, чтобы были видны все инициативы. */
   const handleFitAll = useCallback(() => {
     const map = mapRef.current?.getMap();
-    if (!map || withGeo.length === 0) return;
-    if (withGeo.length === 1) {
-      const o = withGeo[0];
+    if (!map || displayedWithGeo.length === 0) return;
+    if (displayedWithGeo.length === 1) {
+      const o = displayedWithGeo[0];
       map.flyTo({
         center: [o.geo!.lng, o.geo!.lat],
         zoom: 12,
@@ -202,8 +268,8 @@ export const MapPage: React.FC = () => {
       });
       return;
     }
-    const lngs = withGeo.map((o) => o.geo!.lng);
-    const lats = withGeo.map((o) => o.geo!.lat);
+    const lngs = displayedWithGeo.map((o) => o.geo!.lng);
+    const lats = displayedWithGeo.map((o) => o.geo!.lat);
     const west = Math.min(...lngs);
     const east = Math.max(...lngs);
     const south = Math.min(...lats);
@@ -215,11 +281,30 @@ export const MapPage: React.FC = () => {
       ],
       { padding: 48, duration: 1000, maxZoom: 14 }
     );
-  }, [withGeo]);
+  }, [displayedWithGeo]);
 
   const mapCenter = useMemo(
     () => ({ lat: viewState.latitude, lng: viewState.longitude }),
     [viewState.latitude, viewState.longitude]
+  );
+
+  const handleSetRadiusCenter = useCallback(() => {
+    if (userLocation) {
+      setRadiusCenter({ lat: userLocation.lat, lng: userLocation.lng });
+    } else {
+      setShowLocationPicker(true);
+    }
+  }, [userLocation]);
+
+  const handleAddressSelect = useCallback(
+    (result: GeocodingResult) => {
+      mapRef.current?.flyTo({
+        center: [result.lng, result.lat],
+        zoom: 14,
+        duration: 1000,
+      });
+    },
+    []
   );
 
   useEffect(() => {
@@ -284,7 +369,10 @@ export const MapPage: React.FC = () => {
           <h2 className="text-base font-semibold text-gray-900 mb-3">
             {t('map.initiativesOnMap', 'Инициативы на карте')}
           </h2>
-          <div className="flex gap-2">
+          <div className="mb-2">
+            <AddressSearch onSelect={handleAddressSelect} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
@@ -317,23 +405,29 @@ export const MapPage: React.FC = () => {
                 {t('map.types.longTerm')}
               </option>
             </select>
+            <RadiusFilter
+              radius={radiusKm}
+              center={radiusCenter}
+              onChange={setRadiusKm}
+              onSetCenter={handleSetRadiusCenter}
+            />
           </div>
           <p className="text-xs text-gray-400 mt-2">
-            {t('map.results', { count: withGeo.length })}{' '}
+            {t('map.results', { count: displayedWithGeo.length })}{' '}
             <span className="font-medium text-gray-600">
-              {t('map.initiatives', 'инициатив')}
-            </span>
-          </p>
+                {t('map.initiatives', 'инициатив')}
+              </span>
+            </p>
         </div>
           <div className="flex-1 overflow-y-auto">
-            {withGeo.length === 0 ? (
+            {displayedWithGeo.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-40 text-gray-400 text-sm">
                 <MapPin size={24} className="mb-2 opacity-40" />
                 {t('map.emptyTitle')}
               </div>
             ) : (
               <div className="divide-y divide-gray-50">
-                {withGeo.map((opp) => {
+                {displayedWithGeo.map((opp) => {
                   const color = getCategoryColor(
                     opp.category ? [opp.category] : []
                   );
@@ -372,9 +466,9 @@ export const MapPage: React.FC = () => {
                           >
                             {opp.title}
                           </p>
-                          <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <div className="flex items-center gap-2 mt-1 flex-wrap min-w-0">
                             {opp.organization && (
-                              <span className="text-xs text-gray-400 truncate">
+                              <span className="text-xs text-gray-400 truncate min-w-0 flex-1">
                                 {opp.organization}
                               </span>
                             )}
@@ -384,7 +478,7 @@ export const MapPage: React.FC = () => {
                                 : `${haversineKm(mapCenter, { lat: opp.geo!.lat, lng: opp.geo!.lng }).toFixed(1)} ${t('map.km')}`}
                             </span>
                             {spotsLeft >= 0 && (
-                              <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-50 text-green-600 flex-shrink-0">
+                              <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-50 text-green-600 flex-shrink-0 min-w-[2.75rem] text-center">
                                 {spotsLeft} {t('map.spotsShort', 'мест')}
                               </span>
                             )}
@@ -423,7 +517,7 @@ export const MapPage: React.FC = () => {
               <Button
                 variant="primary"
                 size="sm"
-                className="mt-2 w-full inline-flex items-center justify-center gap-2"
+                className="mt-1 w-full inline-flex items-center justify-center gap-2"
                 onClick={() =>
                   navigate(`/opportunities/${selectedOpportunity.id}`)
                 }
@@ -436,8 +530,8 @@ export const MapPage: React.FC = () => {
         </div>
 
         {/* Map — fills remaining height */}
-        <div className="flex-1 min-h-0 relative">
-          {withGeo.length === 0 && !loading ? (
+        <div className="flex-1 min-h-0 relative overflow-hidden">
+          {displayedWithGeo.length === 0 && !loading ? (
             <div className="absolute inset-0 flex items-center justify-center bg-stone-100">
               <EmptyState
                 title={t('map.emptyTitle')}
@@ -463,6 +557,14 @@ export const MapPage: React.FC = () => {
               maxZoom={MAP_CONFIG.maxZoom}
               onClick={() => setSelectedId(null)}
             >
+              {radiusKm != null && radiusCenter && (
+                <RadiusCircleLayer
+                  center={radiusCenter}
+                  radiusKm={radiusKm}
+                  color="#6366f1"
+                />
+              )}
+
               {clusters.map((cluster) => {
                 const [lng, lat] =
                   cluster.geometry.type === 'Point'
@@ -487,7 +589,7 @@ export const MapPage: React.FC = () => {
                   );
                 }
 
-                const opp = withGeo.find(
+                const opp = displayedWithGeo.find(
                   (o) => o.id === cluster.properties.opportunityId
                 );
                 if (!opp) return null;
@@ -503,19 +605,11 @@ export const MapPage: React.FC = () => {
               })}
 
               {userLocation && (
-                <Marker
+                <UserLocationMarker
                   longitude={userLocation.lng}
                   latitude={userLocation.lat}
-                  anchor="center"
-                >
-                  <div className="relative flex items-center justify-center">
-                    <span className="absolute w-4 h-4 rounded-full bg-indigo-500 border-2 border-white shadow-md animate-ping opacity-60" />
-                    <span className="relative w-3 h-3 rounded-full bg-indigo-600 border-2 border-white shadow-md" />
-                    <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] font-medium text-indigo-600 whitespace-nowrap bg-white/90 px-1 rounded">
-                      {t('map.geo.youAreHere')}
-                    </span>
-                  </div>
-                </Marker>
+                  name={userLocation.name}
+                />
               )}
 
               <AnimatePresence>
@@ -531,10 +625,27 @@ export const MapPage: React.FC = () => {
               <MapControls
                 currentStyle={mapStyle}
                 onStyleChange={setMapStyle}
-                onFitAll={withGeo.length > 0 ? handleFitAll : undefined}
-                onLocationFound={(lng, lat) => setUserLocation({ lng, lat })}
+                onFitAll={displayedWithGeo.length > 0 ? handleFitAll : undefined}
+                onLocateClick={() => setShowLocationPicker(true)}
               />
             </Map>
+
+            {!showLocationPicker && (
+              <MapStats
+                opportunities={displayedWithGeo}
+                radiusKm={radiusKm}
+              />
+            )}
+
+            <AnimatePresence>
+              {showLocationPicker && (
+                <FakeLocationPicker
+                  currentLocation={userLocation}
+                  onSelect={handleLocationSelect}
+                  onUseReal={handleUseRealLocation}
+                />
+              )}
+            </AnimatePresence>
 
             {/* Legend — bottom left of map */}
             <div

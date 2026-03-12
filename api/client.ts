@@ -56,6 +56,9 @@ import type {
   ListOpportunitiesResult,
   ListRecommendationsRequest,
   ListRecommendationsResult,
+  CreateReviewRequest,
+  CreateReviewResult,
+  OpportunitySentiment,
   ListApplicationsRequest,
   ListApplicationsResult,
   ListConversationsRequest,
@@ -94,6 +97,8 @@ import {
   mockUpdateOrgConversationMeta,
   mockListOpportunities,
   mockListRecommendations,
+  mockCreateReview,
+  mockGetOpportunitySentiment,
   mockListApplications,
   mockListConversations,
   mockListAuditEvents,
@@ -162,6 +167,8 @@ export interface ApiClient {
   // Lists (backend-ready)
   listOpportunities: (snapshot: ApiSnapshot, currentUser: User | null, req: ListOpportunitiesRequest) => Promise<ListOpportunitiesResult>;
   listRecommendations: (snapshot: ApiSnapshot, currentUser: User | null, req: ListRecommendationsRequest) => Promise<ListRecommendationsResult>;
+  createReview: (snapshot: ApiSnapshot, currentUser: User | null, req: CreateReviewRequest) => Promise<CreateReviewResult>;
+  getOpportunitySentiment: (snapshot: ApiSnapshot, currentUser: User | null, opportunityId: string) => Promise<OpportunitySentiment>;
   listApplications: (snapshot: ApiSnapshot, currentUser: User | null, req: ListApplicationsRequest) => Promise<ListApplicationsResult>;
   listConversations: (snapshot: ApiSnapshot, currentUser: User | null, req: ListConversationsRequest) => Promise<ListConversationsResult>;
   listAuditEvents: (snapshot: ApiSnapshot, currentUser: User | null, req: ListAuditEventsRequest) => Promise<ListAuditEventsResult>;
@@ -177,7 +184,7 @@ export interface ApiClient {
   getNewBadgeCount: () => Promise<GetNewBadgeCountResult>;
 }
 
-// TODO: При переходе на httpOnly cookies для JWT — добавить CSRF-защиту (csurf или double submit cookie).
+// Текущая схема: JWT в localStorage + Authorization header — CSRF не требуется. При переходе на httpOnly cookie см. deploy/SECURITY-CHECKLIST.md (п. CSRF).
 const AUTH_TOKEN_KEY = 'volunex_access_token';
 const REFRESH_TOKEN_KEY = 'volunex_refresh_token';
 let authToken: string | null = null;
@@ -364,6 +371,9 @@ function createMockClient(): ApiClient {
     updateOrgConversationMeta: async (snapshot, currentUser, req) => mockUpdateOrgConversationMeta(snapshot, currentUser, req),
     listOpportunities: async (snapshot, currentUser, req) => mockListOpportunities(snapshot, currentUser, req),
     listRecommendations: async (snapshot, currentUser, req) => mockListRecommendations(snapshot, currentUser, req),
+    createReview: async (snapshot, currentUser, req) => mockCreateReview(snapshot, currentUser, req),
+    getOpportunitySentiment: async (snapshot, currentUser, opportunityId) =>
+      mockGetOpportunitySentiment(snapshot, currentUser, opportunityId),
     listApplications: async (snapshot, currentUser, req) => mockListApplications(snapshot, currentUser, req),
     listConversations: async (snapshot, currentUser, req) => mockListConversations(snapshot, currentUser, req),
     listAuditEvents: async (snapshot, currentUser, req) => mockListAuditEvents(snapshot, currentUser, req),
@@ -630,8 +640,12 @@ function createHttpClient(): ApiClient {
       };
       return restGet<ListOpportunitiesResult>('/opportunities', params);
     },
-    listRecommendations: async (_snapshot, currentUser, req) =>
-      rpc<ListRecommendationsResult>('listRecommendations', req, currentUser),
+    listRecommendations: async (_snapshot, _currentUser, req) =>
+      restGet<ListRecommendationsResult>('/recommendations', { limit: req.limit }),
+    createReview: async (_snapshot, _currentUser, req) =>
+      restPost<CreateReviewResult>('/reviews', { opportunityId: req.opportunityId, rating: req.rating, text: req.text }),
+    getOpportunitySentiment: async (_snapshot, _currentUser, opportunityId) =>
+      restGet<OpportunitySentiment>(`/reviews/opportunity/${opportunityId}/sentiment`),
     listApplications: async (_snapshot, _currentUser, req) => {
       const params: Record<string, string | number | undefined | null> = {
         volunteerId: req.volunteerId,

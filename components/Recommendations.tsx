@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Info, MapPin, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Sparkles, Info, MapPin, ArrowRight, ArrowLeft, TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageContainer } from './ui/Layouts';
@@ -18,6 +18,10 @@ export const RecommendationsPage: React.FC = () => {
     reason: string;
     mlScore?: number | null;
     mlReasons?: string[];
+    mlAlgorithm?: string | null;
+    bertScore?: number | null;
+    cfScore?: number | null;
+    sentimentBoost?: number;
   }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -121,7 +125,7 @@ export const RecommendationsPage: React.FC = () => {
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <AnimatePresence>
-                  {recommended.map(({ opportunity: opp, reason: reasonKey, mlScore, mlReasons }, index) => (
+                  {recommended.map(({ opportunity: opp, reason: reasonKey, mlScore, mlReasons, mlAlgorithm, bertScore, cfScore, sentimentBoost }, index) => (
                     <motion.article
                       key={opp.id}
                       initial={{ opacity: 0, y: 16 }}
@@ -150,19 +154,57 @@ export const RecommendationsPage: React.FC = () => {
                         <h3 className="text-lg font-serif text-stone-900 leading-snug mb-2 group-hover:text-amber-700 transition-colors line-clamp-2">
                           {opp.title}
                         </h3>
-                        {mlScore !== null && mlScore !== undefined && (
-                          <div className="flex items-center gap-1.5 mt-2">
-                            <div className="flex items-center gap-1 bg-violet-50 border border-violet-200 text-violet-700 text-xs font-semibold px-2 py-0.5 rounded-full">
-                              <span>★</span>
-                              <span>Совпадение {Math.round(mlScore * 100)}%</span>
+                        {mlAlgorithm && (
+                          <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                            {mlScore !== null && mlScore !== undefined && (
+                              <div
+                                className={`flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${
+                                  mlAlgorithm === 'hybrid'
+                                    ? 'bg-indigo-50 border border-indigo-200 text-indigo-700'
+                                    : 'bg-violet-50 border border-violet-200 text-violet-700'
+                                }`}
+                              >
+                                {mlAlgorithm === 'hybrid' ? '⚡' : '🧠'}
+                                {Math.round((mlScore ?? 0) * 100)}% совпадение
+                              </div>
+                            )}
+                            <div className="text-xs text-gray-400">
+                              {mlAlgorithm === 'hybrid' && 'BERT + CF'}
+                              {mlAlgorithm === 'bert_only' && 'Нейросеть'}
+                              {mlAlgorithm === 'cf_only' && 'По поведению'}
+                              {mlAlgorithm === 'rules_only' && 'По параметрам'}
                             </div>
+                          </div>
+                        )}
+                        {mlAlgorithm === 'hybrid' &&
+                          bertScore !== null &&
+                          cfScore !== null && (
+                            <div className="flex items-center gap-3 mt-1.5">
+                              <div className="flex items-center gap-1">
+                                <div className="w-1.5 h-1.5 rounded-full bg-violet-400" />
+                                <span className="text-xs text-gray-400">
+                                  Семантика {Math.round((bertScore ?? 0) * 100)}%
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <div className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
+                                <span className="text-xs text-gray-400">
+                                  Поведение {Math.round((cfScore ?? 0) * 100)}%
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        {sentimentBoost != null && sentimentBoost > 0 && (
+                          <div className="flex items-center gap-1 text-xs text-emerald-600 mt-1.5">
+                            <TrendingUp size={11} />
+                            +{Math.round(sentimentBoost * 100)}% за отзывы
                           </div>
                         )}
                         {mlReasons && mlReasons.length > 0 && (
                           <ul className="mt-2 space-y-0.5">
                             {mlReasons.map((reason, i) => (
                               <li key={i} className="text-xs text-gray-500 flex items-start gap-1">
-                                <span className="text-violet-400 mt-0.5">•</span>
+                                <span className="text-indigo-400 mt-0.5">•</span>
                                 <span>{reason}</span>
                               </li>
                             ))}

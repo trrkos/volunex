@@ -304,4 +304,12 @@ export class AdminService {
     };
     return { opportunity, auditEvent };
   }
+
+  async listCompanies(): Promise<{ id: string; name: string; slug: string }[]> {
+    const rows = await this.prisma.company.findMany({
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, slug: true },
+    });
+    return rows;
+  }
 }

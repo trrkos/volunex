@@ -9,6 +9,7 @@ interface MapControlsProps {
   onStyleChange: (style: MapStyleKey) => void;
   onFitAll?: () => void;
   onLocationFound?: (lng: number, lat: number) => void;
+  onLocateClick?: () => void;
 }
 
 function ControlButton({
@@ -40,6 +41,7 @@ export function MapControls({
   onStyleChange,
   onFitAll,
   onLocationFound,
+  onLocateClick,
 }: MapControlsProps) {
   const { current: map } = useMap();
   const [showStylePicker, setShowStylePicker] = useState(false);
@@ -47,6 +49,10 @@ export function MapControls({
   const zoomIn = () => map?.zoomIn({ duration: 300 });
   const zoomOut = () => map?.zoomOut({ duration: 300 });
   const locateUser = () => {
+    if (onLocateClick) {
+      onLocateClick();
+      return;
+    }
     navigator.geolocation?.getCurrentPosition(
       (pos) => {
         const lng = pos.coords.longitude;

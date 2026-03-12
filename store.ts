@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { AuditEvent, PlatformSettings, ProductEvent, User, UserRole, UserStatus, Application, Opportunity, ApplicationStatus, Conversation, Message, ApplicationMethod, ApplicationFormPayload, Attachment, OrgVerificationRequest, OrgVerificationStatus, ModerationReport, ModerationReportStatus, ModerationReportHistoryEntry, ModerationSettings, ModerationTargetType, HourEntry, HourEntryStatus, Certificate, OrgInvite, OrgInviteStatus, OrgMember, OrgMemberRole, OrgConversationAssignment, OrgConversationPriority, OrgQuickReply, OrgConversationMeta, Notification, NotificationType, Review } from './types';
+import { AuditEvent, PlatformSettings, ProductEvent, User, UserRole, UserStatus, Application, Opportunity, ApplicationStatus, Conversation, Message, ApplicationMethod, ApplicationFormPayload, Attachment, OrgVerificationRequest, OrgVerificationStatus, ModerationReport, ModerationReportStatus, ModerationReportHistoryEntry, ModerationSettings, ModerationTargetType, HourEntry, HourEntryStatus, Certificate, OrgInvite, OrgInviteStatus, OrgMember, OrgMemberRole, OrgConversationAssignment, OrgConversationPriority, OrgQuickReply, OrgConversationMeta, Notification, NotificationType, Review, ReviewTargetType } from './types';
 import { DEFAULT_MODERATION_SETTINGS, MOCK_USER_VOLUNTEER, MOCK_USER_ORGANIZER, MOCK_USER_ADMIN, MOCK_USER_MODERATOR, OPPORTUNITIES, APPLICATIONS, MOCK_CONVERSATIONS, USERS, ORG_VERIFICATION_REQUESTS, MODERATION_REPORTS, HOUR_ENTRIES, CERTIFICATES, PLATFORM_SETTINGS, ORG_MEMBERS, ORG_INVITES, ORG_CONVERSATION_ASSIGNMENTS, ORG_QUICK_REPLIES, ORG_CONVERSATION_METAS, NOTIFICATIONS, REVIEWS, AUDIT_EVENTS } from './constants';
 import i18n from './i18n';
 import { normalizeLocale } from './i18n';
@@ -12,6 +12,9 @@ import type {
   ListOpportunitiesResult,
   ListRecommendationsRequest,
   ListRecommendationsResult,
+  CreateReviewRequest,
+  CreateReviewResult,
+  OpportunitySentiment,
 } from './api/contracts';
 
 type NotificationPayload = {
@@ -80,6 +83,8 @@ interface AppState {
   loadOrganizerOpportunities: () => Promise<void>;
   loadOrgMembers: () => Promise<void>;
   listRecommendations: (req: ListRecommendationsRequest) => Promise<{ ok: true; result: ListRecommendationsResult } | { ok: false; error: ApiError }>;
+  createReview: (req: CreateReviewRequest) => Promise<{ ok: true; result: CreateReviewResult } | { ok: false; error: ApiError }>;
+  loadOpportunitySentiment: (opportunityId: string) => Promise<{ ok: true; sentiment: OpportunitySentiment } | { ok: false; error: ApiError }>;
   listConversations: (req: ListConversationsRequest) => Promise<{ ok: true; page: ListConversationsResult } | { ok: false; error: ApiError }>;
   createOpportunity: (opp: Omit<Opportunity, 'id' | 'spotsFilled'> & { organizationId?: string }) => Promise<{ ok: true; opportunity: Opportunity } | { ok: false; error: ApiError }>;
   updateOpportunity: (
@@ -953,6 +958,79 @@ export const useAppStore = create<AppState>((set, get) => ({
           req,
         );
         return { ok: true as const, result };
+      } catch (e) {
+        return { ok: false as const, error: asApiError(e) };
+      }
+  },
+
+  createReview: async (req) => {
+      const api = getApiClient();
+      const snapshot = get();
+      try {
+        const result = await api.createReview(
+          {
+            users: snapshot.users,
+            opportunities: snapshot.opportunities,
+            applications: snapshot.applications,
+            conversations: snapshot.conversations,
+            orgMembers: snapshot.orgMembers,
+            orgInvites: snapshot.orgInvites,
+            orgConversationMetas: snapshot.orgConversationMetas,
+            productEvents: snapshot.productEvents,
+            orgVerifications: snapshot.orgVerifications,
+            moderationReports: snapshot.moderationReports,
+            hourEntries: snapshot.hourEntries,
+            certificates: snapshot.certificates,
+            auditEvents: snapshot.auditEvents,
+            platformSettings: snapshot.platformSettings,
+          },
+          snapshot.currentUser,
+          req,
+        );
+        if (snapshot.currentUser) {
+          const review: Review = {
+            id: result.id,
+            authorId: snapshot.currentUser.id,
+            targetId: req.opportunityId,
+            targetType: ReviewTargetType.ORGANIZATION,
+            opportunityId: req.opportunityId,
+            rating: req.rating,
+            text: req.text ?? undefined,
+            createdAt: new Date().toISOString(),
+          };
+          set({ reviews: [review, ...get().reviews] });
+        }
+        return { ok: true as const, result };
+      } catch (e) {
+        return { ok: false as const, error: asApiError(e) };
+      }
+  },
+
+  loadOpportunitySentiment: async (opportunityId) => {
+      const api = getApiClient();
+      const snapshot = get();
+      try {
+        const sentiment = await api.getOpportunitySentiment(
+          {
+            users: snapshot.users,
+            opportunities: snapshot.opportunities,
+            applications: snapshot.applications,
+            conversations: snapshot.conversations,
+            orgMembers: snapshot.orgMembers,
+            orgInvites: snapshot.orgInvites,
+            orgConversationMetas: snapshot.orgConversationMetas,
+            productEvents: snapshot.productEvents,
+            orgVerifications: snapshot.orgVerifications,
+            moderationReports: snapshot.moderationReports,
+            hourEntries: snapshot.hourEntries,
+            certificates: snapshot.certificates,
+            auditEvents: snapshot.auditEvents,
+            platformSettings: snapshot.platformSettings,
+          },
+          snapshot.currentUser,
+          opportunityId,
+        );
+        return { ok: true as const, sentiment };
       } catch (e) {
         return { ok: false as const, error: asApiError(e) };
       }

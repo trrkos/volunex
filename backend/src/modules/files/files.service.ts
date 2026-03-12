@@ -92,13 +92,14 @@ export class FilesService {
         ContentLength: dto.size,
       });
       const uploadUrl = await getSignedUrl(this.s3Client, command, { expiresIn: PRESIGNED_EXPIRES_S });
-      return { uploadUrl, key, expiresIn: PRESIGNED_EXPIRES_S };
+      return { uploadUrl, key, expiresIn: PRESIGNED_EXPIRES_S, s3Configured: true };
     }
 
     return {
       uploadUrl: 'about:blank',
       key,
       expiresIn: PRESIGNED_EXPIRES_S,
+      s3Configured: false,
     };
   }
 
@@ -143,10 +144,16 @@ export class FilesService {
   async confirmAttachment(dto: ConfirmAttachmentDto, userId: string) {
     await this.assertCanAttachToEntity(dto.entityType, dto.entityId, userId);
 
-    const url =
-      this.s3PublicBase && this.s3Bucket
-        ? `${this.s3PublicBase}/${dto.key}`
-        : `https://placeholder/${dto.key}`;
+    if (!this.s3Client || !this.s3Bucket) {
+      throw new BadRequestException({
+        message: 'S3 not configured; file upload is unavailable',
+        code: 'VALIDATION',
+      });
+    }
+
+    const url = this.s3PublicBase
+      ? `${this.s3PublicBase}/${dto.key}`
+      : `https://${this.s3Bucket}.s3.${this.s3Region}.amazonaws.com/${dto.key}`;
 
     const attachment = await this.prisma.attachment.create({
       data: {

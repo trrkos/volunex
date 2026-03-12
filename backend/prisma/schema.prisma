@@ -455,12 +455,21 @@ model Review {
   targetType     ReviewTargetType @map("target_type")
   opportunityId  String           @map("opportunity_id")
   rating         Int
-  text           String?
+  text           String?          @db.Text
   createdAt      DateTime         @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
 
-  author      User        @relation("ReviewAuthor", fields: [authorId], references: [id])
-  opportunity Opportunity @relation(fields: [opportunityId], references: [id])
+  // ML sentiment analysis (filled by SA service)
+  sentimentLabel  String?   @map("sentiment_label")
+  sentimentScore  Float?    @map("sentiment_score")
+  emotions        String[]  @default([])
+  aspects         Json?
+  analyzedAt      DateTime? @map("analyzed_at")
 
+  author      User        @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@unique([authorId, opportunityId])
   @@index([targetId, targetType])
   @@index([opportunityId])
   @@index([authorId])

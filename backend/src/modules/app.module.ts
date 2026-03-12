@@ -24,6 +24,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { OpportunitiesModule } from './opportunities/opportunities.module';
 import { OrgVerificationModule } from './org-verification/org-verification.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
+import { ReviewsModule } from './reviews/reviews.module';
 import { ExportModule } from './export/export.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { UsersModule } from './users/users.module';
@@ -67,6 +68,7 @@ import { EventBusModule } from '../common/event-bus/event-bus.module';
     OpportunitiesModule,
     OrgVerificationModule,
     RecommendationsModule,
+    ReviewsModule,
     ExportModule,
     ApplicationsModule,
     AuditModule,

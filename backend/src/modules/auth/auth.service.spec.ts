@@ -95,3 +95,53 @@ describe('AuthService.refresh() — security', () => {
     await expect(service.refresh('any-token')).rejects.toThrow(UnauthorizedException);
   });
 });
+
+describe('AuthService.requestPasswordReset with stub mailer', () => {
+  let service: AuthService;
+  const sendPasswordResetEmail = jest.fn().mockResolvedValue(undefined);
+
+  beforeEach(async () => {
+    const userFindUnique = jest.fn();
+    const passwordResetTokenCreate = jest.fn().mockResolvedValue({});
+
+    const module = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        {
+          provide: PrismaService,
+          useValue: {
+            user: { findUnique: userFindUnique },
+            passwordResetToken: { create: passwordResetTokenCreate },
+            refreshToken: { findUnique: jest.fn(), delete: jest.fn() },
+          },
+        },
+        { provide: JwtService, useValue: { sign: jest.fn(() => 'access-token') } },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) =>
+              key === 'FRONTEND_URL' ? 'http://localhost:3000' : key === 'JWT_ACCESS_TTL' ? '15m' : key === 'JWT_REFRESH_TTL' ? '7d' : undefined,
+            ),
+          },
+        },
+        { provide: RedisService, useValue: { isEnabled: false } },
+        {
+          provide: PASSWORD_RESET_MAILER,
+          useValue: { sendPasswordResetEmail },
+        },
+      ],
+    }).compile();
+
+    service = module.get(AuthService);
+    userFindUnique.mockResolvedValue({ id: 'u1', email: 'user@test.local' });
+  });
+
+  it('completes without throwing when stub mailer resolves', async () => {
+    const result = await service.requestPasswordReset('user@test.local');
+    expect(result).toEqual({ sent: true });
+    expect(sendPasswordResetEmail).toHaveBeenCalledWith(
+      'user@test.local',
+      expect.stringContaining('token='),
+    );
+  });
+});

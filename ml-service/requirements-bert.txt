@@ -1,0 +1,6 @@
+# Optional: enable real BERT for recommendations.
+# Install: pip install -r requirements-bert.txt
+# Then set env: USE_BERT=true
+
+torch>=2.0.0
+transformers>=4.30.0

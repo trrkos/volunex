@@ -71,6 +71,9 @@ export class RpcApiController {
     return { items: result.items, nextCursor: result.nextCursor, total: result.total };
   }
 
+  /**
+   * @deprecated Use REST endpoint: GET /recommendations?limit=
+   */
   @Post('/listRecommendations')
   async listRecommendations(
     @Body() req: { limit?: number },

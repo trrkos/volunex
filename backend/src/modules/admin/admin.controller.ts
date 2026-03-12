@@ -2,11 +2,13 @@ import {
   Body,
   Controller,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -23,7 +25,18 @@ import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly config: ConfigService,
+  ) {}
+
+  @Get('companies')
+  async listCompanies() {
+    if (this.config.get<string>('FEATURE_ESG') !== 'true') {
+      throw new NotFoundException({ message: 'ESG not enabled', code: 'NOT_FOUND' });
+    }
+    return this.admin.listCompanies();
+  }
 
   @Patch('users/:id/role')
   setUserRole(

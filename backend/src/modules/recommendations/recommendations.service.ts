@@ -9,6 +9,10 @@ export interface RecommendationItem {
   reason: string;
   mlScore: number | null;
   mlReasons: string[];
+  mlAlgorithm: string | null;
+  bertScore: number | null;
+  cfScore: number | null;
+  sentimentBoost: number;
 }
 
 @Injectable()
@@ -77,17 +81,59 @@ export class RecommendationsService {
       skills: o.tags ?? [],
     }));
 
-    const mlResults = await this.mlService.getRecommendations({
+    // Load all applications as interaction signals for CF
+    const allInteractions = await this.prisma.application.findMany({
+      where: {
+        opportunity: { isDraft: false },
+      },
+      select: {
+        volunteerId: true,
+        opportunityId: true,
+        status: true,
+      },
+      take: 5000,
+    });
+
+    const interactions = allInteractions.map((a) => ({
+      userId: a.volunteerId,
+      opportunityId: a.opportunityId,
+      weight:
+        a.status === 'APPROVED' || a.status === 'COMPLETED'
+          ? 2.0
+          : a.status === 'PENDING'
+            ? 1.0
+            : 0.3,
+    }));
+
+    const hybridResults = await this.mlService.getHybridRecommendations({
       volunteer: volunteerProfile,
       opportunities: opportunitiesForMl,
+      interactions,
       topN: limitClamped,
     });
 
-    const mlMap = new Map(
-      mlResults.map((r) => [r.opportunityId, { score: r.score, reasons: r.reasons }]),
+    const hybridMap = new Map(
+      hybridResults.map((r) => [
+        r.opportunityId,
+        {
+          finalScore: r.finalScore,
+          reasons: r.reasons,
+          algorithm: r.algorithm,
+          bertScore: r.bertScore,
+          cfScore: r.cfScore,
+        },
+      ]),
     );
 
-    const withMl: { item: (typeof all.items)[0]; reason: string; mlScore: number | null; mlReasons: string[] }[] = [];
+    const withMl: {
+      item: (typeof all.items)[0];
+      reason: string;
+      mlScore: number | null;
+      mlReasons: string[];
+      mlAlgorithm: string | null;
+      bertScore: number | null;
+      cfScore: number | null;
+    }[] = [];
     for (const opp of candidateOpps) {
       let reason = 'pages.recommendations.reason.default';
       if (preferredCategories.length && preferredCategories.includes(opp.category)) {
@@ -95,16 +141,19 @@ export class RecommendationsService {
       } else if (userCity && opp.location?.toLowerCase().includes(userCity.toLowerCase())) {
         reason = 'pages.recommendations.reason.nearYou';
       }
-      const ml = mlMap.get(opp.id);
+      const ml = hybridMap.get(opp.id);
       withMl.push({
         item: opp,
         reason,
-        mlScore: ml?.score ?? null,
+        mlScore: ml?.finalScore ?? null,
         mlReasons: ml?.reasons ?? [],
+        mlAlgorithm: ml?.algorithm ?? null,
+        bertScore: ml?.bertScore ?? null,
+        cfScore: ml?.cfScore ?? null,
       });
     }
 
-    if (mlResults.length > 0) {
+    if (hybridResults.length > 0) {
       withMl.sort((a, b) => {
         const sa = a.mlScore ?? -1;
         const sb = b.mlScore ?? -1;
@@ -122,11 +171,42 @@ export class RecommendationsService {
       });
     }
 
-    return withMl.slice(0, limitClamped).map(({ item, reason, mlScore, mlReasons }) => ({
-      opportunity: item,
-      reason,
-      mlScore,
-      mlReasons,
-    }));
+    const topItems = withMl.slice(0, limitClamped);
+    const opportunityIds = topItems.map(({ item }) => item.id);
+
+    const sentimentMap = new Map<string, number>();
+    await Promise.allSettled(
+      opportunityIds.map(async (id) => {
+        const reviews = await this.prisma.review.findMany({
+          where: { opportunityId: id },
+          select: { rating: true, text: true },
+        });
+        if (reviews.length > 0) {
+          const sentiment = await this.mlService.getOpportunitySentiment(
+            id,
+            reviews,
+          );
+          sentimentMap.set(id, sentiment.sentimentBoost ?? 0);
+        }
+      }),
+    );
+
+    return topItems.map(
+      ({ item, reason, mlScore, mlReasons, mlAlgorithm, bertScore, cfScore }) => {
+        const sentimentBoost = sentimentMap.get(item.id) ?? 0;
+        const boostedScore =
+          mlScore != null ? Math.min(1.0, mlScore + sentimentBoost) : null;
+        return {
+          opportunity: item,
+          reason,
+          mlScore: boostedScore,
+          mlReasons,
+          mlAlgorithm,
+          bertScore,
+          cfScore,
+          sentimentBoost,
+        };
+      },
+    );
   }
 }

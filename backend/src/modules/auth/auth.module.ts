@@ -12,8 +12,7 @@ import { MailModule } from '../mail/mail.module';
 
 function isSmtpConfigured(config: ConfigService): boolean {
   const host = config.get<string>('SMTP_HOST');
-  const from = config.get<string>('MAIL_FROM');
-  return Boolean(host?.trim() || from?.trim());
+  return Boolean(host?.trim());
 }
 
 @Module({

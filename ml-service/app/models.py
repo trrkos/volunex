@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
 from typing import Optional
 
 
@@ -58,3 +60,103 @@ class MatchResult(BaseModel):
 
 class MatchResponse(BaseModel):
     matches: list[MatchResult]
+
+
+# ─── Collaborative Filtering models ───────────────────────
+
+class InteractionRecord(BaseModel):
+    """One volunteer-opportunity interaction."""
+    userId: str
+    opportunityId: str
+    weight: float = 1.0  # 1.0=applied, 2.0=approved, 0.5=viewed
+
+
+class CFRecommendRequest(BaseModel):
+    targetUserId: str
+    interactions: list[InteractionRecord]  # ALL platform interactions
+    opportunityIds: list[str]  # candidates to score
+    topN: int = 10
+
+
+class CFScore(BaseModel):
+    opportunityId: str
+    score: float  # 0.0–1.0
+    similarUsers: int  # how many similar users liked this
+    confidence: str  # "high" | "medium" | "low"
+
+
+class CFRecommendResponse(BaseModel):
+    scores: list[CFScore]
+    modelInfo: dict  # metadata about the CF model
+
+
+# ─── Hybrid models ────────────────────────────────────────
+
+class HybridRecommendRequest(BaseModel):
+    volunteer: VolunteerProfile
+    opportunities: list[OpportunityItem]
+    interactions: list[InteractionRecord] = []  # optional CF data
+    topN: int = 10
+    weights: dict = Field(
+        default_factory=lambda: {'bert': 0.4, 'cf': 0.4, 'rules': 0.2}
+    )
+
+
+class HybridScore(BaseModel):
+    opportunityId: str
+    title: str
+    finalScore: float
+    bertScore: float | None
+    cfScore: float | None
+    ruleScore: float
+    reasons: list[str]
+    algorithm: str  # "hybrid" | "bert_only" | "rules_only"
+
+
+class HybridRecommendResponse(BaseModel):
+    recommendations: list[HybridScore]
+    algorithmUsed: str
+    cfAvailable: bool
+    modelInfo: dict
+
+
+# ─── Sentiment Analysis models ────────────────────────────────
+
+class ReviewInput(BaseModel):
+    text: str | None = None
+    rating: int | None = None  # 1–5
+
+
+class SentimentAnalyzeRequest(BaseModel):
+    reviews: list[ReviewInput]
+    opportunityId: str | None = None
+
+
+class SentimentScore(BaseModel):
+    sentiment: str  # "positive" | "neutral" | "negative"
+    score: float  # 0.0–1.0
+    confidence: float
+    emotions: list[str]
+    aspects: dict
+    summary: str
+
+
+class SentimentAnalyzeResponse(BaseModel):
+    results: list[SentimentScore]
+    aggregate: dict
+
+
+class OpportunitySentimentRequest(BaseModel):
+    opportunityId: str
+    reviews: list[ReviewInput]
+
+
+class OpportunitySentimentResponse(BaseModel):
+    opportunityId: str
+    overallScore: float | None
+    label: str
+    reviewCount: int
+    positiveRatio: float
+    negativeRatio: float
+    topEmotions: list[str]
+    sentimentBoost: float

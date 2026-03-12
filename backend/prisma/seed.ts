@@ -1,4 +1,4 @@
-import { PrismaClient, UserRole, UserStatus } from '@prisma/client';
+import { PrismaClient, UserRole, UserStatus, ApplicationStatus, OpportunityType, OrgMemberRole, HourEntryStatus, ReviewTargetType } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -69,16 +69,17 @@ async function main() {
 
   for (const { email, password, name, role } of SEED_USERS) {
     const existing = await prisma.user.findUnique({ where: { email } });
+    const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name.replace(/\s+/, '+'))}&background=random&size=128`;
     if (!existing) {
       const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
       await prisma.user.create({
-        data: { email, passwordHash, name, role, status: UserStatus.ACTIVE },
+        data: { email, passwordHash, name, role, status: UserStatus.ACTIVE, avatar: avatarUrl },
       });
       console.log(`Created ${role}: ${email} / ${password}`);
     } else {
       await prisma.user.update({
         where: { email },
-        data: { role, status: UserStatus.ACTIVE, name },
+        data: { role, status: UserStatus.ACTIVE, name, avatar: avatarUrl },
       });
       console.log(`Updated existing ${email} to role ${role}`);
     }
@@ -115,6 +116,295 @@ async function main() {
     });
   }
   console.log(`Seeded ${BADGES.length} badges`);
+
+  // ESG phase 2: seed companies and assign volunteer (and admin) to a company
+  const COMPANIES = [
+    { name: 'Company A', slug: 'company-a' },
+    { name: 'Company B', slug: 'company-b' },
+  ];
+  for (const c of COMPANIES) {
+    await prisma.company.upsert({
+      where: { slug: c.slug },
+      create: c,
+      update: { name: c.name },
+    });
+  }
+  const companyA = await prisma.company.findUnique({ where: { slug: 'company-a' } });
+  if (companyA) {
+    await prisma.user.updateMany({
+      where: { email: { in: ['volunteer@volunex.local', 'admin@volunex.local'] } },
+      data: { companyId: companyA.id },
+    });
+    console.log('Assigned volunteer and admin to Company A');
+  }
+
+  // Организации, вакансии, заявки, часы и отзывы для проверки интерфейса
+  const organizer = await prisma.user.findUnique({ where: { email: 'organizer@volunex.local' } });
+  const volunteer = await prisma.user.findUnique({ where: { email: 'volunteer@volunex.local' } });
+  if (!organizer || !volunteer) {
+    console.log('Skip demo data: organizer or volunteer not found');
+    return;
+  }
+
+  const org1 = await prisma.organization.upsert({
+    where: { id: 'seed-org-1' },
+    create: {
+      id: 'seed-org-1',
+      name: 'Добровольцы Москвы',
+      type: 'НКО',
+      address: 'Москва, ул. Волонтёрская, 1',
+      contactEmail: 'info@dobro-msk.ru',
+      contactPhone: '+7 (495) 123-45-67',
+    },
+    update: { name: 'Добровольцы Москвы' },
+  });
+
+  const org2 = await prisma.organization.upsert({
+    where: { id: 'seed-org-2' },
+    create: {
+      id: 'seed-org-2',
+      name: 'Эко-центр Подмосковья',
+      type: 'НКО',
+      address: 'Подольск, эко-парк',
+      contactEmail: 'eco@example.com',
+    },
+    update: { name: 'Эко-центр Подмосковья' },
+  });
+
+  await prisma.orgMember.upsert({
+    where: {
+      organizationId_userId: { organizationId: org1.id, userId: organizer.id },
+    },
+    create: {
+      organizationId: org1.id,
+      userId: organizer.id,
+      role: OrgMemberRole.OWNER,
+      addedAt: new Date(),
+    },
+    update: {},
+  });
+  await prisma.orgMember.upsert({
+    where: {
+      organizationId_userId: { organizationId: org2.id, userId: organizer.id },
+    },
+    create: {
+      organizationId: org2.id,
+      userId: organizer.id,
+      role: OrgMemberRole.OWNER,
+      addedAt: new Date(),
+    },
+    update: {},
+  });
+
+  const imageUrls = [
+    'https://picsum.photos/seed/v1/800/500',
+    'https://picsum.photos/seed/v2/800/500',
+    'https://picsum.photos/seed/v3/800/500',
+    'https://picsum.photos/seed/v4/800/500',
+    'https://picsum.photos/seed/v5/800/500',
+  ];
+
+  const opportunitiesData: Array<{
+    title: string;
+    organizationId: string;
+    organizationName: string;
+    location: string;
+    date: string;
+    type: OpportunityType;
+    description: string;
+    category: string;
+    spotsTotal: number;
+    tags: string[];
+    imageUrl: string;
+  }> = [
+    {
+      title: 'Уборка парка Сокольники',
+      organizationId: org1.id,
+      organizationName: org1.name,
+      location: 'Москва, парк Сокольники',
+      date: new Date(Date.now() + 7 * 86400 * 1000).toISOString().slice(0, 10),
+      type: OpportunityType.Event,
+      description: 'Совместная уборка территории парка. Перчатки и мешки выдадим. Запись до пятницы.',
+      category: 'ecology',
+      spotsTotal: 20,
+      tags: ['экология', 'парк', 'субботник'],
+      imageUrl: imageUrls[0],
+    },
+    {
+      title: 'Помощь в приюте для животных',
+      organizationId: org1.id,
+      organizationName: org1.name,
+      location: 'Москва, приют «Дружок»',
+      date: new Date(Date.now() + 14 * 86400 * 1000).toISOString().slice(0, 10),
+      type: OpportunityType.Event,
+      description: 'Выгул собак, кормление, уборка вольеров. Одежда по погоде.',
+      category: 'animals',
+      spotsTotal: 10,
+      tags: ['животные', 'приют'],
+      imageUrl: imageUrls[1],
+    },
+    {
+      title: 'Онлайн-репетиторство для школьников',
+      organizationId: org1.id,
+      organizationName: org1.name,
+      location: 'Удалённо',
+      date: new Date(Date.now() + 3 * 86400 * 1000).toISOString().slice(0, 10),
+      type: OpportunityType.Remote,
+      description: 'Помощь с математикой и русским для учеников 5–9 класса. 1–2 часа в неделю.',
+      category: 'education',
+      spotsTotal: 5,
+      tags: ['образование', 'удалённо'],
+      imageUrl: imageUrls[2],
+    },
+    {
+      title: 'Посадка деревьев в эко-парке',
+      organizationId: org2.id,
+      organizationName: org2.name,
+      location: 'Подольск',
+      date: new Date(Date.now() + 21 * 86400 * 1000).toISOString().slice(0, 10),
+      type: OpportunityType.Event,
+      description: 'Весенняя посадка саженцев. Инвентарь предоставляется.',
+      category: 'ecology',
+      spotsTotal: 30,
+      tags: ['экология', 'деревья'],
+      imageUrl: imageUrls[3],
+    },
+    {
+      title: 'Долгосрочная помощь в соццентре',
+      organizationId: org2.id,
+      organizationName: org2.name,
+      location: 'Подольск, Социальный центр',
+      date: new Date(Date.now() + 30 * 86400 * 1000).toISOString().slice(0, 10),
+      type: OpportunityType.LongTerm,
+      description: 'Регулярная помощь пожилым: покупки, сопровождение. График по договорённости.',
+      category: 'elderly',
+      spotsTotal: 3,
+      tags: ['пожилые', 'долгосрочно'],
+      imageUrl: imageUrls[4],
+    },
+  ];
+
+  const opportunityIds: string[] = [];
+  for (let i = 0; i < opportunitiesData.length; i++) {
+    const o = opportunitiesData[i];
+    const opp = await prisma.opportunity.upsert({
+      where: { id: `seed-opp-${i + 1}` },
+      create: {
+        id: `seed-opp-${i + 1}`,
+        title: o.title,
+        organizerId: organizer.id,
+        organizationId: o.organizationId,
+        organizationName: o.organizationName,
+        location: o.location,
+        date: o.date,
+        type: o.type,
+        description: o.description,
+        imageUrl: o.imageUrl,
+        category: o.category,
+        spotsTotal: o.spotsTotal,
+        tags: o.tags,
+        isDraft: false,
+      },
+      update: {
+        title: o.title,
+        organizationId: o.organizationId,
+        organizationName: o.organizationName,
+        location: o.location,
+        date: o.date,
+        description: o.description,
+        imageUrl: o.imageUrl,
+        category: o.category,
+        spotsTotal: o.spotsTotal,
+        tags: o.tags,
+      },
+    });
+    opportunityIds.push(opp.id);
+  }
+
+  for (let i = 0; i < Math.min(3, opportunityIds.length); i++) {
+    const oppId = opportunityIds[i];
+    await prisma.application.upsert({
+      where: {
+        opportunityId_volunteerId: { opportunityId: oppId, volunteerId: volunteer.id },
+      },
+      create: {
+        opportunityId: oppId,
+        volunteerId: volunteer.id,
+        status: i === 0 ? ApplicationStatus.APPROVED : i === 1 ? ApplicationStatus.PENDING : ApplicationStatus.REJECTED,
+        appliedDate: new Date(Date.now() - (i + 1) * 86400 * 1000),
+      },
+      update: { status: i === 0 ? ApplicationStatus.APPROVED : i === 1 ? ApplicationStatus.PENDING : ApplicationStatus.REJECTED },
+    });
+  }
+
+  const firstOpp = await prisma.opportunity.findFirst({ where: { id: opportunityIds[0] } });
+  if (firstOpp) {
+    const now = new Date();
+    await prisma.hourEntry.upsert({
+      where: { id: 'seed-hour-1' },
+      create: {
+        id: 'seed-hour-1',
+        volunteerId: volunteer.id,
+        opportunityId: firstOpp.id,
+        opportunityTitle: firstOpp.title,
+        organizerId: organizer.id,
+        date: new Date(Date.now() - 5 * 86400 * 1000),
+        hours: 4,
+        note: 'Уборка территории, вынос мусора.',
+        status: HourEntryStatus.VERIFIED,
+        createdAt: now,
+        updatedAt: now,
+      },
+      update: { hours: 4, status: HourEntryStatus.VERIFIED },
+    });
+    await prisma.hourEntry.upsert({
+      where: { id: 'seed-hour-2' },
+      create: {
+        id: 'seed-hour-2',
+        volunteerId: volunteer.id,
+        opportunityId: firstOpp.id,
+        opportunityTitle: firstOpp.title,
+        organizerId: organizer.id,
+        date: new Date(Date.now() - 12 * 86400 * 1000),
+        hours: 3,
+        note: 'Участие в субботнике.',
+        status: HourEntryStatus.VERIFIED,
+        createdAt: now,
+        updatedAt: now,
+      },
+      update: { hours: 3, status: HourEntryStatus.VERIFIED },
+    });
+
+    const reviewNow = new Date();
+    const existing = await prisma.review.findFirst({
+      where: { authorId: volunteer.id, opportunityId: firstOpp.id },
+    });
+    if (!existing) {
+      await prisma.review.create({
+        data: {
+          authorId: volunteer.id,
+          targetId: organizer.id,
+          targetType: ReviewTargetType.USER,
+          opportunityId: firstOpp.id,
+          rating: 5,
+          text: 'Всё прошло отлично, организаторы молодцы. Буду участвовать ещё.',
+          createdAt: reviewNow,
+          updatedAt: reviewNow,
+        },
+      });
+    }
+  }
+
+  await prisma.user.update({
+    where: { id: volunteer.id },
+    data: {
+      bio: 'Люблю природу и помогать людям. Готов к разным форматам волонтёрства.',
+      city: 'Москва',
+      skills: ['экология', 'работа с людьми', 'организация'],
+    },
+  });
+
+  console.log('Demo data: organizations, opportunities, applications, hour entries, review created');
 }
 
 main()
