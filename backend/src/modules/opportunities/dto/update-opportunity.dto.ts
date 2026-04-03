@@ -55,4 +55,7 @@ export class UpdateOpportunityDto {
   @IsOptional()
   @IsBoolean()
   isDraft?: boolean;
+
+  @IsOptional()
+  formSchema?: Record<string, unknown>;
 }

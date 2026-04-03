@@ -94,6 +94,22 @@ export class CertificatesService {
     return null;
   }
 
+  async findById(id: string): Promise<CertificateResponse | null> {
+    const row = await this.prisma.certificate.findUnique({ where: { id } });
+    return row ? toCertificateResponse(row) : null;
+  }
+
+  async findByIdWithVolunteerName(id: string): Promise<{ cert: CertificateResponse; volunteerName: string } | null> {
+    const row = await this.prisma.certificate.findUnique({
+      where: { id },
+      include: { volunteer: { select: { name: true } } },
+    });
+    if (!row) return null;
+    const cert = toCertificateResponse(row);
+    const volunteerName = (row as typeof row & { volunteer: { name: string } }).volunteer?.name ?? 'Волонтёр';
+    return { cert, volunteerName };
+  }
+
   async listForUser(volunteerId: string, limit = 50) {
     const rows = await this.prisma.certificate.findMany({
       where: { volunteerId },

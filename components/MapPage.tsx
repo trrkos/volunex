@@ -39,7 +39,7 @@ import { MapStats } from './map/MapStats';
 
 interface ClusterPoint {
   type: 'Feature';
-  properties: { opportunityId: string; cluster?: false };
+  properties: { opportunityId: string; cluster?: false; category: string };
   geometry: { type: 'Point'; coordinates: [number, number] };
 }
 interface ClusterFeature {
@@ -58,6 +58,26 @@ function isClusterFeature(
   );
 }
 
+function dominantCategoryFromLeaves(
+  leaves: Array<{ properties?: { category?: string } }>
+): string {
+  const counts = new Map<string, number>();
+  for (const leaf of leaves) {
+    const raw = leaf.properties?.category?.trim();
+    const key = raw ? raw.toLowerCase() : 'default';
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  let best = 'default';
+  let max = -1;
+  for (const [k, v] of counts) {
+    if (v > max) {
+      max = v;
+      best = k;
+    }
+  }
+  return best;
+}
+
 const categoriesFromOpportunities = (items: Opportunity[]): string[] => {
   const set = new Set<string>();
   items.forEach((o) => {
@@ -73,6 +93,9 @@ export const MapPage: React.FC = () => {
   const mapRef = useRef<MapRef>(null);
   /** После клика в сайдбаре — показываем попап только когда карта долетит (moveend). */
   const pendingSelectionIdRef = useRef<string | null>(null);
+  const clearSearchInAreaBtnAfterLoadRef = useRef(false);
+  const userMapPanRef = useRef(false);
+  const programmaticCameraRef = useRef(false);
 
   const [items, setItems] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,6 +122,13 @@ export const MapPage: React.FC = () => {
     lat: number;
     lng: number;
   } | null>(null);
+  const [mapBbox, setMapBbox] = useState<{
+    bboxNorth: number;
+    bboxSouth: number;
+    bboxEast: number;
+    bboxWest: number;
+  } | null>(null);
+  const [showSearchInAreaButton, setShowSearchInAreaButton] = useState(false);
 
   const loadOpportunities = useCallback(async () => {
     setLoading(true);
@@ -106,6 +136,14 @@ export const MapPage: React.FC = () => {
       category: filterCategory || undefined,
       type: filterType === 'all' ? undefined : (filterType as OpportunityType),
       page: { limit: 200, cursor: null },
+      ...(mapBbox
+        ? {
+            bboxNorth: mapBbox.bboxNorth,
+            bboxSouth: mapBbox.bboxSouth,
+            bboxEast: mapBbox.bboxEast,
+            bboxWest: mapBbox.bboxWest,
+          }
+        : {}),
     });
     if (res.ok === false) {
       toast.error(getApiErrorMessage(t, res.error));
@@ -114,7 +152,11 @@ export const MapPage: React.FC = () => {
       setItems(res.page.items);
     }
     setLoading(false);
-  }, [filterCategory, filterType, listOpportunities, t]);
+    if (clearSearchInAreaBtnAfterLoadRef.current) {
+      setShowSearchInAreaButton(false);
+      clearSearchInAreaBtnAfterLoadRef.current = false;
+    }
+  }, [filterCategory, filterType, listOpportunities, t, mapBbox]);
 
   useEffect(() => {
     void loadOpportunities();
@@ -165,6 +207,7 @@ export const MapPage: React.FC = () => {
         properties: {
           opportunityId: opp.id,
           cluster: false as const,
+          category: opp.category?.trim() || 'default',
         },
         geometry: {
           type: 'Point' as const,
@@ -176,7 +219,7 @@ export const MapPage: React.FC = () => {
 
   const supercluster = useMemo(() => {
     const sc = new Supercluster<
-      { opportunityId: string; cluster?: false },
+      { opportunityId: string; cluster?: false; category: string },
       { cluster: true; cluster_id: number; point_count: number }
     >({
       radius: MAP_CONFIG.clusterRadius,
@@ -203,6 +246,13 @@ export const MapPage: React.FC = () => {
     setClusters(result as MapClusterItem[]);
   }, [supercluster, viewState.zoom]);
 
+  const handleMoveStart = useCallback(
+    (e: { originalEvent?: unknown }) => {
+      if (e.originalEvent) userMapPanRef.current = true;
+    },
+    []
+  );
+
   /** По завершении перелёта (moveend) показываем попап, если выбор был из сайдбара. */
   const handleMoveEnd = useCallback(() => {
     updateClusters();
@@ -210,7 +260,28 @@ export const MapPage: React.FC = () => {
       setShowPopupAfterFly(true);
       pendingSelectionIdRef.current = null;
     }
+    if (programmaticCameraRef.current) {
+      programmaticCameraRef.current = false;
+      return;
+    }
+    if (userMapPanRef.current) {
+      setShowSearchInAreaButton(true);
+      userMapPanRef.current = false;
+    }
   }, [updateClusters]);
+
+  const handleSearchInArea = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    const bounds = map?.getBounds();
+    if (!bounds) return;
+    clearSearchInAreaBtnAfterLoadRef.current = true;
+    setMapBbox({
+      bboxNorth: bounds.getNorth(),
+      bboxSouth: bounds.getSouth(),
+      bboxEast: bounds.getEast(),
+      bboxWest: bounds.getWest(),
+    });
+  }, []);
 
   /** Клик по маркеру на карте — сразу показываем попап (без ожидания перелёта). */
   const handleMarkerClick = useCallback((id: string) => {
@@ -225,6 +296,7 @@ export const MapPage: React.FC = () => {
       setShowLocationPicker(false);
       setRadiusCenter({ lat: loc.lat, lng: loc.lng });
 
+      programmaticCameraRef.current = true;
       mapRef.current?.flyTo({
         center: [loc.lng, loc.lat],
         zoom: 12,
@@ -259,6 +331,7 @@ export const MapPage: React.FC = () => {
   const handleFitAll = useCallback(() => {
     const map = mapRef.current?.getMap();
     if (!map || displayedWithGeo.length === 0) return;
+    programmaticCameraRef.current = true;
     if (displayedWithGeo.length === 1) {
       const o = displayedWithGeo[0];
       map.flyTo({
@@ -298,6 +371,7 @@ export const MapPage: React.FC = () => {
 
   const handleAddressSelect = useCallback(
     (result: GeocodingResult) => {
+      programmaticCameraRef.current = true;
       mapRef.current?.flyTo({
         center: [result.lng, result.lat],
         zoom: 14,
@@ -321,6 +395,7 @@ export const MapPage: React.FC = () => {
         supercluster.getClusterExpansionZoom(clusterId),
         MAP_CONFIG.maxZoom
       );
+      programmaticCameraRef.current = true;
       mapRef.current?.flyTo({
         center: [lng, lat],
         zoom: expansionZoom,
@@ -441,6 +516,7 @@ export const MapPage: React.FC = () => {
                         setSelectedId(opp.id);
                         setShowPopupAfterFly(false);
                         pendingSelectionIdRef.current = opp.id;
+                        programmaticCameraRef.current = true;
                         mapRef.current?.flyTo({
                           center: [opp.geo!.lng, opp.geo!.lat],
                           zoom: 14,
@@ -549,6 +625,7 @@ export const MapPage: React.FC = () => {
               ref={mapRef}
               {...viewState}
               onMove={(e) => setViewState(e.viewState)}
+              onMoveStart={handleMoveStart}
               onMoveEnd={handleMoveEnd}
               onLoad={updateClusters}
               mapStyle={MAP_STYLES[mapStyle]}
@@ -572,12 +649,19 @@ export const MapPage: React.FC = () => {
                     : [0, 0];
 
                 if (isClusterFeature(cluster)) {
+                  const leaves = supercluster.getLeaves(
+                    cluster.properties.cluster_id,
+                    Infinity
+                  );
+                  const dominantCategory =
+                    dominantCategoryFromLeaves(leaves);
                   return (
                     <ClusterMarker
                       key={`cluster-${cluster.properties.cluster_id}`}
                       longitude={lng}
                       latitude={lat}
                       count={cluster.properties.point_count}
+                      dominantCategory={dominantCategory}
                       onClick={() =>
                         handleClusterClick(
                           cluster.properties.cluster_id,
@@ -629,6 +713,28 @@ export const MapPage: React.FC = () => {
                 onLocateClick={() => setShowLocationPicker(true)}
               />
             </Map>
+
+            <AnimatePresence>
+              {showSearchInAreaButton && (
+                <motion.div
+                  key="search-in-area"
+                  role="presentation"
+                  className="absolute top-4 left-1/2 z-20 -translate-x-1/2 pointer-events-none"
+                  initial={{ opacity: 0, y: -24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -16 }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void handleSearchInArea()}
+                    className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-800 shadow-lg border border-gray-200 hover:bg-gray-50 hover:border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  >
+                    🔍 Search in this area
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {!showLocationPicker && (
               <MapStats

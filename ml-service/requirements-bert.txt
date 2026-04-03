@@ -1,6 +1,11 @@
-# Optional: enable real BERT for recommendations.
-# Install: pip install -r requirements-bert.txt
-# Then set env: USE_BERT=true
+# Optional BERT/Transformers support.
+# Install this file INSTEAD of requirements.txt to enable USE_BERT=true:
+#
+#   pip install -r requirements-bert.txt \
+#       --extra-index-url https://download.pytorch.org/whl/cpu
+#
+# Without GPU, CPU-only torch (~700 MB) is recommended.
 
-torch>=2.0.0
-transformers>=4.30.0
+-r requirements.txt
+torch==2.2.2
+transformers==4.38.2

@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, FileText, Paperclip, Send, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
-import { Attachment } from '../types';
+import { Attachment, FormField } from '../types';
 import { DEFAULT_FILE_CONSTRAINTS, formatBytes, validateFiles } from '../utils/files';
 import { parseFormError } from '../hooks/useFormError';
 import { PageContainer } from './ui/Layouts';
@@ -28,6 +28,15 @@ export const ApplyPage: React.FC = () => {
   const [motivation, setMotivation] = useState('');
   const [experience, setExperience] = useState('');
   const [touched, setTouched] = useState({ motivation: false });
+
+  const dynamicFields: FormField[] = opportunity?.formSchema?.fields ?? [];
+  const [dynamicValues, setDynamicValues] = useState<Record<string, string | boolean>>(() =>
+    Object.fromEntries(
+      (opportunity?.formSchema?.fields ?? []).map((f) => [f.id, f.type === 'checkbox' ? false : '']),
+    ),
+  );
+  const setDynamicValue = (id: string, value: string | boolean) =>
+    setDynamicValues((prev) => ({ ...prev, [id]: value }));
   const draftKey = `volunex_apply_draft_${id ?? 'unknown'}`;
   const [progress, setProgress] = useState(0);
   const filledClass = (value: string) =>
@@ -98,15 +107,21 @@ export const ApplyPage: React.FC = () => {
   }, [availability, draftKey, experience, motivation, opportunity, phone, telegram]);
 
   useEffect(() => {
-    const filled = [
+    const staticFilled = [
       phone.trim(),
       telegram.trim(),
       availability.trim(),
       motivation.trim(),
       experience.trim(),
     ].filter(Boolean).length;
-    setProgress(Math.round((filled / 5) * 100));
-  }, [availability, experience, motivation, phone, telegram]);
+    const dynamicTotal = dynamicFields.length;
+    const dynamicFilled = dynamicFields.filter((f) => {
+      const val = dynamicValues[f.id];
+      return typeof val === 'boolean' ? val : String(val ?? '').trim().length > 0;
+    }).length;
+    const total = 5 + dynamicTotal;
+    setProgress(total > 0 ? Math.round(((staticFilled + dynamicFilled) / total) * 100) : 0);
+  }, [availability, experience, motivation, phone, telegram, dynamicValues, dynamicFields]);
 
   return (
     <PageContainer className="pb-20">
@@ -168,6 +183,76 @@ export const ApplyPage: React.FC = () => {
                 ))}
               </ul>
             </div>
+            {/* Dynamic fields from opportunity formSchema */}
+            {dynamicFields.length > 0 && (
+              <div className="space-y-6 mb-6">
+                {dynamicFields.map((field) => {
+                  const val = dynamicValues[field.id];
+                  return (
+                    <div key={field.id}>
+                      <label className="block text-xs font-bold uppercase tracking-widest text-stone-400 mb-2 ml-1">
+                        {field.label}
+                        {field.required && <span className="text-red-400 ml-1">*</span>}
+                      </label>
+                      {field.type === 'text' && (
+                        <input
+                          type="text"
+                          value={String(val ?? '')}
+                          onChange={(e) => setDynamicValue(field.id, e.target.value)}
+                          placeholder={field.placeholder ?? ''}
+                          className="w-full px-4 py-3 rounded-2xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 transition-colors"
+                        />
+                      )}
+                      {field.type === 'textarea' && (
+                        <textarea
+                          value={String(val ?? '')}
+                          onChange={(e) => setDynamicValue(field.id, e.target.value)}
+                          placeholder={field.placeholder ?? ''}
+                          rows={4}
+                          className="w-full px-4 py-3 rounded-2xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 resize-none transition-colors"
+                        />
+                      )}
+                      {field.type === 'number' && (
+                        <input
+                          type="number"
+                          value={String(val ?? '')}
+                          onChange={(e) => setDynamicValue(field.id, e.target.value)}
+                          placeholder={field.placeholder ?? ''}
+                          className="w-full px-4 py-3 rounded-2xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 transition-colors"
+                        />
+                      )}
+                      {field.type === 'select' && (
+                        <select
+                          value={String(val ?? '')}
+                          onChange={(e) => setDynamicValue(field.id, e.target.value)}
+                          className="w-full px-4 py-3 rounded-2xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 bg-white transition-colors"
+                        >
+                          <option value="">Выберите...</option>
+                          {field.options?.map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
+                      )}
+                      {field.type === 'checkbox' && (
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            id={`dynamic_${field.id}`}
+                            checked={Boolean(val)}
+                            onChange={(e) => setDynamicValue(field.id, e.target.checked)}
+                            className="w-4 h-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900/10"
+                          />
+                          <label htmlFor={`dynamic_${field.id}`} className="text-sm text-stone-700 cursor-pointer">
+                            {field.label}
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <TextField
                 label={t('apply.phone')}
@@ -404,6 +489,7 @@ export const ApplyPage: React.FC = () => {
                     attachments: attachments.length
                       ? attachments.filter(a => a.status === 'ready').map(({ status: _s, progress: _p, error: _e, file: _f, ...rest }) => rest)
                       : undefined,
+                    ...(dynamicFields.length > 0 ? { customFields: dynamicValues } : {}),
                   });
                   setIsSubmitting(false);
                   if ('error' in res) {

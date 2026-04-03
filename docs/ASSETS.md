@@ -1,5 +1,39 @@
 # Картинки и медиа: куда класть и как подставлять
 
+## Кратко: что сгенерировать и куда вставить
+
+| Куда положить | Что | Формат | Размер (ориент.) | Где используется |
+|---------------|-----|--------|-------------------|------------------|
+| `public/images/hero.jpg` | Фон главного экрана (волонтёры/добро) | JPG/WebP | 1920×1080 | Лендинг, герой-блок |
+| `public/images/auth-bg.jpg` | Фон экранов входа/регистрации | JPG/WebP | 1200×800 | Auth.tsx (image=) |
+| `public/logo.png` | Логотип сайта | PNG (прозрачность) | 200×60 | Navbar, footer |
+| `public/avatars/default.png` | Аватар по умолчанию | PNG | 256×256 | Если нет avatar у user |
+| `public/placeholder.svg` | Уже есть | SVG | — | Заглушка картинок, CreateEvent |
+
+**Итого для старта:** 4 файла (hero, auth-bg, logo, avatars/default). Остальное — по желанию (обложки возможностей и аватарки юзеров можно грузить через S3 или подставлять URL из БД).
+
+В коде потом: `/images/hero.jpg`, `/images/auth-bg.jpg`, `/logo.png`, `/avatars/default.png`. После добавления файлов: в **Landing.tsx** (герой) заменить `src="/placeholder.svg"` на `src="/images/hero.jpg"`; в **Auth.tsx** (AuthLayout) проп `image` — на `"/images/auth-bg.jpg"`; лого — в **Layouts.tsx** (Navbar) по необходимости.
+
+---
+
+## Сколько штук и промпты (для Higgfields / Hugging Face)
+
+| Файл | Кол-во | Размер | Промпт (English) |
+|------|--------|--------|-------------------|
+| **hero.jpg** | **1** | 1920×1080 | `Wide landscape photo, diverse volunteers planting trees and cleaning a park together, golden hour sunlight, warm and hopeful mood, community, nature, no text, photorealistic, 16:9.` |
+| **auth-bg.jpg** | **1** | 1200×800 | `Soft blurred background, warm neutral tones, abstract bokeh or gentle gradient, calm and minimal, suitable for login page overlay, no people, no text, 3:2.` |
+| **logo.png** | **1** | 200×60 (или 512×512 для иконки) | Лого лучше сделать в Figma/Canva или: `Minimal flat logo mark, abstract hand and heart or plant symbol, warm amber or green, transparent background, simple vector style, no text.` Для текстового лого «Добро» — в редакторе. |
+| **avatars/default.png** | **1** | 256×256 | `Neutral default avatar, soft silhouette of a person, gender-neutral, simple, warm gray or beige, round crop, no face details, placeholder style, square.` |
+
+**Итого:** по **1 штуке** каждого (hero 1, auth-bg 1, logo 1, default avatar 1). Если хочешь варианты на выбор — сгенерируй по 2–3 на тип и выбери лучший.
+
+**Альтернативные промпты (короткие):**
+- Hero: `Volunteers helping community, outdoor, sunny, documentary style, wide angle.`
+- Auth-bg: `Calm soft background, cream and beige, minimal, for website.`
+- Default avatar: `Simple anonymous user icon, round, neutral, soft shadow.`
+
+---
+
 ## Где хранить файлы
 
 **Статика фронта (логотипы, фоны страниц, плейсхолдеры):**

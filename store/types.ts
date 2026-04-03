@@ -48,6 +48,12 @@ export interface AppState {
   authError: string | null;
   locale: string;
 
+  /** PWA / offline UX */
+  isOnline: boolean;
+  cachedOpportunitiesCount: number;
+  setOnlineStatus: (online: boolean) => void;
+  setCachedCount: (n: number) => void;
+
   // Data Stores
   users: User[];
   opportunities: Opportunity[];
@@ -92,7 +98,7 @@ export interface AppState {
     id: string,
     patch: Partial<Omit<Opportunity, 'id' | 'organizerId' | 'organization' | 'spotsFilled'>>
   ) => Promise<{ ok: true; opportunity: Opportunity } | { ok: false; error: ApiError }>;
-  applyToOpportunity: (oppId: string) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
+  applyToOpportunity: (oppId: string, opts?: { force?: boolean }) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
   applyToOpportunityWithForm: (oppId: string, form: ApplicationFormPayload) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
   cancelApplication: (appId: string) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
   updateUserSkills: (skills: string[]) => void;
@@ -170,6 +176,12 @@ export interface AppState {
   markAllNotificationsRead: () => void;
   addNotification: (notification: Notification) => void;
   addReview: (review: Review) => void;
+
+  // Realtime Analytics
+  realtimeMetricsHistory: any[];
+  realtimeActivityFeed: any[];
+  addRealtimeMetric: (metric: any) => void;
+  addRealtimeActivity: (activity: any) => void;
 }
 
 export type { OrgQuickReply };

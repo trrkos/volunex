@@ -4,9 +4,8 @@ import * as nodemailer from 'nodemailer';
 import type { PasswordResetMailer } from '../auth/password-reset-mailer.interface';
 
 function isSmtpConfigured(config: ConfigService): boolean {
-  const host = config.get<string>('SMTP_HOST');
-  const from = config.get<string>('MAIL_FROM');
-  return Boolean(host?.trim() || from?.trim());
+  // SMTP_HOST is the minimum required variable; MAIL_FROM has a fallback value.
+  return Boolean(config.get<string>('SMTP_HOST')?.trim());
 }
 
 @Injectable()

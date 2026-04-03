@@ -2,20 +2,33 @@ import {
   ForbiddenException,
   NotFoundException,
   Injectable,
+  Logger,
 } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateOpportunityDto } from './dto/create-opportunity.dto';
 import type { UpdateOpportunityDto } from './dto/update-opportunity.dto';
 import type { ListOpportunitiesQueryDto } from './dto/list-opportunities.dto';
 import { OpportunityType as PrismaOpportunityType } from '@prisma/client';
 
+export interface SemanticSearchResult {
+  opportunityId: string;
+  score: number;
+  title: string;
+  algorithm: string;
+  opportunity: OpportunityResponse | null;
+}
+
 /** API-facing opportunity shape (matches frontend Opportunity) */
 export interface OpportunityResponse {
   id: string;
   title: string;
   organizerId: string;
+  organizationId: string;
   organization: string;
+  orgIsVerified: boolean;
+  orgAvgRating: number | null;
+  orgReviewCount: number;
   location: string;
   geo?: { lat: number; lng: number };
   date: string;
@@ -36,6 +49,7 @@ export interface OpportunityResponse {
   hiddenReason?: string;
   hiddenAt?: string;
   isDraft?: boolean;
+  formSchema?: Record<string, unknown> | null;
 }
 
 function prismaTypeToApi(type: PrismaOpportunityType): string {
@@ -55,7 +69,7 @@ function toResponse(row: {
   organizerId: string;
   organizationId: string;
   organizationName: string | null;
-  organization?: { name: string } | null;
+  organization?: { name: string; isVerified: boolean; avgRating: number | null; reviewCount: number } | null;
   location: string | null;
   geoLat: unknown;
   geoLng: unknown;
@@ -77,6 +91,7 @@ function toResponse(row: {
   hiddenReason: string | null;
   hiddenAt: Date | null;
   isDraft: boolean | null;
+  formSchema?: unknown;
 }): OpportunityResponse {
   const lat = row.geoLat != null ? Number(row.geoLat) : undefined;
   const lng = row.geoLng != null ? Number(row.geoLng) : undefined;
@@ -84,7 +99,11 @@ function toResponse(row: {
     id: row.id,
     title: row.title,
     organizerId: row.organizerId,
+    organizationId: row.organizationId,
     organization: row.organizationName ?? row.organization?.name ?? '',
+    orgIsVerified: row.organization?.isVerified ?? false,
+    orgAvgRating: row.organization?.avgRating ?? null,
+    orgReviewCount: row.organization?.reviewCount ?? 0,
     location: row.location ?? '',
     geo: lat != null && lng != null ? { lat, lng } : undefined,
     date: row.date,
@@ -105,11 +124,14 @@ function toResponse(row: {
     hiddenReason: row.hiddenReason ?? undefined,
     hiddenAt: row.hiddenAt?.toISOString(),
     isDraft: row.isDraft ?? undefined,
+    formSchema: (row.formSchema as Record<string, unknown> | null) ?? null,
   };
 }
 
 @Injectable()
 export class OpportunitiesService {
+  private readonly logger = new Logger(OpportunitiesService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   async create(userId: string, dto: CreateOpportunityDto): Promise<OpportunityResponse> {
@@ -146,6 +168,9 @@ export class OpportunitiesService {
         spotsFilled: 0,
         tags: dto.tags ?? [],
         isDraft: isDraft,
+        formSchema: dto.formSchema
+          ? (dto.formSchema as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
       },
       include: { organization: true },
     });
@@ -193,6 +218,11 @@ export class OpportunitiesService {
       data.archivedAt = dto.isArchived ? new Date() : null;
     }
     if (dto.isDraft !== undefined) data.isDraft = dto.isDraft;
+    if (dto.formSchema !== undefined) {
+      data.formSchema = dto.formSchema
+        ? (dto.formSchema as Prisma.InputJsonValue)
+        : Prisma.JsonNull;
+    }
 
     const updated = await this.prisma.opportunity.update({
       where: { id },
@@ -266,6 +296,22 @@ export class OpportunitiesService {
       ];
     }
 
+    const bboxAll =
+      query.bboxNorth != null &&
+      query.bboxSouth != null &&
+      query.bboxEast != null &&
+      query.bboxWest != null;
+    if (bboxAll) {
+      where.geoLat = {
+        gte: query.bboxSouth,
+        lte: query.bboxNorth,
+      };
+      where.geoLng = {
+        gte: query.bboxWest,
+        lte: query.bboxEast,
+      };
+    }
+
     const cursor = query.cursor && query.cursor.trim() ? { id: query.cursor } : undefined;
     const orderBy = [{ date: 'asc' as const }, { id: 'asc' as const }];
 
@@ -282,5 +328,39 @@ export class OpportunitiesService {
     const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].id : null;
 
     return { items, nextCursor };
+  }
+
+  /**
+   * Fallback: ILIKE search in PostgreSQL when ML service is unavailable.
+   * Returns results in the same shape as ML search (score = 1.0 for all matches).
+   */
+  async ilikeSearch(
+    query: string,
+    requestorRole: UserRole | null,
+    topN = 10,
+  ): Promise<SemanticSearchResult[]> {
+    const isAdmin = requestorRole === UserRole.ADMIN || requestorRole === UserRole.MODERATOR;
+    const q = `%${query.trim()}%`;
+    const rows = await this.prisma.opportunity.findMany({
+      where: {
+        ...(isAdmin ? {} : { isHidden: { not: true } }),
+        isDraft: { not: true },
+        OR: [
+          { title: { contains: query.trim(), mode: 'insensitive' } },
+          { description: { contains: query.trim(), mode: 'insensitive' } },
+        ],
+      },
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
+      take: topN,
+      include: { organization: true },
+    });
+    void q; // suppress unused-var warning (used via Prisma mode insensitive)
+    return rows.map((r) => ({
+      opportunityId: r.id,
+      score: 1.0,
+      title: r.title,
+      algorithm: 'ilike_fallback',
+      opportunity: toResponse(r),
+    }));
   }
 }

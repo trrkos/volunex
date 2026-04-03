@@ -21,7 +21,7 @@ export async function searchAddress(query: string): Promise<GeocodingResult[]> {
     });
 
     const res = await fetch(`${NOMINATIM_BASE}?${params}`, {
-      headers: { 'User-Agent': 'Volunex/1.0' },
+      headers: { 'User-Agent': 'Dobro/1.0' },
       signal: AbortSignal.timeout(5000),
     });
 

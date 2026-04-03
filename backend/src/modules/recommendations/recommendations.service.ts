@@ -4,6 +4,14 @@ import type { OpportunityResponse } from '../opportunities/opportunities.service
 import { OpportunitiesService } from '../opportunities/opportunities.service';
 import { MlService } from '../ml/ml.service';
 import { AdminService } from '../admin/admin.service';
+import { ABTestService, type ABVariant } from '../ab-test/ab-test.service';
+
+export interface ReasonDetail {
+  type: string;
+  label: string;
+  km?: number;
+  similarity_pct?: number;
+}
 
 export interface RecommendationItem {
   opportunity: OpportunityResponse;
@@ -14,6 +22,8 @@ export interface RecommendationItem {
   bertScore: number | null;
   cfScore: number | null;
   sentimentBoost: number;
+  reasonDetails: ReasonDetail[];
+  abVariant?: ABVariant;
 }
 
 @Injectable()
@@ -23,6 +33,7 @@ export class RecommendationsService {
     private readonly opportunities: OpportunitiesService,
     private readonly mlService: MlService,
     private readonly adminService: AdminService,
+    private readonly abTestService: ABTestService,
   ) {}
 
   /**
@@ -52,9 +63,11 @@ export class RecommendationsService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { city: true, bio: true, skills: true },
+      select: { city: true, bio: true, skills: true, geoLat: true, geoLng: true },
     });
     const userCity = user?.city?.trim();
+    const userLat = user?.geoLat != null ? Number(user.geoLat) : undefined;
+    const userLng = user?.geoLng != null ? Number(user.geoLng) : undefined;
 
     const all = await this.opportunities.list(
       {
@@ -70,6 +83,8 @@ export class RecommendationsService {
     const volunteerProfile = {
       userId,
       city: userCity ?? undefined,
+      lat: userLat,
+      lng: userLng,
       categories: preferredCategories,
       skills: user?.skills ?? [],
       bio: user?.bio ?? undefined,
@@ -79,6 +94,8 @@ export class RecommendationsService {
       title: o.title,
       description: o.description,
       city: o.location?.trim() || undefined,
+      lat: o.geo?.lat,
+      lng: o.geo?.lng,
       categories: o.category ? [o.category] : [],
       skills: o.tags ?? [],
     }));
@@ -107,20 +124,55 @@ export class RecommendationsService {
             : 0.3,
     }));
 
-    const mlSettings = await this.adminService.getMlSettings();
-    const weights = {
-      bert: mlSettings.bertWeight,
-      cf: mlSettings.cfWeight,
-      rules: mlSettings.rulesWeight,
-    };
+    // Fetch volunteer's review texts for review affinity
+    const volunteerReviews = await this.prisma.review.findMany({
+      where: { authorId: userId },
+      select: { text: true },
+    });
+    const volunteerReviewTexts = volunteerReviews
+      .map((r) => r.text)
+      .filter((t): t is string => !!t);
 
-    const hybridResults = await this.mlService.getHybridRecommendations({
+    // Fetch reviews per candidate opportunity
+    const candidateIds = candidateOpps.map((o) => o.id);
+    const oppReviews = await this.prisma.review.findMany({
+      where: { opportunityId: { in: candidateIds } },
+      select: { opportunityId: true, text: true },
+    });
+    const opportunityReviewMap: Record<string, string[]> = {};
+    for (const r of oppReviews) {
+      if (!r.text) continue;
+      (opportunityReviewMap[r.opportunityId] ??= []).push(r.text);
+    }
+
+    const variant = await this.abTestService.assignVariant(userId);
+
+    const mlPayload = {
       volunteer: volunteerProfile,
       opportunities: opportunitiesForMl,
       interactions,
+      volunteerReviewTexts,
+      opportunityReviewMap,
       topN: limitClamped,
-      weights,
-    });
+    };
+
+    let hybridResults: Awaited<ReturnType<MlService['getHybridRecommendations']>>;
+
+    if (variant === 'CF') {
+      hybridResults = await this.mlService.getCfOnlyRecommendations(mlPayload);
+    } else if (variant === 'BERT') {
+      hybridResults = await this.mlService.getBertOnlyRecommendations(mlPayload);
+    } else {
+      const mlSettings = await this.adminService.getMlSettings();
+      hybridResults = await this.mlService.getHybridRecommendations({
+        ...mlPayload,
+        weights: {
+          bert: mlSettings.bertWeight,
+          cf: mlSettings.cfWeight,
+          rules: mlSettings.rulesWeight,
+        },
+      });
+    }
 
     const hybridMap = new Map(
       hybridResults.map((r) => [
@@ -128,6 +180,7 @@ export class RecommendationsService {
         {
           finalScore: r.finalScore,
           reasons: r.reasons,
+          reasonDetails: r.reasonDetails ?? [],
           algorithm: r.algorithm,
           bertScore: r.bertScore,
           cfScore: r.cfScore,
@@ -143,6 +196,7 @@ export class RecommendationsService {
       mlAlgorithm: string | null;
       bertScore: number | null;
       cfScore: number | null;
+      reasonDetails: ReasonDetail[];
     }[] = [];
     for (const opp of candidateOpps) {
       let reason = 'pages.recommendations.reason.default';
@@ -160,6 +214,7 @@ export class RecommendationsService {
         mlAlgorithm: ml?.algorithm ?? null,
         bertScore: ml?.bertScore ?? null,
         cfScore: ml?.cfScore ?? null,
+        reasonDetails: ml?.reasonDetails ?? [],
       });
     }
 
@@ -201,8 +256,8 @@ export class RecommendationsService {
       }),
     );
 
-    return topItems.map(
-      ({ item, reason, mlScore, mlReasons, mlAlgorithm, bertScore, cfScore }) => {
+    const results = topItems.map(
+      ({ item, reason, mlScore, mlReasons, mlAlgorithm, bertScore, cfScore, reasonDetails }) => {
         const sentimentBoost = sentimentMap.get(item.id) ?? 0;
         const boostedScore =
           mlScore != null ? Math.min(1.0, mlScore + sentimentBoost) : null;
@@ -215,8 +270,21 @@ export class RecommendationsService {
           bertScore,
           cfScore,
           sentimentBoost,
+          reasonDetails,
+          abVariant: variant,
         };
       },
     );
+
+    for (const r of results) {
+      this.abTestService.trackEvent({
+        userId,
+        eventType: 'recommendation_shown',
+        opportunityId: r.opportunity.id,
+        sessionId: `server-${Date.now()}`,
+      }).catch(() => {});
+    }
+
+    return results;
   }
 }

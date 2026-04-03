@@ -45,7 +45,7 @@ export const createReviewsSlice: StateCreator<AppState, [], [], ReviewsSlice> = 
           id: result.id,
           authorId: snapshot.currentUser.id,
           targetId: req.opportunityId,
-          targetType: ReviewTargetType.ORGANIZATION,
+          targetType: ReviewTargetType.OPPORTUNITY,
           opportunityId: req.opportunityId,
           rating: req.rating,
           text: req.text ?? undefined,

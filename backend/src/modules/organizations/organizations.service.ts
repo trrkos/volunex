@@ -55,6 +55,27 @@ export class OrganizationsService {
     return org;
   }
 
+  async getTopOrganizations(limit = 10) {
+    const orgs = await this.prisma.organization.findMany({
+      where: {
+        isVerified: true,
+        reviewCount: { gte: 3 },
+        avgRating: { not: null },
+      },
+      orderBy: [{ avgRating: 'desc' }, { reviewCount: 'desc' }],
+      take: Math.min(limit, 50),
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        isVerified: true,
+        avgRating: true,
+        reviewCount: true,
+      },
+    });
+    return orgs;
+  }
+
   async findMyMembers(userId: string) {
     const member = await this.prisma.orgMember.findFirst({
       where: { userId },

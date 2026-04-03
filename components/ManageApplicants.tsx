@@ -12,6 +12,7 @@ import { Badge } from './ui/Badge';
 import { Button, IconButton, Input, PillTabs, SelectField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 import { getApplicantMatch } from '../utils/matching';
+import { DNAResult } from '../src/components/dna/DNAResult';
 
 const APPLICANTS_PAGE_SIZE = 25;
 const APPLICANT_BADGES_SHOW = 3;
@@ -48,11 +49,11 @@ export const ManageApplicantsPage: React.FC = () => {
   const opportunity = useMemo(() => opportunities.find(o => o.id === id), [opportunities, id]);
   const isOwner = !!(currentUser && opportunity && currentUser.id === opportunity.organizerId);
 
-  const initialTab = (location.state as { initialTab?: 'pending' | 'approved' | 'rejected' })?.initialTab;
-  const [tab, setTab] = useState<'pending' | 'approved' | 'rejected'>(initialTab ?? 'pending');
+  const initialTab = (location.state as { initialTab?: 'pending' | 'approved' | 'rejected' | 'waitlist' })?.initialTab;
+  const [tab, setTab] = useState<'pending' | 'approved' | 'rejected' | 'waitlist'>(initialTab ?? 'pending');
 
   useEffect(() => {
-    if (initialTab && ['pending', 'approved', 'rejected'].includes(initialTab)) setTab(initialTab);
+    if (initialTab && ['pending', 'approved', 'rejected', 'waitlist'].includes(initialTab)) setTab(initialTab);
   }, [id, initialTab]);
   const [q, setQ] = useState('');
   const [method, setMethod] = useState<'all' | 'oneClick' | 'form'>('all');
@@ -70,6 +71,7 @@ export const ManageApplicantsPage: React.FC = () => {
     const byStatus = allForOpp.filter(a => {
       if (tab === 'pending') return a.status === ApplicationStatus.PENDING;
       if (tab === 'approved') return a.status === ApplicationStatus.APPROVED;
+      if (tab === 'waitlist') return a.status === ApplicationStatus.WAITLISTED;
       return a.status === ApplicationStatus.REJECTED;
     });
     const byMethod = byStatus.filter((a) => {
@@ -128,10 +130,12 @@ export const ManageApplicantsPage: React.FC = () => {
     );
   }
 
+  const waitlistCount = allForOpp.filter(a => a.status === ApplicationStatus.WAITLISTED).length;
   const tabs = [
     { id: 'pending', label: t('orgApplicants.tabs.pending', { count: allForOpp.filter(a => a.status === ApplicationStatus.PENDING).length }) },
     { id: 'approved', label: t('orgApplicants.tabs.approved', { count: allForOpp.filter(a => a.status === ApplicationStatus.APPROVED).length }) },
     { id: 'rejected', label: t('orgApplicants.tabs.rejected', { count: allForOpp.filter(a => a.status === ApplicationStatus.REJECTED).length }) },
+    { id: 'waitlist', label: t('orgApplicants.tabs.waitlist', { count: waitlistCount, defaultValue: `Ожидание (${waitlistCount})` }) },
   ];
 
   return (
@@ -242,6 +246,9 @@ export const ManageApplicantsPage: React.FC = () => {
                       <span className="text-xs text-gray-300">—</span>
                     )}
                   </div>
+                  <div className="mt-2">
+                    <DNAResult userId={app.volunteerId} size="sm" />
+                  </div>
                   <div className="text-xs text-stone-500 font-medium mt-1">
                     {t('orgApplicants.applicationId')}: <span className="tabular-nums">{app.id}</span>
                   </div>
@@ -249,6 +256,11 @@ export const ManageApplicantsPage: React.FC = () => {
                     <span className="text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full border border-stone-200 bg-stone-50 text-stone-600">
                       {methodLabel}
                     </span>
+                    {app.status === ApplicationStatus.WAITLISTED && (
+                      <span className="text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700">
+                        #{app.waitlistPosition ?? '—'} {t('waitlist.badge', { defaultValue: 'Очередь' })}
+                      </span>
+                    )}
                     <button
                       type="button"
                       className="text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
@@ -300,6 +312,18 @@ export const ManageApplicantsPage: React.FC = () => {
                         {t('dashboard.org.applicant.approve')}
                       </Button>
                     </>
+                  )}
+                  {app.status === ApplicationStatus.WAITLISTED && (
+                    <Button
+                      variant="ghost"
+                      className="text-xs px-3 py-2 rounded-full text-amber-700 hover:text-amber-800 hover:bg-amber-50 border border-amber-200/70"
+                      onClick={async () => {
+                        const res = await setApplicationStatus(app.id, ApplicationStatus.PENDING);
+                        if ('error' in res) toast.error(getApiErrorMessage(t, res.error));
+                      }}
+                    >
+                      {t('waitlist.moveToPending', { defaultValue: 'Перевести в ожидающие' })}
+                    </Button>
                   )}
                 </div>
                 </div>

@@ -42,11 +42,18 @@ export interface User {
   skills: string[];
   locale?: string;
   impactHours?: number;
+  currentStreak?: number;
+  longestStreak?: number;
+  lastStreakActivityAt?: string;
+  streakFreezeUsed?: boolean;
   bio?: string;
   city?: string;
   phone?: string;
   telegram?: string;
   settings?: UserSettings;
+  isMentor?: boolean;
+  mentorSince?: string;
+  mentorBio?: string;
 }
 
 export type AuditTargetType =
@@ -202,11 +209,28 @@ export enum OpportunityType {
   LONG_TERM = 'Long-term'
 }
 
+export interface FormField {
+  id: string;
+  label: string;
+  type: 'text' | 'textarea' | 'select' | 'checkbox' | 'number';
+  required: boolean;
+  placeholder?: string;
+  options?: string[]; // for select type
+}
+
+export interface FormSchema {
+  fields: FormField[];
+}
+
 export interface Opportunity {
   id: string;
   title: string;
   organizerId: string;
+  organizationId: string;
   organization: string;
+  orgIsVerified: boolean;
+  orgAvgRating: number | null;
+  orgReviewCount: number;
   location: string;
   geo?: { lat: number; lng: number }; // for map/distance (optional for remote/unknown)
   date: string;
@@ -227,13 +251,15 @@ export interface Opportunity {
   hiddenReason?: string;
   hiddenAt?: string; // ISO
   isDraft?: boolean;
+  formSchema?: FormSchema;
 }
 
 export enum ApplicationStatus {
   PENDING = 'PENDING',
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED',
-  COMPLETED = 'COMPLETED'
+  COMPLETED = 'COMPLETED',
+  WAITLISTED = 'WAITLISTED',
 }
 
 export enum ApplicationMethod {
@@ -248,6 +274,7 @@ export interface ApplicationFormPayload {
   availability?: string;
   experience?: string;
   attachments?: Attachment[];
+  customFields?: Record<string, string | boolean>;
 }
 
 export interface Application {
@@ -262,6 +289,7 @@ export interface Application {
   volunteerName?: string; // Hydrated for organizer view
   mlScore?: number | null;
   mlReasons?: string[];
+  waitlistPosition?: number | null;
 }
 
 // --- Reviews ---
@@ -269,6 +297,7 @@ export interface Application {
 export enum ReviewTargetType {
   USER = 'USER',
   ORGANIZATION = 'ORGANIZATION',
+  OPPORTUNITY = 'OPPORTUNITY',
 }
 
 export interface Review {

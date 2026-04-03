@@ -49,10 +49,14 @@ export const ProfilePublicPage: React.FC = () => {
     return opportunities.filter(o => o.organizerId === profile.id);
   }, [opportunities, profile]);
 
+  const orgOppIds = useMemo(() => new Set(initiatives.map((o) => o.id)), [initiatives]);
+
   const reviewItems = useMemo(() => {
-    if (!profile) return [];
-    return reviews.filter((r) => r.targetId === profile.id && r.targetType === ReviewTargetType.ORGANIZATION);
-  }, [profile, reviews]);
+    if (!profile || profile.role !== UserRole.ORGANIZER) return [];
+    return reviews.filter(
+      (r) => r.targetType === ReviewTargetType.OPPORTUNITY && orgOppIds.has(r.opportunityId),
+    );
+  }, [profile, reviews, orgOppIds]);
 
   const avgRating = useMemo(() => {
     if (!reviewItems.length) return 0;
@@ -60,12 +64,9 @@ export const ProfilePublicPage: React.FC = () => {
     return Math.round((sum / reviewItems.length) * 10) / 10;
   }, [reviewItems]);
 
-  const renderStars = (rating: number) => (
-    <div className="flex items-center gap-1">
-      {[1, 2, 3, 4, 5].map((value) => (
-        <Star key={value} size={14} className={value <= rating ? 'text-amber-500' : 'text-stone-300'} />
-      ))}
-    </div>
+  const orgIsVerified = useMemo(
+    () => initiatives.some((o) => o.orgIsVerified),
+    [initiatives],
   );
 
   if (!profile) {
@@ -110,6 +111,12 @@ export const ProfilePublicPage: React.FC = () => {
                   <span className="px-3 py-1.5 rounded-full bg-stone-100 text-stone-700 text-xs font-bold uppercase tracking-wider">
                     {profile.role === UserRole.ORGANIZER ? t('roles.organizer') : t('roles.volunteer')}
                   </span>
+                  {profile.role === UserRole.ORGANIZER && orgIsVerified && (
+                    <span className="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1.5 border border-emerald-200">
+                      <ShieldCheck size={14} />
+                      {t('profile.verified', '✓ Verified')}
+                    </span>
+                  )}
                   {profile.city && (
                     <span className="px-3 py-1.5 rounded-full bg-white border border-stone-200 text-stone-700 text-xs font-semibold flex items-center gap-2">
                       <MapPin size={14} className="text-stone-400" />
@@ -300,7 +307,15 @@ export const ProfilePublicPage: React.FC = () => {
                       <>
                         <div className="flex items-center justify-between">
                           <div className="text-3xl font-serif text-stone-900 tabular-nums">{avgRating}</div>
-                          {renderStars(Math.round(avgRating))}
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((v) => (
+                              <Star
+                                key={v}
+                                size={16}
+                                className={v <= Math.round(avgRating) ? 'text-amber-500 fill-amber-500' : 'text-stone-300'}
+                              />
+                            ))}
+                          </div>
                         </div>
                         <div className="mt-2 text-xs text-stone-500">
                           {t('profile.reviewsCount', { count: reviewItems.length })}
@@ -309,7 +324,15 @@ export const ProfilePublicPage: React.FC = () => {
                           {reviewItems.slice(0, 3).map((r) => (
                             <div key={r.id} className="bg-stone-50 border border-stone-100 rounded-xl p-3">
                               <div className="flex items-center justify-between">
-                                {renderStars(r.rating)}
+                                <div className="flex items-center gap-0.5">
+                                  {[1, 2, 3, 4, 5].map((v) => (
+                                    <Star
+                                      key={v}
+                                      size={12}
+                                      className={v <= r.rating ? 'text-amber-500 fill-amber-500' : 'text-stone-300'}
+                                    />
+                                  ))}
+                                </div>
                                 <div className="text-[10px] text-stone-400 uppercase tracking-widest">
                                   {new Date(r.createdAt).toLocaleDateString()}
                                 </div>

@@ -9,5 +9,6 @@ import { RedisModule } from '../redis/redis.module';
   imports: [ConfigModule, PrismaModule, RedisModule],
   controllers: [HealthController],
   providers: [HealthService],
+  exports: [HealthService],
 })
 export class HealthModule {}

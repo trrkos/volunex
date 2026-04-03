@@ -1,15 +1,13 @@
-// Free beautiful map styles — no API key required
-
+// Free map styles — no API key required.
+// OpenFreeMap: works with MapLibre GL v5+, OpenMapTiles schema.
 export const MAP_STYLES = {
-  voyager:
-    'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json',
-  dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-  light: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+  voyager: 'https://tiles.openfreemap.org/styles/liberty',
+  dark: 'https://tiles.openfreemap.org/styles/dark',
+  light: 'https://tiles.openfreemap.org/styles/positron',
 } as const;
 
 export type MapStyleKey = keyof typeof MAP_STYLES;
 
-// Default: voyager (clean, modern, colorful but not noisy)
 export const DEFAULT_MAP_STYLE: MapStyleKey = 'voyager';
 
 // Map config

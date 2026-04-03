@@ -408,7 +408,7 @@ export const OrganizerFlowPage: React.FC = () => {
                                 const opp = opportunities.find(o => o.id === app.opportunityId);
                                 const volunteer = users.find(u => u.id === app.volunteerId) ?? null;
                                 const match = opp ? getApplicantMatch(opp, app, volunteer) : null;
-                                const name = app.volunteerName ?? 'Volunteer';
+                                const name = app.volunteerName ?? t('roles.volunteer');
                                 return (
                                     <ApplicantCard
                                         key={app.id}
@@ -442,7 +442,7 @@ export const OrganizerFlowPage: React.FC = () => {
                                 const opp = opportunities.find(o => o.id === app.opportunityId);
                                 const volunteer = users.find(u => u.id === app.volunteerId) ?? null;
                                 const match = opp ? getApplicantMatch(opp, app, volunteer) : null;
-                                const name = app.volunteerName ?? 'Volunteer';
+                                const name = app.volunteerName ?? t('roles.volunteer');
                                 return (
                                     <ApplicantCard
                                         key={app.id}

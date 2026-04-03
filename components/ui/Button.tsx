@@ -7,6 +7,7 @@ type ButtonSize = 'sm' | 'md' | 'lg';
 export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  loading?: boolean;
 };
 
 const variantClass: Record<ButtonVariant, string> = {
@@ -35,15 +36,19 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       size = 'md',
       type = 'button',
       disabled,
+      loading,
       ...props
     },
     ref
   ) => {
+    const isDisabled = disabled || loading;
     return (
       <button
         ref={ref}
         type={type}
-        disabled={disabled}
+        disabled={isDisabled}
+        aria-disabled={isDisabled || undefined}
+        aria-busy={loading || undefined}
         className={cn(
           'inline-flex items-center justify-center gap-2 font-medium transition-all active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed',
           sizeClass[size],

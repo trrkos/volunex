@@ -49,7 +49,7 @@ async function bootstrap() {
   });
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('Volunex API')
+    .setTitle('Dobro API')
     .setDescription('Volunteering platform API')
     .setVersion('1.0')
     .addBearerAuth(
@@ -64,7 +64,7 @@ async function bootstrap() {
 
   const port = config.get<number>('PORT') ?? 3001;
   await app.listen(port);
-  logger.log(`Volunex backend listening on http://localhost:${port}`, 'Bootstrap');
+  logger.log(`Dobro backend listening on http://localhost:${port}`, 'Bootstrap');
 }
 
 void bootstrap();

@@ -49,6 +49,8 @@ export class MlService {
     volunteer: {
       userId: string;
       city?: string;
+      lat?: number;
+      lng?: number;
       categories: string[];
       skills: string[];
       bio?: string;
@@ -58,6 +60,8 @@ export class MlService {
       title: string;
       description: string;
       city?: string;
+      lat?: number;
+      lng?: number;
       categories: string[];
       skills: string[];
     }>;
@@ -66,6 +70,8 @@ export class MlService {
       opportunityId: string;
       weight: number;
     }>;
+    volunteerReviewTexts?: string[];
+    opportunityReviewMap?: Record<string, string[]>;
     topN?: number;
     weights?: { bert: number; cf: number; rules: number };
   }): Promise<
@@ -77,6 +83,12 @@ export class MlService {
       cfScore: number | null;
       ruleScore: number;
       reasons: string[];
+      reasonDetails: Array<{
+        type: string;
+        label: string;
+        km?: number;
+        similarity_pct?: number;
+      }>;
       algorithm: string;
     }>
   > {
@@ -97,6 +109,62 @@ export class MlService {
     } catch (err) {
       this.logger.warn('Hybrid ML unavailable', err);
       return [];
+    }
+  }
+
+  async getCfOnlyRecommendations(
+    payload: Parameters<MlService['getHybridRecommendations']>[0],
+  ): ReturnType<MlService['getHybridRecommendations']> {
+    try {
+      const res = await fetch(`${this.baseUrl}/recommendations/cf-only`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) throw new Error(`ML error: ${res.status}`);
+      const data = await res.json();
+      return data.recommendations ?? [];
+    } catch (err) {
+      this.logger.warn('CF-only ML unavailable', err);
+      return [];
+    }
+  }
+
+  async getBertOnlyRecommendations(
+    payload: Parameters<MlService['getHybridRecommendations']>[0],
+  ): ReturnType<MlService['getHybridRecommendations']> {
+    try {
+      const res = await fetch(`${this.baseUrl}/recommendations/bert-only`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) throw new Error(`ML error: ${res.status}`);
+      const data = await res.json();
+      return data.recommendations ?? [];
+    } catch (err) {
+      this.logger.warn('BERT-only ML unavailable', err);
+      return [];
+    }
+  }
+
+  async getReviewProfile(
+    texts: string[],
+  ): Promise<{ topKeywords: string[]; totalReviews: number }> {
+    try {
+      const res = await fetch(`${this.baseUrl}/review-profile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) throw new Error(`ML error: ${res.status}`);
+      return res.json();
+    } catch (err) {
+      this.logger.warn('Review profile unavailable', err);
+      return { topKeywords: [], totalReviews: texts.length };
     }
   }
 
@@ -179,6 +247,134 @@ export class MlService {
         topEmotions: [],
         sentimentBoost: 0,
       };
+    }
+  }
+
+  async naturalSearch(payload: {
+    query: string;
+    opportunities: Array<{
+      id: string;
+      title: string;
+      description: string;
+      city?: string;
+      categories: string[];
+      skills: string[];
+    }>;
+    topN?: number;
+  }): Promise<Array<{ opportunityId: string; score: number; title: string }>> {
+    try {
+      const res = await fetch(`${this.baseUrl}/search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: payload.query, opportunities: payload.opportunities, topN: payload.topN ?? 10 }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) throw new Error(`ML search error: ${res.status}`);
+      const data = await res.json();
+      return data.results ?? [];
+    } catch (err) {
+      this.logger.warn('ML natural search unavailable', err);
+      return [];
+    }
+  }
+
+  async suggestTags(payload: {
+    title: string;
+    description: string;
+    opportunities?: Array<{ id: string; title: string; description: string; category?: string }>;
+  }): Promise<{
+    categories: string[];
+    tags: string[];
+    target_audience: string;
+    time_commitment: string;
+    confidence: number;
+    sdg_goals: string[];
+  }> {
+    const res = await fetch(`${this.baseUrl}/opportunities/suggest-tags`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      throw new Error(`ML tagging service error: ${res.status}`);
+    }
+    return res.json();
+  }
+
+  async findSimilarOpportunities(
+    title: string,
+    description: string,
+    corpus: Array<{
+      id: string;
+      title: string;
+      description: string;
+      category?: string;
+      city?: string;
+      date?: string;
+    }>,
+    limit = 5,
+  ): Promise<{
+    similar: Array<{ id: string; title: string; similarity: number; category: string; city: string; date: string | null }>;
+    isDuplicate: boolean;
+  }> {
+    try {
+      const res = await fetch(`${this.baseUrl}/opportunities/find-similar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, description, limit, opportunities: corpus }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) throw new Error(`ML error: ${res.status}`);
+      return res.json();
+    } catch (err) {
+      this.logger.warn('find-similar ML unavailable', err);
+      return { similar: [], isDuplicate: false };
+    }
+  }
+
+  async suggestEventTiming(payload: {
+    category: string;
+    city?: string;
+    durationHours?: number;
+    targetVolunteers?: number;
+    organizerId?: string;
+    historicalData?: Array<{
+      dayOfWeek: string;
+      hour: number;
+      applicationsCount: number;
+      category: string;
+      city?: string;
+    }>;
+  }): Promise<{
+    recommendations: Array<{
+      dayOfWeek: string;
+      timeOfDay: string;
+      score: number;
+      expectedApplicants: number;
+      reasoning: string;
+    }>;
+    bestSlot: {
+      dayOfWeek: string;
+      timeOfDay: string;
+      score: number;
+      expectedApplicants: number;
+      reasoning: string;
+    } | null;
+    insights: string[];
+  }> {
+    try {
+      const res = await fetch(`${this.baseUrl}/scheduling/suggest-timing`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) throw new Error(`ML error: ${res.status}`);
+      return res.json();
+    } catch (err) {
+      this.logger.warn('Scheduling ML unavailable', err);
+      return { recommendations: [], bestSlot: null, insights: [] };
     }
   }
 

@@ -13,9 +13,12 @@ import { createAdminSlice } from './adminSlice';
 import { createHoursSlice } from './hoursSlice';
 import { createNotificationsSlice } from './notificationsSlice';
 import { createAnalyticsSlice } from './analyticsSlice';
+import { createRealtimeAnalyticsSlice } from './realtimeAnalyticsSlice';
+import { createOfflineSlice } from './offlineSlice';
 
 export const useAppStore = create<AppState>()((...a) => ({
   ...createAuthSlice(...a),
+  ...createOfflineSlice(...a),
   ...createOpportunitiesSlice(...a),
   ...createApplicationsSlice(...a),
   ...createConversationsSlice(...a),
@@ -28,6 +31,7 @@ export const useAppStore = create<AppState>()((...a) => ({
   ...createHoursSlice(...a),
   ...createNotificationsSlice(...a),
   ...createAnalyticsSlice(...a),
+  ...createRealtimeAnalyticsSlice(...a),
 }));
 
 export type { AppState } from './types';

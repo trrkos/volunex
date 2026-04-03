@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { ShieldCheck, Users, Flag, Settings, FileText, BarChart3, Sliders, Download, FlaskConical } from 'lucide-react';
+import { ShieldCheck, Users, Flag, Settings, FileText, BarChart3, Sliders, Download, FlaskConical, Activity, Leaf } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from '../ui/Layouts';
 
@@ -36,6 +36,7 @@ const SideLink = ({
 
 export const AdminLayout: React.FC = () => {
   const { t } = useTranslation();
+  const esgEnabled = (import.meta.env.VITE_FEATURE_ESG ?? '').toLowerCase() === 'true';
 
   return (
     <PageContainer className="pb-20">
@@ -58,8 +59,11 @@ export const AdminLayout: React.FC = () => {
             <SideLink to="/admin/settings" icon={Settings} label={t('admin.nav.settings')} />
             <SideLink to="/admin/audit" icon={FileText} label={t('admin.nav.audit')} />
             <SideLink to="/admin/analytics" icon={BarChart3} label={t('admin.nav.analytics')} />
+            <SideLink to="/admin/realtime" icon={Activity} label="Live Analytics" />
+            <SideLink to="/admin/performance" icon={Activity} label={t('admin.nav.performance')} />
             <SideLink to="/admin/ab-test" icon={FlaskConical} label={t('admin.nav.abTest', 'A/B Тест')} activeVariant="indigo" />
             <SideLink to="/admin/export" icon={Download} label={t('admin.nav.export')} />
+            {esgEnabled && <SideLink to="/admin/esg" icon={Leaf} label="ESG Reports" />}
           </div>
         </aside>
 

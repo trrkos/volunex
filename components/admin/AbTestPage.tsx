@@ -1,6 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useCallback, useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
+  LineChart,
+  Line,
   BarChart,
   Bar,
   XAxis,
@@ -8,184 +10,195 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  RadarChart,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-  Radar,
   Legend,
-  ReferenceLine,
 } from 'recharts';
-import { FlaskConical, RefreshCw, FileDown, Bot, ListChecks, AlertTriangle, X } from 'lucide-react';
-import { getApiClient } from '../../api';
-import type { GetAbComparisonResult } from '../../api';
+import {
+  FlaskConical,
+  RefreshCw,
+  Trophy,
+  TrendingUp,
+  AlertTriangle,
+  CheckCircle2,
+  Users,
+  MousePointerClick,
+  FileCheck,
+  Target,
+} from 'lucide-react';
 import { Button } from '../ui';
-import { VolunteerPicker } from './VolunteerPicker';
-import { cn } from '../../utils/cn';
+import { getAuthToken } from '../../api/client';
 
-function useCountUp(end: number, durationMs: number, enabled: boolean): number {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (!enabled) return;
-    setValue(0);
-    const start = performance.now();
-    const tick = () => {
-      const t = Math.min((performance.now() - start) / durationMs, 1);
-      setValue(end * t);
-      if (t < 1) requestAnimationFrame(tick);
-    };
-    const id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
-  }, [end, durationMs, enabled]);
-  return value;
+interface VariantStats {
+  users: number;
+  shown: number;
+  clicks: number;
+  applications: number;
+  completions: number;
+  ctr: number;
+  applicationRate: number;
+  completionRate: number;
+  avgPositionClicked: number;
 }
 
-type MetricCardMetric = {
-  key: string;
-  label: string;
-  value: number;
-  format: (v: number) => string;
-  progress: number;
-  color: string;
-  tip: string;
-};
+interface SignificanceResult {
+  ctrPValue: number;
+  applicationRatePValue: number;
+  isSignificant: boolean;
+  confidenceLevel: number;
+  winner: 'CF' | 'BERT' | null;
+  recommendedAction: string;
+}
+
+interface DailyTimeSeries {
+  date: string;
+  cfCtr: number;
+  bertCtr: number;
+  cfApplications: number;
+  bertApplications: number;
+}
+
+interface ABStats {
+  cf: VariantStats;
+  bert: VariantStats;
+  significance: SignificanceResult;
+  dailyTimeSeries: DailyTimeSeries[];
+}
+
+async function fetchABStats(from: string, to: string): Promise<ABStats> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const token = getAuthToken();
+  const res = await fetch(`${baseUrl}/ab-test/stats?from=${from}&to=${to}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`Error ${res.status}`);
+  return res.json();
+}
+
+async function declareWinner(algorithm: string): Promise<void> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const token = getAuthToken();
+  const res = await fetch(`${baseUrl}/admin/settings`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ recommendationAlgorithm: algorithm }),
+  });
+  if (!res.ok) throw new Error(`Error ${res.status}`);
+}
+
+const fmt = (v: number) => `${(v * 100).toFixed(1)}%`;
+const fmtInt = (v: number) => String(Math.round(v));
+
+function formatDateInput(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+const METRICS_ROWS = [
+  { key: 'ctr', label: 'CTR', format: fmt, cfKey: 'ctr' as const, bertKey: 'ctr' as const },
+  { key: 'applicationRate', label: 'Application Rate', format: fmt, cfKey: 'applicationRate' as const, bertKey: 'applicationRate' as const },
+  { key: 'completionRate', label: 'Completion Rate', format: fmt, cfKey: 'completionRate' as const, bertKey: 'completionRate' as const },
+  { key: 'avgPositionClicked', label: 'Avg Position Clicked', format: (v: number) => v.toFixed(1), cfKey: 'avgPositionClicked' as const, bertKey: 'avgPositionClicked' as const },
+] as const;
 
 export const AbTestPage: React.FC = () => {
-  const [data, setData] = useState<GetAbComparisonResult | null>(null);
+  const [data, setData] = useState<ABStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [volunteerId, setVolunteerId] = useState<string | null>(null);
-  const [mlBannerDismissed, setMlBannerDismissed] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const [confirmWinner, setConfirmWinner] = useState<'CF' | 'BERT' | null>(null);
+  const [declaring, setDeclaring] = useState(false);
 
-  const fetchData = useCallback(async (vid: string | null) => {
+  const now = new Date();
+  const [fromDate, setFromDate] = useState(formatDateInput(new Date(now.getTime() - 30 * 86400_000)));
+  const [toDate, setToDate] = useState(formatDateInput(now));
+
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const api = getApiClient();
-      const result = await api.getAbComparison(vid ?? undefined);
+      const result = await fetchABStats(fromDate, toDate);
       setData(result);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ошибка загрузки');
-      setData(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fromDate, toDate]);
 
-  useEffect(() => {
-    fetchData(volunteerId);
-  }, [volunteerId, fetchData]);
+  useEffect(() => { load(); }, [load]);
 
-  const handleRefresh = () => fetchData(volunteerId);
-  const handlePrint = () => window.print();
+  const handleDeclare = async (variant: 'CF' | 'BERT') => {
+    setDeclaring(true);
+    try {
+      await declareWinner(variant.toLowerCase());
+      setConfirmWinner(null);
+      load();
+    } catch {
+      setError('Не удалось объявить победителя');
+    } finally {
+      setDeclaring(false);
+    }
+  };
 
-  const ruleIds = data ? new Set(data.ruleResults.map((r) => r.opportunityId)) : new Set<string>();
-  const mlIds = data?.mlResults ? new Set(data.mlResults.map((r) => r.opportunityId)) : new Set<string>();
+  const funnelData = data ? [
+    { stage: 'Показано', cf: data.cf.shown, bert: data.bert.shown },
+    { stage: 'Клики', cf: data.cf.clicks, bert: data.bert.clicks },
+    { stage: 'Заявки', cf: data.cf.applications, bert: data.bert.applications },
+    { stage: 'Завершено', cf: data.cf.completions, bert: data.bert.completions },
+  ] : [];
 
-  if (!mounted) return null;
+  const dayOfWeekData = data ? (() => {
+    const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    const buckets = dayNames.map((name) => ({ name, cf: 0, bert: 0, cfTotal: 0, bertTotal: 0 }));
+    for (const d of data.dailyTimeSeries) {
+      const dow = (new Date(d.date).getDay() + 6) % 7;
+      buckets[dow].cf += d.cfApplications;
+      buckets[dow].bert += d.bertApplications;
+      buckets[dow].cfTotal++;
+      buckets[dow].bertTotal++;
+    }
+    return buckets.map((b) => ({
+      name: b.name,
+      CF: b.cfTotal > 0 ? Math.round(b.cf / b.cfTotal * 100) / 100 : 0,
+      BERT: b.bertTotal > 0 ? Math.round(b.bert / b.bertTotal * 100) / 100 : 0,
+    }));
+  })() : [];
 
   return (
-    <div className="space-y-6 print:space-y-4">
-      {/* BLOCK 1 — Hero header */}
-      <div className="no-print rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm print:border-0 print:shadow-none">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <h1 className="text-3xl md:text-4xl font-serif font-bold bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
-              ⚗️ A/B Сравнение алгоритмов
+            <h1 className="text-3xl font-serif font-bold bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent flex items-center gap-3">
+              <FlaskConical size={28} className="text-indigo-600" />
+              A/B Тест: CF vs BERT
             </h1>
             <p className="mt-2 text-stone-600">
-              ML (TF-IDF) vs Rule-Based матчинг · Сравнительный анализ качества рекомендаций
+              Поведенческое сравнение алгоритмов рекомендаций
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <VolunteerPicker
-              value={volunteerId}
-              onSelect={setVolunteerId}
-              placeholder="Волонтёр"
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="rounded-xl border border-stone-200 px-3 py-2 text-sm"
             />
-            <Button
-              variant="secondary"
-              onClick={handleRefresh}
-              disabled={loading}
-              className="gap-2 no-print"
-            >
-              <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
+            <span className="text-stone-400">—</span>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="rounded-xl border border-stone-200 px-3 py-2 text-sm"
+            />
+            <Button variant="secondary" onClick={load} disabled={loading} className="gap-2">
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
               Обновить
             </Button>
-            <Button
-              variant="secondary"
-              onClick={handlePrint}
-              className="gap-2 no-print"
-            >
-              <FileDown size={18} />
-              Скачать PDF
-            </Button>
-          </div>
-        </div>
-
-        {loading && (
-          <div className="mt-4 flex items-center gap-3 text-stone-500">
-            <div className="h-2 flex-1 max-w-xs rounded-full bg-stone-200 overflow-hidden">
-              <motion.div
-                className="h-full bg-gradient-to-r from-indigo-400 to-violet-400"
-                initial={{ width: '0%' }}
-                animate={{ width: '60%' }}
-                transition={{ repeat: Infinity, duration: 1.2, repeatType: 'reverse' }}
-                style={{ width: '60%' }}
-              />
-            </div>
-            <span className="text-sm">Загрузка данных анализа…</span>
-          </div>
-        )}
-
-        {!loading && data && data.volunteer.id && (
-          <p className="mt-4 text-sm text-stone-600">
-            Анализ по профилю: <strong>{data.volunteer.name}</strong>
-            {data.volunteer.city && ` · ${data.volunteer.city}`}
-            {data.volunteer.categories.length > 0 && ` · категории: ${data.volunteer.categories.join(', ')}`}
-          </p>
-        )}
-
-        {/* Print-only header */}
-        <div className="print-only hidden print:block mt-4 pt-4 border-t border-stone-200">
-          <div className="text-xs font-semibold text-stone-500 uppercase tracking-wider">
-            Volunex — Анализ алгоритмов рекомендаций
-          </div>
-          <div className="text-sm text-stone-600 mt-1">
-            {data?.generatedAt ? new Date(data.generatedAt).toLocaleString('ru-RU') : ''}
-            {data?.volunteer.name && ` · ${data.volunteer.name}`}
           </div>
         </div>
       </div>
-
-      {/* ML unavailable banner */}
-      <AnimatePresence>
-        {!loading && data && !data.mlAvailable && !mlBannerDismissed && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-3 no-print"
-          >
-            <AlertTriangle size={20} className="text-amber-600 shrink-0 mt-0.5" />
-            <p className="text-sm text-amber-800 flex-1">
-              ML-сервис недоступен — показаны только Rule-Based результаты
-            </p>
-            <button
-              type="button"
-              onClick={() => setMlBannerDismissed(true)}
-              className="p-1 rounded-lg hover:bg-amber-100 text-amber-700"
-              aria-label="Закрыть"
-            >
-              <X size={18} />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800 text-sm">
@@ -193,384 +206,270 @@ export const AbTestPage: React.FC = () => {
         </div>
       )}
 
-      {!loading && data && !data.volunteer.id && !error && (
-        <div className="rounded-2xl border border-stone-200 bg-stone-50 p-12 text-center">
-          <p className="text-stone-600">Нет подходящих волонтёров для анализа. Выберите волонтёра с заявками или добавьте данные.</p>
-        </div>
+      {loading && (
+        <div className="py-12 text-center text-stone-500">Загрузка данных…</div>
       )}
 
-      {!loading && data && data.volunteer.id && (() => {
-            const metricsList: MetricCardMetric[] = [
-              {
-                key: 'avgMlScore',
-                label: 'Средний ML score',
-                value: data.metrics.avgMlScore,
-                format: (v: number) => `${Math.round(v * 100)}%`,
-                progress: data.metrics.avgMlScore,
-                color: 'violet',
-                tip: 'Средняя оценка ML по топ-10 рекомендаций',
-              },
-              {
-                key: 'overlap',
-                label: 'Пересечение результатов',
-                value: data.metrics.overlap,
-                format: (v: number) => `${v} / 10`,
-                progress: data.metrics.overlap / 10,
-                color: 'neutral',
-                tip: 'Сколько инициатив в топ-10 у обоих алгоритмов',
-              },
-              {
-                key: 'mlExclusive',
-                label: 'ML эксклюзив',
-                value: data.metrics.mlExclusive,
-                format: (v: number) => String(v),
-                progress: data.metrics.mlExclusive / 10,
-                color: 'violet',
-                tip: 'Уникальные рекомендации только у ML',
-              },
-              {
-                key: 'mlCoverage',
-                label: 'ML покрытие',
-                value: data.metrics.mlCoverageScore,
-                format: (v: number) => `${Math.round(v * 100)}%`,
-                progress: data.metrics.mlCoverageScore,
-                color: 'green',
-                tip: 'Доля rule-based результатов, покрытых ML',
-              },
-              {
-                key: 'mlDiversity',
-                label: 'Разнообразие ML',
-                value: data.metrics.mlDiversity,
-                format: (v: number) => `${Math.round(v * 100)}%`,
-                progress: data.metrics.mlDiversity,
-                color: 'green',
-                tip: 'Уникальные категории в топе ML',
-              },
-              {
-                key: 'total',
-                label: 'Всего инициатив',
-                value: data.totalOpportunities,
-                format: (v: number) => String(v),
-                progress: 1,
-                color: 'neutral',
-                tip: 'Число инициатив в пуле',
-              },
-            ];
-            return (
+      {!loading && data && (
         <>
-          {/* BLOCK 2 — Key metrics cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-            {metricsList.map((m, i) => (
-              <MetricCard metric={m} index={i} mounted={mounted} key={m.key} />
-            ))}
+          {/* Cohort counts */}
+          <div className="grid grid-cols-2 gap-4">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+              className="rounded-2xl border-2 border-blue-200 bg-blue-50/50 p-5"
+            >
+              <div className="flex items-center gap-2 text-blue-800 text-sm font-bold uppercase tracking-wider">
+                <Users size={16} /> CF (Collaborative Filtering)
+              </div>
+              <div className="mt-2 text-3xl font-serif font-bold text-blue-900 tabular-nums">
+                {data.cf.users} <span className="text-base font-normal text-blue-600">пользователей</span>
+              </div>
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}
+              className="rounded-2xl border-2 border-violet-200 bg-violet-50/50 p-5"
+            >
+              <div className="flex items-center gap-2 text-violet-800 text-sm font-bold uppercase tracking-wider">
+                <Users size={16} /> BERT (Semantic)
+              </div>
+              <div className="mt-2 text-3xl font-serif font-bold text-violet-900 tabular-nums">
+                {data.bert.users} <span className="text-base font-normal text-violet-600">пользователей</span>
+              </div>
+            </motion.div>
           </div>
 
-          {/* BLOCK 3 — Side-by-side results */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <div className="rounded-[2rem] border-2 border-violet-200 bg-white overflow-hidden shadow-sm">
-              <div className="px-5 py-4 bg-gradient-to-r from-violet-50 to-indigo-50 border-b border-violet-100">
-                <span className="flex items-center gap-2 text-violet-800 font-semibold">
-                  <Bot size={18} /> ML (TF-IDF)
-                </span>
-              </div>
-              <div className="p-4 space-y-3 max-h-[480px] overflow-y-auto custom-scrollbar">
-                {(data.mlResults ?? []).map((r, idx) => {
-                  const inRule = ruleIds.has(r.opportunityId);
-                  const exclusive = !inRule;
-                  return (
-                    <motion.div
-                      key={r.opportunityId}
-                      initial={{ opacity: 0, x: -12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: idx * 0.05 }}
-                      className={cn(
-                        'rounded-xl border p-4',
-                        exclusive ? 'border-violet-200 bg-violet-50/50' : 'border-stone-200 bg-white',
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-full bg-violet-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                            {idx + 1}
-                          </span>
-                          <span className="font-medium text-stone-900">{r.title}</span>
-                        </span>
-                        <span className="text-sm font-semibold text-violet-600 tabular-nums shrink-0">
-                          {r.score != null ? `${Math.round(r.score * 100)}%` : '—'}
-                        </span>
-                      </div>
-                      {r.score != null && (
-                        <div className="mt-2 h-1.5 rounded-full bg-stone-100 overflow-hidden">
-                          <motion.div
-                            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
-                            initial={{ width: 0 }}
-                            animate={{ width: `${(r.score ?? 0) * 100}%` }}
-                            transition={{ delay: idx * 0.05 + 0.2, duration: 0.4 }}
-                          />
-                        </div>
-                      )}
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {r.reasons.slice(0, 3).map((reason, i) => (
-                          <span
-                            key={i}
-                            className="text-[11px] px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 border border-violet-200"
-                          >
-                            {reason}
-                          </span>
-                        ))}
-                      </div>
-                      <div className="mt-2 flex gap-2">
-                        {inRule && (
-                          <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            ✓ Совпадает
-                          </span>
-                        )}
-                        {exclusive && (
-                          <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full bg-violet-100 text-violet-800 border border-violet-200">
-                            ★ ML эксклюзив
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })}
-                {(!data.mlResults || data.mlResults.length === 0) && (
-                  <p className="text-stone-500 text-sm py-4">Нет ML-результатов</p>
-                )}
-              </div>
+          {/* Comparison Table */}
+          <div className="rounded-[2rem] border border-stone-200 bg-white shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-stone-100">
+              <h2 className="text-sm font-bold uppercase tracking-widest text-stone-500">Сравнение метрик</h2>
             </div>
-
-            <div className="rounded-[2rem] border-2 border-amber-200 bg-white overflow-hidden shadow-sm">
-              <div className="px-5 py-4 bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-100">
-                <span className="flex items-center gap-2 text-amber-800 font-semibold">
-                  <ListChecks size={18} /> Rule-Based
-                </span>
-              </div>
-              <div className="p-4 space-y-3 max-h-[480px] overflow-y-auto custom-scrollbar">
-                {data.ruleResults.map((r, idx) => {
-                  const inMl = mlIds.has(r.opportunityId);
-                  return (
-                    <motion.div
-                      key={r.opportunityId}
-                      initial={{ opacity: 0, x: 12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: idx * 0.05 }}
-                      className="rounded-xl border border-stone-200 p-4 bg-white"
-                    >
-                      <div className="flex items-start gap-2">
-                        <span className="w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                          {idx + 1}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <span className="font-medium text-stone-900">{r.title}</span>
-                          <ul className="mt-2 text-xs text-stone-600 list-disc list-inside space-y-0.5">
-                            {r.reasons.map((reason, i) => (
-                              <li key={i}>{reason}</li>
-                            ))}
-                          </ul>
-                          {inMl && (
-                            <span className="inline-block mt-2 text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                              ✓ Совпадает
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-stone-50 text-stone-500 text-xs uppercase tracking-wider">
+                    <th className="text-left px-6 py-3 font-bold">Метрика</th>
+                    <th className="text-center px-6 py-3 font-bold text-blue-700">CF</th>
+                    <th className="text-center px-6 py-3 font-bold text-violet-700">BERT</th>
+                    <th className="text-center px-6 py-3 font-bold">Разница</th>
+                    <th className="text-center px-6 py-3 font-bold">Значимость</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {METRICS_ROWS.map((row) => {
+                    const cfVal = data.cf[row.cfKey];
+                    const bertVal = data.bert[row.bertKey];
+                    const diff = cfVal === 0 && bertVal === 0
+                      ? 0
+                      : Math.round(((bertVal - cfVal) / Math.max(cfVal, 0.0001)) * 100);
+                    const isSignificant = row.key === 'ctr'
+                      ? data.significance.ctrPValue < 0.05
+                      : row.key === 'applicationRate'
+                        ? data.significance.applicationRatePValue < 0.05
+                        : false;
+                    return (
+                      <tr key={row.key} className="border-t border-stone-100 hover:bg-stone-50/50">
+                        <td className="px-6 py-4 font-medium text-stone-900">{row.label}</td>
+                        <td className="px-6 py-4 text-center tabular-nums text-blue-800 font-semibold">
+                          {row.format(cfVal)}
+                        </td>
+                        <td className="px-6 py-4 text-center tabular-nums text-violet-800 font-semibold">
+                          {row.format(bertVal)}
+                        </td>
+                        <td className="px-6 py-4 text-center tabular-nums">
+                          <span className={diff > 0 ? 'text-emerald-600' : diff < 0 ? 'text-red-600' : 'text-stone-500'}>
+                            {diff > 0 ? '+' : ''}{diff}%
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          {isSignificant ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 text-xs font-bold">
+                              <CheckCircle2 size={14} /> Да
                             </span>
+                          ) : (
+                            <span className="text-stone-400 text-xs">—</span>
                           )}
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
 
-          {/* BLOCK 4 — Charts */}
+          {/* Charts row 1: CTR over time + Applications by day of week */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm">
-              <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4">
-                Распределение ML score по рангу
-              </div>
-              <div className="h-72">
-                {data.mlResults && data.mlResults.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={data.mlResults.map((r, i) => ({
-                        rank: i + 1,
-                        score: (r.score ?? 0) * 100,
-                        title: r.title,
-                      }))}
-                      margin={{ top: 16, right: 16, left: 0, bottom: 24 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
-                      <XAxis dataKey="rank" type="number" domain={[1, 10]} tick={{ fontSize: 11 }} />
-                      <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} tickFormatter={(v) => `${v}%`} />
-                      <ReferenceLine y={50} stroke="#a8a29e" strokeDasharray="4 2" label={{ value: 'Минимальный порог', fontSize: 10 }} />
-                      <Tooltip
-                        formatter={(value: number) => [`${value.toFixed(1)}%`, 'Score']}
-                        labelFormatter={(_, payload) => payload[0]?.payload?.title ?? ''}
-                      />
-                      <Bar
-                        dataKey="score"
-                        fill="url(#mlBarGradient)"
-                        radius={[4, 4, 0, 0]}
-                        name="ML score"
-                      />
-                      <defs>
-                        <linearGradient id="mlBarGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#6366f1" />
-                          <stop offset="100%" stopColor="#8b5cf6" />
-                        </linearGradient>
-                      </defs>
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="h-full flex items-center justify-center text-stone-500 text-sm">Нет данных ML</div>
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm">
-              <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4">
-                Сравнение по критериям (радар)
+              <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
+                <TrendingUp size={14} /> CTR по дням (30 дней)
               </div>
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
-                  <RadarChart
-                    data={[
-                      { subject: 'Точность', ML: Math.round((data.metrics.avgMlScore * 100) / 10) * 10 || 50, Rule: 45, fullMark: 100 },
-                      { subject: 'Разнообразие', ML: Math.round(data.metrics.mlDiversity * 100), Rule: Math.round(data.metrics.ruleDiversity * 100), fullMark: 100 },
-                      { subject: 'Покрытие', ML: Math.round(data.metrics.mlCoverageScore * 100), Rule: Math.round(data.metrics.overlap / 10 * 100), fullMark: 100 },
-                      { subject: 'Уникальность', ML: Math.min(100, data.metrics.mlExclusive * 25), Rule: Math.min(100, data.metrics.ruleExclusive * 25), fullMark: 100 },
-                      { subject: 'Скорость', ML: 85, Rule: 70, fullMark: 100 },
-                    ]}
-                    margin={{ top: 24, right: 24, bottom: 24, left: 24 }}
-                  >
-                    <PolarGrid stroke="#e7e5e4" />
-                    <PolarAngleAxis dataKey="subject" tick={{ fontSize: 11 }} />
-                    <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fontSize: 10 }} />
-                    <Radar name="ML" dataKey="ML" stroke="#6366f1" fill="#6366f1" fillOpacity={0.7} strokeWidth={2} />
-                    <Radar name="Rule-Based" dataKey="Rule" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.7} strokeWidth={2} />
+                  <LineChart data={data.dailyTimeSeries} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 10 }}
+                      tickFormatter={(v: string) => v.slice(5)}
+                    />
+                    <YAxis tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`} />
+                    <Tooltip
+                      formatter={(value: number, name: string) => [`${(value * 100).toFixed(2)}%`, name]}
+                      labelFormatter={(label: string) => `Дата: ${label}`}
+                    />
                     <Legend />
-                  </RadarChart>
+                    <Line type="monotone" dataKey="cfCtr" name="CF CTR" stroke="#3b82f6" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="bertCtr" name="BERT CTR" stroke="#8b5cf6" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm">
+              <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
+                <Target size={14} /> Заявки по дням недели
+              </div>
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dayOfWeekData} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="CF" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="BERT" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                  </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
           </div>
 
-          {/* BLOCK 5 — Methodology footer */}
-          <div className="rounded-[2rem] border border-stone-200 bg-stone-50/60 p-6 shadow-sm">
-            <h3 className="text-lg font-serif font-semibold text-stone-900 flex items-center gap-2">
-              <FlaskConical size={20} /> Методология
-            </h3>
-            <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <h4 className="text-sm font-semibold text-violet-700 mb-2">
-                  🧠 Нейросеть BERT
-                </h4>
-                <ul className="text-xs text-gray-600 space-y-1">
-                  <li>• paraphrase-multilingual-MiniLM</li>
-                  <li>• 117M параметров</li>
-                  <li>• 384-мерные эмбеддинги</li>
-                  <li>• Понимает смысл текста</li>
-                  <li>• Вес в гибриде: 40%</li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-sm font-semibold text-indigo-700 mb-2">
-                  🤝 Коллаборативная фильтрация
-                </h4>
-                <ul className="text-xs text-gray-600 space-y-1">
-                  <li>• SVD матричная факторизация</li>
-                  <li>• 20 латентных факторов</li>
-                  <li>• Анализ поведения пользователей</li>
-                  <li>• &quot;Похожие волонтёры выбирали&quot;</li>
-                  <li>• Вес в гибриде: 40%</li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-sm font-semibold text-amber-700 mb-2">
-                  📋 Rule-Based
-                </h4>
-                <ul className="text-xs text-gray-600 space-y-1">
-                  <li>• Точное совпадение города</li>
-                  <li>• Совпадение категорий</li>
-                  <li>• Работает без данных</li>
-                  <li>• Прозрачная логика</li>
-                  <li>• Вес в гибриде: 20%</li>
-                </ul>
-              </div>
+          {/* Funnel chart */}
+          <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm">
+            <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
+              <FileCheck size={14} /> Воронка: Показано → Клик → Заявка → Завершено
             </div>
-            <div className="mt-4 pt-4 border-t border-stone-200 flex flex-wrap gap-4 text-xs text-stone-500">
-              <span>Дата анализа: {data.generatedAt ? new Date(data.generatedAt).toLocaleString('ru-RU') : '—'}</span>
-              <span>Всего инициатив: {data.totalOpportunities}</span>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={funnelData} layout="vertical" margin={{ top: 8, right: 32, left: 80, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                  <XAxis type="number" tick={{ fontSize: 10 }} />
+                  <YAxis dataKey="stage" type="category" tick={{ fontSize: 12 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="cf" name="CF" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="bert" name="BERT" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </div>
-        </>
-            );
-          })()}
 
-      {/* Print footer */}
-      <div className="print-only hidden print:block text-center text-xs text-stone-500 py-4 border-t border-stone-200">
-        Дипломная работа — {new Date().getFullYear()}
-      </div>
+          {/* Statistical significance card */}
+          <div className={`rounded-[2rem] border-2 p-6 shadow-sm ${
+            data.significance.isSignificant
+              ? 'border-emerald-200 bg-emerald-50/50'
+              : 'border-amber-200 bg-amber-50/50'
+          }`}>
+            <div className="flex items-start gap-4">
+              {data.significance.isSignificant ? (
+                <div className="w-12 h-12 rounded-2xl bg-emerald-100 flex items-center justify-center shrink-0">
+                  <Trophy size={24} className="text-emerald-600" />
+                </div>
+              ) : (
+                <div className="w-12 h-12 rounded-2xl bg-amber-100 flex items-center justify-center shrink-0">
+                  <AlertTriangle size={24} className="text-amber-600" />
+                </div>
+              )}
+              <div className="flex-1">
+                <h3 className="text-lg font-serif font-bold text-stone-900">
+                  Статистическая значимость
+                </h3>
+                <p className="mt-2 text-stone-700">
+                  {data.significance.recommendedAction}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-4 text-xs text-stone-500">
+                  <span>CTR p-value: <strong className="text-stone-800">{data.significance.ctrPValue.toFixed(4)}</strong></span>
+                  <span>App Rate p-value: <strong className="text-stone-800">{data.significance.applicationRatePValue.toFixed(4)}</strong></span>
+                  <span>Уверенность: <strong className="text-stone-800">{data.significance.confidenceLevel}%</strong></span>
+                </div>
+
+                {/* Progress bar toward significance */}
+                <div className="mt-4">
+                  <div className="flex justify-between text-xs text-stone-500 mb-1">
+                    <span>Прогресс до значимости</span>
+                    <span>{Math.min(100, data.significance.confidenceLevel)}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-stone-200 overflow-hidden">
+                    <motion.div
+                      className={`h-full rounded-full ${
+                        data.significance.isSignificant
+                          ? 'bg-emerald-500'
+                          : 'bg-amber-400'
+                      }`}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(100, data.significance.confidenceLevel)}%` }}
+                      transition={{ duration: 0.8 }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Admin: Declare Winner */}
+          <div className="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
+            <h3 className="text-sm font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
+              <MousePointerClick size={14} /> Объявить победителя
+            </h3>
+            <p className="text-sm text-stone-600 mb-4">
+              После объявления победителя все пользователи будут получать рекомендации по выбранному алгоритму.
+            </p>
+            <div className="flex gap-3">
+              <Button
+                variant="secondary"
+                onClick={() => setConfirmWinner('CF')}
+                className="gap-2 border-blue-200 text-blue-800 hover:bg-blue-50"
+              >
+                <Trophy size={16} /> Объявить: CF
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => setConfirmWinner('BERT')}
+                className="gap-2 border-violet-200 text-violet-800 hover:bg-violet-50"
+              >
+                <Trophy size={16} /> Объявить: BERT
+              </Button>
+            </div>
+
+            {confirmWinner && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-4 p-4 rounded-xl border border-amber-200 bg-amber-50"
+              >
+                <p className="text-sm text-amber-900 font-medium">
+                  Вы уверены, что хотите объявить <strong>{confirmWinner}</strong> победителем?
+                  Все пользователи будут переведены на этот алгоритм.
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <Button
+                    variant="primary"
+                    onClick={() => handleDeclare(confirmWinner)}
+                    disabled={declaring}
+                    className="gap-2"
+                  >
+                    {declaring ? 'Применяю…' : 'Подтвердить'}
+                  </Button>
+                  <Button variant="secondary" onClick={() => setConfirmWinner(null)} disabled={declaring}>
+                    Отмена
+                  </Button>
+                </div>
+              </motion.div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 };
-
-function MetricCard({
-  metric,
-  index,
-  mounted,
-}: {
-  metric: MetricCardMetric;
-  index: number;
-  mounted: boolean;
-  key?: string;
-}) {
-  const countUp = useCountUp(metric.value, 800, mounted);
-  const displayValue =
-    metric.key === 'avgMlScore' || metric.key === 'mlCoverage' || metric.key === 'mlDiversity'
-      ? metric.format(countUp)
-      : metric.format(Math.round(countUp));
-  const isViolet = metric.color === 'violet';
-  const isGreen = metric.color === 'green';
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.06 }}
-      className={cn(
-        'rounded-2xl border p-4 shadow-sm',
-        isViolet && 'border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50',
-        isGreen && 'border-emerald-200 bg-emerald-50/50',
-        !isViolet && !isGreen && 'border-stone-200 bg-white',
-      )}
-      title={metric.tip}
-    >
-      <div className="text-[10px] font-bold uppercase tracking-widest text-stone-500 truncate">
-        {metric.label}
-      </div>
-      <div className={cn(
-        'mt-2 text-2xl font-serif font-bold tabular-nums',
-        isViolet && 'text-violet-700',
-        isGreen && 'text-emerald-700',
-        !isViolet && !isGreen && 'text-stone-900',
-      )}>
-        {displayValue}
-      </div>
-      {metric.key !== 'total' && metric.progress < 1 && (
-        <div className="mt-2 h-1.5 rounded-full bg-stone-200 overflow-hidden">
-          <motion.div
-            className={cn(
-              'h-full rounded-full',
-              isViolet && 'bg-gradient-to-r from-violet-500 to-indigo-500',
-              isGreen && 'bg-emerald-500',
-              !isViolet && !isGreen && 'bg-stone-600',
-            )}
-            initial={{ width: 0 }}
-            animate={{ width: `${metric.progress * 100}%` }}
-            transition={{ delay: index * 0.06 + 0.3, duration: 0.5 }}
-          />
-        </div>
-      )}
-    </motion.div>
-  );
-}

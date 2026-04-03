@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dobro – волонтёрская платформа</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green: #16a34a;
+      --green-light: #22c55e;
+      --green-dark: #15803d;
+      --green-bg: #f0fdf4;
+      --text: var(--tg-theme-text-color, #111827);
+      --bg: var(--tg-theme-bg-color, #ffffff);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #f3f4f6);
+      --hint: var(--tg-theme-hint-color, #6b7280);
+      --link: var(--tg-theme-link-color, #16a34a);
+      --btn: var(--tg-theme-button-color, #16a34a);
+      --btn-text: var(--tg-theme-button-text-color, #ffffff);
+      --radius: 14px;
+      --card-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overscroll-behavior: none;
+    }
+
+    #app { display: flex; flex-direction: column; height: 100%; }
+
+    /* ── Pages ── */
+    .page { display: none; flex-direction: column; height: 100%; overflow-y: auto; }
+    .page.active { display: flex; }
+
+    /* ── Header ── */
+    .topbar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 16px;
+      background: var(--bg);
+      border-bottom: 1px solid rgba(0,0,0,.06);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .topbar-title { font-size: 17px; font-weight: 700; flex: 1; }
+    .back-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--green); font-size: 15px; font-weight: 600;
+      padding: 4px 0; display: flex; align-items: center; gap: 4px;
+    }
+    .back-btn svg { width: 18px; height: 18px; }
+
+    /* ── Home banner ── */
+    .banner {
+      background: linear-gradient(135deg, var(--green) 0%, var(--green-light) 100%);
+      padding: 32px 20px 28px;
+      color: #fff;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .banner-logo { font-size: 36px; margin-bottom: 6px; }
+    .banner h1 { font-size: 24px; font-weight: 800; line-height: 1.2; }
+    .banner p { margin-top: 8px; font-size: 14px; opacity: .88; }
+
+    /* ── Action grid ── */
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 20px 16px;
+    }
+    .action-btn {
+      background: var(--secondary-bg);
+      border: none; border-radius: var(--radius);
+      padding: 18px 12px;
+      cursor: pointer;
+      text-align: center;
+      transition: transform .15s, opacity .15s;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .action-btn:active { transform: scale(.96); opacity: .8; }
+    .action-btn .icon { font-size: 28px; }
+    .action-btn .label { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.3; }
+    .action-btn.wide { grid-column: 1 / -1; }
+
+    /* ── Section heading ── */
+    .section-title {
+      font-size: 13px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; color: var(--hint);
+      padding: 0 16px 8px;
+    }
+
+    /* ── Cards ── */
+    .card-list { padding: 0 16px 80px; display: flex; flex-direction: column; gap: 12px; }
+
+    .opp-card {
+      background: var(--secondary-bg);
+      border-radius: var(--radius);
+      padding: 14px 14px 12px;
+      box-shadow: var(--card-shadow);
+    }
+    .opp-card-header { display: flex; align-items: flex-start; gap: 10px; }
+    .opp-emoji { font-size: 26px; flex-shrink: 0; line-height: 1; }
+    .opp-info { flex: 1; min-width: 0; }
+    .opp-title { font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: break-word; }
+    .opp-meta { font-size: 12px; color: var(--hint); margin-top: 3px; }
+    .opp-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+    .spots-badge {
+      font-size: 12px; font-weight: 600;
+      background: #dcfce7; color: var(--green-dark);
+      border-radius: 20px; padding: 2px 10px;
+    }
+    .spots-badge.full { background: #fee2e2; color: #b91c1c; }
+    .apply-btn {
+      background: var(--green); color: #fff;
+      border: none; border-radius: 20px;
+      padding: 6px 16px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: opacity .15s;
+      text-decoration: none; display: inline-block;
+    }
+    .apply-btn:active { opacity: .8; }
+
+    /* ── Leaderboard ── */
+    .lb-list { padding: 0 16px 80px; display: flex; flex-direction: column; gap: 8px; }
+
+    .lb-item {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--secondary-bg);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--card-shadow);
+    }
+    .lb-rank {
+      font-size: 16px; font-weight: 800; width: 28px; text-align: center; flex-shrink: 0;
+      color: var(--hint);
+    }
+    .lb-rank.gold   { color: #f59e0b; }
+    .lb-rank.silver { color: #94a3b8; }
+    .lb-rank.bronze { color: #b45309; }
+    .lb-avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--green) 0%, var(--green-light) 100%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; color: #fff; font-weight: 700;
+      flex-shrink: 0;
+    }
+    .lb-body { flex: 1; min-width: 0; }
+    .lb-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-hours { font-size: 12px; color: var(--hint); }
+    .lb-streak { font-size: 13px; color: var(--green); font-weight: 700; flex-shrink: 0; }
+
+    /* ── States ── */
+    .state {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; padding: 48px 24px; color: var(--hint); text-align: center;
+      flex: 1;
+    }
+    .state .state-icon { font-size: 40px; }
+    .state p { font-size: 14px; line-height: 1.5; }
+    .retry-btn {
+      background: var(--green); color: #fff; border: none;
+      border-radius: 20px; padding: 8px 20px; font-size: 14px; font-weight: 600;
+      cursor: pointer; margin-top: 4px;
+    }
+
+    /* ── Spinner ── */
+    .spinner {
+      width: 32px; height: 32px;
+      border: 3px solid rgba(22, 163, 74, .2);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ HOME ═══ -->
+  <div id="page-home" class="page active">
+    <div class="banner">
+      <div class="banner-logo">🌿</div>
+      <h1>Dobro</h1>
+      <p>Волонтёрская платформа</p>
+    </div>
+
+    <div style="padding: 20px 16px 8px;">
+      <div class="section-title">Быстрые действия</div>
+    </div>
+
+    <div class="actions">
+      <button class="action-btn" onclick="navigate('opportunities')">
+        <span class="icon">🔍</span>
+        <span class="label">Найти<br>возможности</span>
+      </button>
+      <button class="action-btn" onclick="openMainApp()">
+        <span class="icon">📋</span>
+        <span class="label">Мои<br>заявки</span>
+      </button>
+      <button class="action-btn wide" onclick="navigate('leaderboard')">
+        <span class="icon">🏆</span>
+        <span class="label">Таблица лидеров недели</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ OPPORTUNITIES ═══ -->
+  <div id="page-opportunities" class="page">
+    <div class="topbar">
+      <button class="back-btn" onclick="navigate('home')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        Назад
+      </button>
+      <span class="topbar-title">Возможности</span>
+    </div>
+    <div id="opp-content" class="state">
+      <div class="spinner"></div>
+    </div>
+  </div>
+
+  <!-- ═══ LEADERBOARD ═══ -->
+  <div id="page-leaderboard" class="page">
+    <div class="topbar">
+      <button class="back-btn" onclick="navigate('home')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        Назад
+      </button>
+      <span class="topbar-title">Лидеры недели</span>
+    </div>
+    <div id="lb-content" class="state">
+      <div class="spinner"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── Telegram WebApp init ──
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+  }
+
+  // ── Config ──
+  const API_BASE = (tg?.initDataUnsafe?.start_param === undefined)
+    ? '/api'
+    : '/api';
+
+  const CATEGORY_EMOJI = {
+    education: '📚', environment: '🌿', health: '❤️',
+    animals: '🐾', culture: '🎭', sports: '⚽',
+    community: '🤝', other: '✨',
+  };
+
+  // ── Routing ──
+  let currentPage = 'home';
+
+  function navigate(page) {
+    document.getElementById('page-' + currentPage)?.classList.remove('active');
+    currentPage = page;
+    document.getElementById('page-' + page)?.classList.add('active');
+    window.location.hash = page === 'home' ? '' : page;
+
+    if (page === 'opportunities') loadOpportunities();
+    if (page === 'leaderboard') loadLeaderboard();
+
+    if (tg) {
+      if (page === 'home') {
+        tg.MainButton.hide();
+        tg.BackButton.hide();
+      } else {
+        tg.BackButton.show();
+      }
+    }
+  }
+
+  if (tg) {
+    tg.BackButton.onClick(() => navigate('home'));
+  }
+
+  // Handle initial hash
+  const initHash = window.location.hash.replace('#', '');
+  if (initHash === 'opportunities' || initHash === 'leaderboard') {
+    navigate(initHash);
+  }
+
+  // ── Open main app ──
+  function openMainApp() {
+    const url = document.querySelector('meta[name="app-url"]')?.content ?? '/';
+    if (tg) {
+      tg.openLink(url);
+    } else {
+      window.open(url, '_blank');
+    }
+  }
+
+  // ── Fetch helper ──
+  async function apiFetch(path) {
+    const res = await fetch(API_BASE + path, {
+      headers: tg?.initData ? { 'X-Telegram-Init-Data': tg.initData } : {},
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  // ── Opportunities ──
+  let oppLoaded = false;
+
+  async function loadOpportunities() {
+    if (oppLoaded) return;
+    const el = document.getElementById('opp-content');
+    el.innerHTML = '<div class="spinner"></div>';
+    el.className = 'state';
+
+    try {
+      const data = await apiFetch('/opportunities?limit=10');
+      const items = data.items ?? [];
+      oppLoaded = true;
+
+      if (items.length === 0) {
+        el.className = 'state';
+        el.innerHTML = '<span class="state-icon">🌱</span><p>Пока нет доступных возможностей.<br>Загляните позже!</p>';
+        return;
+      }
+
+      el.className = 'card-list';
+      el.innerHTML = items.map(renderOppCard).join('');
+    } catch (e) {
+      el.className = 'state';
+      el.innerHTML = `
+        <span class="state-icon">⚠️</span>
+        <p>Не удалось загрузить данные.<br>${e.message}</p>
+        <button class="retry-btn" onclick="oppLoaded=false;loadOpportunities()">Повторить</button>
+      `;
+    }
+  }
+
+  function renderOppCard(opp) {
+    const emoji = CATEGORY_EMOJI[opp.category] ?? '✨';
+    const spotsLeft = Math.max(0, (opp.spotsTotal ?? 0) - (opp.spotsFilled ?? 0));
+    const full = spotsLeft === 0;
+    const spotsLabel = full ? 'Мест нет' : `${spotsLeft} мест`;
+    const badgeClass = full ? 'spots-badge full' : 'spots-badge';
+    const applyUrl = `/opportunities/${opp.id}`;
+
+    return `
+      <div class="opp-card">
+        <div class="opp-card-header">
+          <span class="opp-emoji">${emoji}</span>
+          <div class="opp-info">
+            <div class="opp-title">${escHtml(opp.title)}</div>
+            <div class="opp-meta">📍 ${escHtml(opp.location || 'Онлайн')} · 📅 ${escHtml(opp.date ?? '')}</div>
+          </div>
+        </div>
+        <div class="opp-footer">
+          <span class="${badgeClass}">${spotsLabel}</span>
+          ${!full
+            ? `<a class="apply-btn" href="${applyUrl}" onclick="openOppLink(event,'${escAttr(applyUrl)}')">Записаться</a>`
+            : `<span style="font-size:12px;color:var(--hint)">Мест нет</span>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  function openOppLink(e, url) {
+    e.preventDefault();
+    if (tg) tg.openLink(window.location.origin + url);
+    else window.open(url, '_blank');
+  }
+
+  // ── Leaderboard ──
+  let lbLoaded = false;
+
+  async function loadLeaderboard() {
+    if (lbLoaded) return;
+    const el = document.getElementById('lb-content');
+    el.innerHTML = '<div class="spinner"></div>';
+    el.className = 'state';
+
+    try {
+      const data = await apiFetch('/leaderboard?period=week&limit=10');
+      const items = Array.isArray(data) ? data : (data.items ?? []);
+      lbLoaded = true;
+
+      if (items.length === 0) {
+        el.className = 'state';
+        el.innerHTML = '<span class="state-icon">🏆</span><p>Пока нет данных<br>за эту неделю.</p>';
+        return;
+      }
+
+      el.className = 'lb-list';
+      el.innerHTML = items.map((u, i) => renderLbItem(u, i + 1)).join('');
+    } catch (e) {
+      el.className = 'state';
+      el.innerHTML = `
+        <span class="state-icon">⚠️</span>
+        <p>Не удалось загрузить данные.<br>${e.message}</p>
+        <button class="retry-btn" onclick="lbLoaded=false;loadLeaderboard()">Повторить</button>
+      `;
+    }
+  }
+
+  function renderLbItem(user, rank) {
+    const rankClasses = ['', 'gold', 'silver', 'bronze'];
+    const rankClass = rankClasses[rank] ?? '';
+    const rankIcon = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+    const initial = (user.name ?? user.email ?? '?')[0].toUpperCase();
+    const name = escHtml(user.name ?? user.email ?? 'Аноним');
+    const hours = user.hours ?? user.totalHours ?? 0;
+    const streak = user.streak ?? 0;
+
+    return `
+      <div class="lb-item">
+        <div class="lb-rank ${rankClass}">${rankIcon}</div>
+        <div class="lb-avatar">${initial}</div>
+        <div class="lb-body">
+          <div class="lb-name">${name}</div>
+          <div class="lb-hours">${hours} ч волонтёрства</div>
+        </div>
+        ${streak > 0 ? `<div class="lb-streak">🔥 ${streak}</div>` : ''}
+      </div>
+    `;
+  }
+
+  // ── Utils ──
+  function escHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+  function escAttr(s) { return escHtml(s); }
+</script>
+</body>
+</html>

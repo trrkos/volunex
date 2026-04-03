@@ -19,6 +19,17 @@ export class AnalyticsOrganizerController {
   getOrganizerStats(@CurrentUser() user: JwtPayloadUser) {
     return this.analytics.getOrganizerStats(user.id);
   }
+
+  @Get('organizer/funnel')
+  getOrganizerFunnel(
+    @CurrentUser() user: JwtPayloadUser,
+    @Query('opportunityId') opportunityId?: string,
+  ) {
+    return this.analytics.getOrganizerFunnel(
+      user.id,
+      opportunityId?.trim() || undefined,
+    );
+  }
 }
 
 @Controller('events')

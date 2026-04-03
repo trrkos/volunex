@@ -1,7 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, FileText, Flag, Settings, ShieldCheck, Users, Search, UserCog, MoreVertical, Copy, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { BarChart3, FileText, Flag, Settings, ShieldCheck, Users, Search, UserCog, MoreVertical, Copy, ExternalLink, Plus, Trash2, Activity, RefreshCw } from 'lucide-react';
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Legend,
+} from 'recharts';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store';
 import { ApplicationStatus, ModerationReportStatus, OrgVerificationStatus, UserRole, UserStatus } from '../../types';
@@ -49,7 +53,154 @@ export const AdminHomePage: React.FC = () => {
         <Card to="/admin/settings" icon={Settings} title={t('admin.cards.settingsTitle')} desc={t('admin.cards.settingsDesc')} />
         <Card to="/admin/audit" icon={FileText} title={t('admin.cards.auditTitle')} desc={t('admin.cards.auditDesc')} />
         <Card to="/admin/analytics" icon={BarChart3} title={t('admin.cards.analyticsTitle')} desc={t('admin.cards.analyticsDesc')} />
+        <Card to="/admin/performance" icon={Activity} title="Производительность API" desc="Графики латентности, статусов и uptime из /metrics" />
       </div>
+    </div>
+  );
+};
+
+interface MetricsData {
+  uptimeSeconds: number;
+  requests: Record<string, {
+    byStatus: Record<string, number>;
+    latencyMs: { p50: number; p95: number };
+  }>;
+}
+
+export const AdminPerformancePage: React.FC = () => {
+  const [metrics, setMetrics] = useState<MetricsData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+      const token = localStorage.getItem('volunex_access_token');
+      const res = await fetch(`${baseUrl}/metrics`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setMetrics((await res.json()) as MetricsData);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ошибка загрузки');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const latencyData = useMemo(() => {
+    if (!metrics) return [];
+    type RouteMetrics = MetricsData['requests'][string];
+    return (Object.entries(metrics.requests) as [string, RouteMetrics][])
+      .map(([route, data]) => ({
+        route: route.length > 28 ? '…' + route.slice(-25) : route,
+        p50: Math.round(data.latencyMs.p50),
+        p95: Math.round(data.latencyMs.p95),
+      }))
+      .sort((a, b) => b.p95 - a.p95)
+      .slice(0, 10);
+  }, [metrics]);
+
+  const statusData = useMemo(() => {
+    if (!metrics) return [];
+    const totals: Record<string, number> = {};
+    Object.values(metrics.requests).forEach(({ byStatus }) => {
+      Object.entries(byStatus).forEach(([status, count]) => {
+        const group = status.startsWith('2') ? '2xx' : status.startsWith('4') ? '4xx' : status.startsWith('5') ? '5xx' : 'other';
+        totals[group] = (totals[group] ?? 0) + Number(count);
+      });
+    });
+    return Object.entries(totals).map(([name, value]) => ({ name, value }));
+  }, [metrics]);
+
+  const PIE_COLORS: Record<string, string> = { '2xx': '#4ade80', '4xx': '#fbbf24', '5xx': '#f87171', other: '#a8a29e' };
+
+  const formatUptime = (s: number) => {
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return d > 0 ? `${d}д ${h}ч ${m}м` : h > 0 ? `${h}ч ${m}м` : `${m}м`;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-serif text-stone-900">Производительность API</h1>
+          <p className="mt-1 text-stone-500 text-sm">Данные с эндпоинта <code className="bg-stone-100 px-1 rounded">/metrics</code></p>
+        </div>
+        <button
+          onClick={() => void load()}
+          disabled={loading}
+          className="flex items-center gap-2 px-4 py-2 rounded-2xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 transition-colors text-sm font-medium disabled:opacity-50"
+        >
+          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+          Обновить
+        </button>
+      </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-sm text-red-700">
+          {error} — убедитесь, что backend запущен.
+        </div>
+      )}
+
+      {metrics && (
+        <>
+          <div className="bg-white rounded-[2rem] border border-stone-200 p-6">
+            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-2">Uptime</div>
+            <div className="text-4xl font-serif text-stone-900">{formatUptime(metrics.uptimeSeconds)}</div>
+            <div className="text-sm text-stone-500 mt-1">{metrics.uptimeSeconds.toLocaleString('ru')} сек.</div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-[2rem] border border-stone-200 p-6">
+              <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-4">Латентность маршрутов (мс)</div>
+              {latencyData.length === 0 ? (
+                <p className="text-stone-400 text-sm">Нет данных</p>
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <BarChart data={latencyData} layout="vertical" margin={{ left: 0, right: 20 }}>
+                    <XAxis type="number" tick={{ fontSize: 11 }} />
+                    <YAxis type="category" dataKey="route" tick={{ fontSize: 10 }} width={130} />
+                    <Tooltip formatter={(v: number) => `${v} мс`} />
+                    <Legend />
+                    <Bar dataKey="p50" name="p50" fill="#a8a29e" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="p95" name="p95" fill="#292524" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+
+            <div className="bg-white rounded-[2rem] border border-stone-200 p-6">
+              <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-4">Распределение статусов</div>
+              {statusData.length === 0 ? (
+                <p className="text-stone-400 text-sm">Нет данных</p>
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <PieChart>
+                    <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90} label={({ name, percent }) => `${name}: ${Math.round(percent * 100)}%`}>
+                      {statusData.map((entry) => (
+                        <Cell key={entry.name} fill={PIE_COLORS[entry.name] ?? '#d6d3d1'} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(v: number) => `${v} запросов`} />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {loading && !metrics && (
+        <div className="py-16 text-center text-stone-400">Загрузка метрик…</div>
+      )}
     </div>
   );
 };
@@ -2151,3 +2302,5 @@ export const AdminExportPage: React.FC = () => {
   );
 };
 
+
+export { RealtimeAnalyticsPage as AdminRealtimeAnalyticsPage } from '../../src/pages/admin/RealtimeAnalyticsPage';

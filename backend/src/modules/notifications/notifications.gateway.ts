@@ -38,6 +38,59 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
       const room = `${USER_ROOM_PREFIX}${p.userId}`;
       this.server.to(room).emit('notification:new', p.notification);
     });
+    this.eventBus.subscribe('streak.updated', (payload: unknown) => {
+      const p = payload as {
+        userId: string;
+        currentStreak: number;
+        longestStreak: number;
+        milestone: number | null;
+      };
+      const room = `${USER_ROOM_PREFIX}${p.userId}`;
+      this.server.to(room).emit('streak:updated', {
+        currentStreak: p.currentStreak,
+        longestStreak: p.longestStreak,
+        milestone: p.milestone,
+      });
+    });
+    this.eventBus.subscribe('streak.lost', (payload: unknown) => {
+      const p = payload as { userId: string; previousStreak: number };
+      const room = `${USER_ROOM_PREFIX}${p.userId}`;
+      this.server.to(room).emit('streak:lost', {
+        previousStreak: p.previousStreak,
+      });
+    });
+
+    this.eventBus.subscribe('crisis.alert', (payload: unknown) => {
+      const p = payload as {
+        userId: string;
+        message: string;
+        crisisId: string;
+        severity: string;
+      };
+      const room = `${USER_ROOM_PREFIX}${p.userId}`;
+      this.server.to(room).emit('notification', {
+        type: 'CRISIS_ALERT',
+        title: 'Crisis Response Needed!',
+        body: p.message,
+        data: { crisisId: p.crisisId, severity: p.severity },
+        urgent: true,
+      });
+    });
+
+    this.eventBus.subscribe('mission.update', (payload: unknown) => {
+      const p = payload as {
+        crisisId: string;
+        message: string;
+        missionId: string;
+      };
+      const room = `crisis_${p.crisisId}`;
+      this.server.to(room).emit('notification', {
+        type: 'MISSION_UPDATE',
+        title: 'Mission Update',
+        body: p.message,
+        data: { missionId: p.missionId },
+      });
+    });
   }
 
   async handleConnection(client: Socket) {

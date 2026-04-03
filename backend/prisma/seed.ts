@@ -1,56 +1,614 @@
-import { PrismaClient, UserRole, UserStatus, ApplicationStatus, OpportunityType, OrgMemberRole, HourEntryStatus, ReviewTargetType } from '@prisma/client';
+import {
+  PrismaClient,
+  UserRole,
+  UserStatus,
+  ApplicationStatus,
+  OpportunityType,
+  OrgMemberRole,
+  HourEntryStatus,
+  ReviewTargetType,
+  Prisma,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
 const DEFAULT_CATEGORIES = [
   'ecology',
-  'education',
-  'culture',
-  'health',
-  'social',
-  'sport',
+  'children',
   'animals',
   'elderly',
-  'children',
+  'health',
+  'urban',
+  'education',
+  'culture',
+  'social',
+  'sport',
 ];
 
 const DEFAULT_MODERATION_SETTINGS = {
   slaHours: 24,
-  reportReasons: [
-    'spam',
-    'offensive',
-    'misleading',
-    'other',
-  ],
-  resolveReasons: [
-    'no_violation',
-    'content_removed',
-    'user_warned',
-    'other',
-  ],
-  rejectReasons: [
-    'invalid_report',
-    'duplicate',
-    'other',
-  ],
-  noteTemplates: [
-    'default_resolve',
-    'default_reject',
-    'warning',
-  ],
+  reportReasons: ['spam', 'offensive', 'misleading', 'other'],
+  resolveReasons: ['no_violation', 'content_removed', 'user_warned', 'other'],
+  rejectReasons: ['invalid_report', 'duplicate', 'other'],
+  noteTemplates: ['default_resolve', 'default_reject', 'warning'],
 };
 
-/** Учётки whitelist по ролям: сложные пароли по умолчанию. См. deploy/WHITELIST.md */
+/** Учётки whitelist по ролям */
 const SEED_USERS: { email: string; password: string; name: string; role: UserRole }[] = [
   { email: 'admin@volunex.local', password: 'AdminVolunex2026!', name: 'Test Admin', role: UserRole.ADMIN },
   { email: 'moderator@volunex.local', password: 'VolunexMod2026!', name: 'Test Moderator', role: UserRole.MODERATOR },
   { email: 'organizer@volunex.local', password: 'VolunexOrg2026!', name: 'Test Organizer', role: UserRole.ORGANIZER },
   { email: 'volunteer@volunex.local', password: 'VolunexVol2026!', name: 'Test Volunteer', role: UserRole.VOLUNTEER },
 ];
-const SALT_ROUNDS = 10;
 
-async function main() {
+const SALT_ROUNDS = 10;
+const SEED_VOL_PASSWORD = 'Seed2026Volunteer!';
+
+/** 10 волонтёров: целевые часы для лидерборда (разброс 5–120) */
+const SEED_VOLUNTEERS: {
+  email: string;
+  name: string;
+  city: string;
+  skills: string[];
+  targetHours: number;
+}[] = [
+  { email: 'vol.seed1@dobro.local', name: 'Анна Иванова', city: 'Москва', skills: ['медицина', 'педагогика', 'первая помощь'], targetHours: 120 },
+  { email: 'vol.seed2@dobro.local', name: 'Дмитрий Соколов', city: 'Санкт-Петербург', skills: ['IT', 'английский язык', 'аналитика'], targetHours: 95 },
+  { email: 'vol.seed3@dobro.local', name: 'Елена Морозова', city: 'Казань', skills: ['вождение', 'экология', 'организация субботников'], targetHours: 88 },
+  { email: 'vol.seed4@dobro.local', name: 'Игорь Волков', city: 'Екатеринбург', skills: ['IT', 'медицина', 'документация'], targetHours: 65 },
+  { email: 'vol.seed5@dobro.local', name: 'Мария Кузнецова', city: 'Новосибирск', skills: ['педагогика', 'немецкий язык', 'работа с детьми'], targetHours: 48 },
+  { email: 'vol.seed6@dobro.local', name: 'Сергей Лебедев', city: 'Москва', skills: ['вождение', 'экология'], targetHours: 32 },
+  { email: 'vol.seed7@dobro.local', name: 'Ольга Фёдорова', city: 'Санкт-Петербург', skills: ['медицина', 'психология'], targetHours: 28 },
+  { email: 'vol.seed8@dobro.local', name: 'Павел Новиков', city: 'Казань', skills: ['IT', 'верстка', 'тестирование'], targetHours: 18 },
+  { email: 'vol.seed9@dobro.local', name: 'Татьяна Романова', city: 'Екатеринбург', skills: ['педагогика', 'логопедия'], targetHours: 12 },
+  { email: 'vol.seed10@dobro.local', name: 'Николай Смирнов', city: 'Новосибирск', skills: ['экология', 'фотография'], targetHours: 5 },
+];
+
+/** Топ-3: id бейджей из таблицы BADGES ниже */
+const TOP3_BADGES: [number, string[]][] = [
+  [0, ['hours_100', 'top_volunteer', 'certificate_1']],
+  [1, ['hours_50', 'applications_10']],
+  [2, ['hours_50', 'categories_3']],
+];
+
+const ORGANIZATIONS: { id: string; name: string; address: string; contactEmail: string; contactPhone?: string }[] = [
+  {
+    id: 'seed-org-podari',
+    name: 'Фонд «Подари жизнь»',
+    address: 'Москва, ул. Рочдельская, 15',
+    contactEmail: 'info@podari-zhizn.ru',
+    contactPhone: '+7 (495) 000-00-01',
+  },
+  {
+    id: 'seed-org-pobedy',
+    name: 'Волонтёры Победы',
+    address: 'Москва, Поклонная гора',
+    contactEmail: 'volunteer@victorymuseum.ru',
+    contactPhone: '+7 (495) 000-00-02',
+  },
+  {
+    id: 'seed-org-dobry-gorod',
+    name: 'Добрый город',
+    address: 'Санкт-Петербург, Невский пр., 28',
+    contactEmail: 'hello@dobrygorod.ru',
+  },
+  {
+    id: 'seed-org-rkk',
+    name: 'Российский Красный Крест',
+    address: 'Москва, Никитский бульвар, 9',
+    contactEmail: 'volunteer@redcross.ru',
+    contactPhone: '+7 (495) 000-00-04',
+  },
+  {
+    id: 'seed-org-animals',
+    name: 'Фонд помощи животным',
+    address: 'Казань, ул. Баумана, 1',
+    contactEmail: 'help@animals-fund.ru',
+  },
+];
+
+type OppSeed = {
+  id: string;
+  title: string;
+  orgIndex: number;
+  location: string;
+  cityIdx: number;
+  date: string;
+  type: OpportunityType;
+  description: string;
+  category: string;
+  spotsTotal: number;
+  tags: string[];
+  isPast: boolean;
+};
+
+const CITY_COORDS: { lat: number; lng: number }[] = [
+  { lat: 55.7558, lng: 37.6173 },   // Moscow
+  { lat: 59.9311, lng: 30.3609 },   // Saint Petersburg
+  { lat: 55.8304, lng: 49.0661 },   // Kazan
+  { lat: 56.8389, lng: 60.6057 },   // Ekaterinburg
+  { lat: 54.9884, lng: 82.9657 },   // Novosibirsk
+];
+
+function oppCoords(cityIdx: number, jitter: number): { geoLat: number; geoLng: number } | null {
+  const base = CITY_COORDS[cityIdx];
+  if (!base) return null;
+  return {
+    geoLat: +(base.lat + jitter * 0.012).toFixed(7),
+    geoLng: +(base.lng + jitter * 0.015).toFixed(7),
+  };
+}
+
+/** 20 возможностей: категории, города, типы, даты в прошлом/будущем */
+const OPPORTUNITIES: OppSeed[] = [
+  // Прошлое (завершённые) — 10 шт.
+  {
+    id: 'seed-opp-001',
+    title: 'Субботник в парке «Сокольники»',
+    orgIndex: 2,
+    location: 'Москва, парк Сокольники',
+    cityIdx: 0,
+    date: '2024-05-18',
+    type: OpportunityType.Event,
+    description: 'Сбор мусора, мульчирование клумб. Перчатки и инвентарь выдаём на месте.',
+    category: 'ecology',
+    spotsTotal: 40,
+    tags: ['экология', 'парк', 'субботник'],
+    isPast: true,
+  },
+  {
+    id: 'seed-opp-002',
+    title: 'Чтение с детьми в библиотеке',
+    orgIndex: 2,
+    location: 'Санкт-Петербург, Центральная детская библиотека',
+    cityIdx: 1,
+    date: '2024-07-10',
+    type: OpportunityType.Event,
+    description: 'Интерактивное чтение для детей 6–10 лет, 2 часа.',
+    category: 'children',
+    spotsTotal: 12,
+    tags: ['дети', 'образование', 'литература'],
+    isPast: true,
+  },
+  {
+    id: 'seed-opp-003',
+    title: 'Выгул собак в приюте',
+    orgIndex: 4,
+    location: 'Казань, приют «Лучик»',
+    cityIdx: 2,
+    date: '2024-08-24',
+    type: OpportunityType.Event,
+    description: 'Помощь с выгулом, кормлением, уборкой вольеров.',
+    category: 'animals',
+    spotsTotal: 15,
+    tags: ['животные', 'приют'],
+    isPast: true,
+  },
+  {
+    id: 'seed-opp-004',
+    title: 'Наблюдение за пожилыми на дому',
+    orgIndex: 3,
+    location: 'Екатеринбург, район Вторчермет',
+    cityIdx: 3,
+    date: '2024-09-15',
+    type: OpportunityType.LongTerm,
+    description: 'Сопровождение к врачу, покупки, разговор по телефону. График по согласованию.',
+    category: 'elderly',
+    spotsTotal: 8,
+    tags: ['пожилые', 'на дому'],
+    isPast: true,
+  },
+  {
+    id: 'seed-opp-005',
+    title: 'Донорская акция крови — волонтёры сопровождения',
+    orgIndex: 0,
+    location: 'Москва, НМИЦ онкологии',
+    cityIdx: 0,
+    date: '2024-10-05',
+    type: OpportunityType.Event,
+    description: 'Помощь донорам: навигация, чай, информационная поддержка.',
+    category: 'health',
+    spotsTotal: 25,
+    tags: ['медицина', 'донорство'],
+    isPast: true,
+  },
+  {
+    id: 'seed-opp-006',
+    title: 'Велопатруль безопасности',
+    orgIndex: 1,
+    location: 'Москва, Поклонная гора',
+    cityIdx: 0,
+    date: '2024-11-11',
+    type: OpportunityType.Event,
+    description: 'Сопровождение школьных групп, раздача памяток.',
+    category: 'urban',
+    spotsTotal: 20,
+    tags: ['город', 'безопасность'],
+    isPast: true,
+  },
+  {
+    id: 'seed-opp-007',
+    title: 'Онлайн-помощь в оформлении документов',
+    orgIndex: 3,
+    location: 'Удалённо',
+    cityIdx: 1,
+    date: '2024-12-01',
+    type: OpportunityType.Remote,
+    description: 'Консультации для пожилых по госуслугам, Zoom.',
+    category: 'elderly',
+    spotsTotal: 10,
+    tags: ['удалённо', 'IT-грамотность'],
+    isPast: true,
+  },
+  {
+    id: 'seed-opp-008',
+    title: 'Уборка набережной',
+    orgIndex: 2,
+    location: 'Новосибирск, Михайловская набережная',
+    cityIdx: 4,
+    date: '2025-01-25',
+    type: OpportunityType.Event,
+    description: 'Сбор пластика и бумаги, раздельный сбор.',
+    category: 'ecology',
+    spotsTotal: 35,
+    tags: ['экология', 'набережная'],
+    isPast: true,
+  },
+  {
+    id: 'seed-opp-009',
+    title: 'Мастер-класс для подростков «Профессии будущего»',
+    orgIndex: 2,
+    location: 'Казань, IT-парк',
+    cityIdx: 2,
+    date: '2025-02-14',
+    type: OpportunityType.Event,
+    description: 'Профориентация, игровые задания, 3 часа.',
+    category: 'children',
+    spotsTotal: 18,
+    tags: ['дети', 'профориентация'],
+    isPast: true,
+  },
+  {
+    id: 'seed-opp-010',
+    title: 'Раздача горячего питания нуждающимся',
+    orgIndex: 3,
+    location: 'Санкт-Петербург, пункт выдачи',
+    cityIdx: 1,
+    date: '2025-03-08',
+    type: OpportunityType.Event,
+    description: 'Выдача обедов, учёт получателей, помощь логистам.',
+    category: 'social',
+    spotsTotal: 30,
+    tags: ['социальная помощь', 'еда'],
+    isPast: true,
+  },
+  // Будущее — 10 шт.
+  {
+    id: 'seed-opp-011',
+    title: 'Весенняя высадка деревьев',
+    orgIndex: 2,
+    location: 'Москва, Измайловский парк',
+    cityIdx: 0,
+    date: '2026-04-12',
+    type: OpportunityType.Event,
+    description: 'Посадка саженцев липы и клёна, инвентарь предоставляется.',
+    category: 'ecology',
+    spotsTotal: 50,
+    tags: ['экология', 'деревья'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-012',
+    title: 'Летний лагерь для детей — вожатые',
+    orgIndex: 0,
+    location: 'Подмосковье, база отдыха',
+    cityIdx: 0,
+    date: '2026-06-01',
+    type: OpportunityType.LongTerm,
+    description: 'Смена 14 дней, работа с детьми 7–14 лет.',
+    category: 'children',
+    spotsTotal: 12,
+    tags: ['дети', 'лагерь'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-013',
+    title: 'Стерилизация бездомных кошек',
+    orgIndex: 4,
+    location: 'Казань, ветклиника-партнёр',
+    cityIdx: 2,
+    date: '2026-05-20',
+    type: OpportunityType.Event,
+    description: 'Транспортировка животных, помощь ветеринарам.',
+    category: 'animals',
+    spotsTotal: 8,
+    tags: ['животные', 'ветеринария'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-014',
+    title: 'Школа волонтёров Красного Креста',
+    orgIndex: 3,
+    location: 'Екатеринбург, учебный класс',
+    cityIdx: 3,
+    date: '2026-04-05',
+    type: OpportunityType.Event,
+    description: 'Однодневное обучение первой помощи и работе в кризисе.',
+    category: 'health',
+    spotsTotal: 40,
+    tags: ['обучение', 'первая помощь'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-015',
+    title: 'Ночной патруль помощи бездомным',
+    orgIndex: 2,
+    location: 'Новосибирск, центр',
+    cityIdx: 4,
+    date: '2026-03-30',
+    type: OpportunityType.Event,
+    description: 'Раздача тёплых напитков, одеяла, навигация в кризисный центр.',
+    category: 'social',
+    spotsTotal: 14,
+    tags: ['ночь', 'социальная помощь'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-016',
+    title: 'Редактирование сайта НКО (удалённо)',
+    orgIndex: 1,
+    location: 'Удалённо',
+    cityIdx: 0,
+    date: '2026-03-15',
+    type: OpportunityType.Remote,
+    description: 'Правки в CMS, 5–8 ч/нед., опыт HTML/CSS приветствуется.',
+    category: 'urban',
+    spotsTotal: 4,
+    tags: ['IT', 'удалённо'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-017',
+    title: 'Эко-квест для школьников',
+    orgIndex: 2,
+    location: 'Санкт-Петербург, Елагин остров',
+    cityIdx: 1,
+    date: '2026-05-09',
+    type: OpportunityType.Event,
+    description: 'Проведение квеста про раздельный сбор и биоразнообразие.',
+    category: 'ecology',
+    spotsTotal: 16,
+    tags: ['экология', 'дети'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-018',
+    title: 'Помощь в мобильном пункте вакцинации',
+    orgIndex: 3,
+    location: 'Казань, ТЦ (уточняется)',
+    cityIdx: 2,
+    date: '2026-04-22',
+    type: OpportunityType.Event,
+    description: 'Регистрация, напоминания о втором компоненте, навигация.',
+    category: 'health',
+    spotsTotal: 10,
+    tags: ['медицина', 'вакцинация'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-019',
+    title: 'Долгосрочное наставничество молодёжи',
+    orgIndex: 2,
+    location: 'Екатеринбург, молодёжный центр',
+    cityIdx: 3,
+    date: '2026-06-15',
+    type: OpportunityType.LongTerm,
+    description: 'Встречи 2 раза в месяц, помощь с учёбой и проектами.',
+    category: 'children',
+    spotsTotal: 6,
+    tags: ['наставничество', 'молодёжь'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-020',
+    title: 'Установка урн для раздельного сбора',
+    orgIndex: 2,
+    location: 'Москва, районы (уточняется)',
+    cityIdx: 0,
+    date: '2026-07-01',
+    type: OpportunityType.Event,
+    description: 'Монтаж и маркировка контейнеров, инструктаж жителей.',
+    category: 'urban',
+    spotsTotal: 22,
+    tags: ['экология', 'город'],
+    isPast: false,
+  },
+];
+
+async function cleanupPreviousSeedDemo(): Promise<void> {
+  const opps = await prisma.opportunity.findMany({
+    where: { OR: [{ id: { startsWith: 'seed-opp' } }, { organizationId: { startsWith: 'seed-org' } }] },
+    select: { id: true },
+  });
+  const oppIds = opps.map((o) => o.id);
+  if (oppIds.length === 0) return;
+
+  await prisma.review.deleteMany({ where: { opportunityId: { in: oppIds } } });
+  await prisma.hourEntry.deleteMany({ where: { opportunityId: { in: oppIds } } });
+
+  const applications = await prisma.application.findMany({
+    where: { opportunityId: { in: oppIds } },
+    select: { id: true },
+  });
+  const appIds = applications.map((a) => a.id);
+  if (appIds.length > 0) {
+    await prisma.conversation.deleteMany({ where: { applicationId: { in: appIds } } });
+  }
+  await prisma.application.deleteMany({ where: { opportunityId: { in: oppIds } } });
+  await prisma.opportunity.deleteMany({ where: { id: { in: oppIds } } });
+
+  await prisma.orgMember.deleteMany({ where: { organizationId: { startsWith: 'seed-org' } } });
+  await prisma.organization.deleteMany({ where: { id: { startsWith: 'seed-org' } } });
+
+  const seedEmails = SEED_VOLUNTEERS.map((v) => v.email);
+  await prisma.userBadge.deleteMany({
+    where: { user: { email: { in: seedEmails } } },
+  });
+}
+
+const BADGES: { id: string; name: string; description: string; emoji: string; color: string; category: string }[] = [
+  { id: 'first_application', name: 'Первый шаг', description: 'Подал первую заявку', emoji: '🌱', color: 'green', category: 'first_steps' },
+  { id: 'first_approved', name: 'Добро пожаловать', description: 'Первая заявка одобрена', emoji: '✅', color: 'emerald', category: 'first_steps' },
+  { id: 'profile_complete', name: 'Готов к делу', description: 'Заполнены город, био и навыки', emoji: '⚡', color: 'yellow', category: 'first_steps' },
+  { id: 'first_hour', name: 'Первый час', description: 'Записан первый волонтёрский час', emoji: '⏱️', color: 'blue', category: 'first_steps' },
+  { id: 'applications_5', name: 'Активный волонтёр', description: 'Подано 5 заявок', emoji: '🔥', color: 'orange', category: 'activity' },
+  { id: 'applications_10', name: 'Опытный волонтёр', description: 'Подано 10 заявок', emoji: '💪', color: 'red', category: 'activity' },
+  { id: 'applications_25', name: 'Ветеран', description: 'Подано 25 заявок', emoji: '🏅', color: 'gold', category: 'activity' },
+  { id: 'hours_10', name: '10 часов', description: '10 волонтёрских часов', emoji: '⏰', color: 'blue', category: 'activity' },
+  { id: 'hours_50', name: '50 часов', description: '50 волонтёрских часов', emoji: '🕐', color: 'indigo', category: 'activity' },
+  { id: 'hours_100', name: '100 часов', description: '100 волонтёрских часов', emoji: '💯', color: 'violet', category: 'activity' },
+  { id: 'categories_3', name: 'Разносторонний', description: 'Заявки в 3+ разных категориях', emoji: '🌈', color: 'pink', category: 'diversity' },
+  { id: 'categories_5', name: 'Универсальный', description: 'Заявки в 5+ разных категориях', emoji: '🦋', color: 'purple', category: 'diversity' },
+  { id: 'cities_2', name: 'Путешественник', description: 'Заявки в 2+ разных городах', emoji: '🗺️', color: 'teal', category: 'diversity' },
+  { id: 'certificate_1', name: 'Сертифицированный', description: 'Получен первый сертификат', emoji: '🎓', color: 'blue', category: 'excellence' },
+  { id: 'certificate_5', name: 'Профессионал', description: 'Получено 5 сертификатов', emoji: '🏆', color: 'gold', category: 'excellence' },
+  { id: 'approved_rate_80', name: 'Надёжный', description: '80%+ одобренных заявок (мин. 5)', emoji: '🎯', color: 'green', category: 'excellence' },
+  { id: 'streak_3', name: 'Постоянство', description: 'Заявки в 3 месяца подряд', emoji: '📅', color: 'orange', category: 'excellence' },
+  { id: 'early_adopter', name: 'Первопроходец', description: 'В числе первых 100 пользователей', emoji: '🚀', color: 'violet', category: 'special' },
+  { id: 'top_volunteer', name: 'Топ волонтёр', description: 'Топ-10% по часам за месяц', emoji: '⭐', color: 'yellow', category: 'special' },
+  { id: 'recommendation_used', name: 'По рекомендации', description: 'Подал заявку по ML-рекомендации', emoji: '🤖', color: 'indigo', category: 'special' },
+];
+
+/** Распределение завершённых заявок: для каждого волонтёра индексы возможностей 0–9 (прошлые) */
+const COMPLETED_OPP_INDICES_BY_VOL: number[][] = [
+  [0, 1, 2, 3, 4],
+  [0, 5, 6, 7, 8],
+  [1, 2, 4, 9, 7],
+  [3, 4, 5, 6, 8],
+  [0, 2, 5, 9, 7],
+  [1, 3, 8, 9],
+  [4, 6, 7, 9],
+  [5, 6, 8],
+  [2, 3, 9],
+  [0, 8],
+];
+
+/** Отзывы: для возможности pastOppIndex — тексты и sentiment (3 волонтёра-автора по индексам) */
+const REVIEW_PLANS: {
+  oppIndex: number;
+  authors: [number, number, number];
+  items: { sentiment: 'positive' | 'neutral' | 'negative'; score: number; rating: number; text: string }[];
+}[] = [
+  {
+    oppIndex: 0,
+    authors: [0, 1, 2],
+    items: [
+      { sentiment: 'positive', score: 0.92, rating: 5, text: 'Отлично организовано, всё чётко по времени. После субботника парк стал заметно чище — приятно участвовать!' },
+      { sentiment: 'neutral', score: 0.52, rating: 4, text: 'Нормально, но не хватило мусорных пакетов в начале. В целом впечатление хорошее.' },
+      { sentiment: 'negative', score: 0.22, rating: 2, text: 'Организация на месте запутанная, долго ждали координатора. Надеюсь, в следующий раз будет лучше.' },
+    ],
+  },
+  {
+    oppIndex: 1,
+    authors: [0, 2, 5],
+    items: [
+      { sentiment: 'positive', score: 0.88, rating: 5, text: 'Дети были в восторге, материалы интересные. Обязательно приду ещё раз.' },
+      { sentiment: 'positive', score: 0.85, rating: 5, text: 'Тёплая атмосфера, библиотекари благодарны. Очень душевный проект.' },
+      { sentiment: 'neutral', score: 0.48, rating: 3, text: 'Всё ок, но хотелось бы больше времени на обсуждение книг.' },
+    ],
+  },
+  {
+    oppIndex: 2,
+    authors: [0, 4, 8],
+    items: [
+      { sentiment: 'positive', score: 0.91, rating: 5, text: 'Собаки милые, персонал приюта отзывчивый. Помогла с кормлением — классный опыт.' },
+      { sentiment: 'positive', score: 0.87, rating: 5, text: 'Долго хотела попробовать — не пожалела. Инструктаж понятный.' },
+      { sentiment: 'neutral', score: 0.55, rating: 4, text: 'Хорошо, но вольеры узковаты, немного душно.' },
+    ],
+  },
+  {
+    oppIndex: 3,
+    authors: [0, 3, 5],
+    items: [
+      { sentiment: 'positive', score: 0.9, rating: 5, text: 'Бабушка очень благодарила за помощь с продуктами. Чувствую реальную пользу.' },
+      { sentiment: 'neutral', score: 0.45, rating: 4, text: 'В целом полезно, иногда сложно согласовать время визитов.' },
+      { sentiment: 'negative', score: 0.18, rating: 2, text: 'Координатор долго не отвечал на сообщения, пришлось переносить визит.' },
+    ],
+  },
+  {
+    oppIndex: 4,
+    authors: [0, 2, 3],
+    items: [
+      { sentiment: 'positive', score: 0.94, rating: 5, text: 'Профессиональная организация, чёткие инструкции. Горжусь участием в такой акции.' },
+      { sentiment: 'positive', score: 0.89, rating: 5, text: 'Всё безопасно, медперсонал внимательный.' },
+      { sentiment: 'neutral', score: 0.5, rating: 4, text: 'Очередь доноров большая, пришлось немного подождать.' },
+    ],
+  },
+  {
+    oppIndex: 5,
+    authors: [1, 3, 4],
+    items: [
+      { sentiment: 'positive', score: 0.86, rating: 5, text: 'Интересный формат, дети внимательные. Погода выдалась отличная.' },
+      { sentiment: 'neutral', score: 0.42, rating: 4, text: 'Нормально, но не хватило воды на точках.' },
+      { sentiment: 'positive', score: 0.81, rating: 5, text: 'Спасибо организаторам за безопасность и ясные маршруты.' },
+    ],
+  },
+  {
+    oppIndex: 6,
+    authors: [1, 3, 7],
+    items: [
+      { sentiment: 'positive', score: 0.9, rating: 5, text: 'Помогла бабушке подключить госуслуги — она наконец записалась к врачу. Бесценно!' },
+      { sentiment: 'neutral', score: 0.58, rating: 4, text: 'Удобно онлайн, но связь иногда пропадала.' },
+      { sentiment: 'positive', score: 0.83, rating: 5, text: 'Спокойные консультанты, терпеливо объясняли даже базовые вещи.' },
+    ],
+  },
+  {
+    oppIndex: 7,
+    authors: [1, 2, 4],
+    items: [
+      { sentiment: 'positive', score: 0.88, rating: 5, text: 'Набережная стала чище, собрали много пластика. Команда дружная!' },
+      { sentiment: 'positive', score: 0.84, rating: 5, text: 'Классный день, познакомился с единомышленниками.' },
+      { sentiment: 'neutral', score: 0.47, rating: 3, text: 'Холодно было, но организация на уровне.' },
+    ],
+  },
+  {
+    oppIndex: 8,
+    authors: [1, 3, 7],
+    items: [
+      { sentiment: 'positive', score: 0.91, rating: 5, text: 'Подростки активно участвовали, много вопросов про IT-сферу — было полезно и мне самой.' },
+      { sentiment: 'neutral', score: 0.44, rating: 4, text: 'Хорошо, но не хватило времени на индивидуальные беседы.' },
+      { sentiment: 'positive', score: 0.8, rating: 5, text: 'Отличная площадка и организаторы из Казани — молодцы!' },
+    ],
+  },
+  {
+    oppIndex: 9,
+    authors: [2, 3, 4],
+    items: [
+      { sentiment: 'positive', score: 0.93, rating: 5, text: 'Очередь шла быстро, люди благодарные. Горжусь, что был в команде.' },
+      { sentiment: 'neutral', score: 0.51, rating: 4, text: 'Устал физически, но атмосфера тёплая.' },
+      { sentiment: 'negative', score: 0.25, rating: 3, text: 'Немного хаоса с очередью в пик часа, не хватило координаторов.' },
+    ],
+  },
+];
+
+function splitHours(total: number, parts: number): number[] {
+  if (parts <= 0) return [];
+  const base = Math.floor((total * 100) / parts) / 100;
+  const arr = Array(parts).fill(base);
+  let sum = arr.reduce((a, b) => a + b, 0);
+  let i = 0;
+  while (sum < total && i < parts * 10) {
+    arr[i % parts] = Math.round((arr[i % parts] + 0.01) * 100) / 100;
+    sum = arr.reduce((a, b) => a + b, 0);
+    i++;
+  }
+  const diff = Math.round((total - sum) * 100) / 100;
+  if (diff !== 0) arr[0] = Math.round((arr[0] + diff) * 100) / 100;
+  return arr;
+}
+
+async function main(): Promise<void> {
   const count = await prisma.platformSettings.count();
   if (count === 0) {
     await prisma.platformSettings.create({
@@ -64,7 +622,10 @@ async function main() {
     });
     console.log('Created default PlatformSettings');
   } else {
-    console.log('PlatformSettings already exists, skipping');
+    await prisma.platformSettings.updateMany({
+      data: { categories: DEFAULT_CATEGORIES },
+    });
+    console.log('Updated PlatformSettings.categories');
   }
 
   for (const { email, password, name, role } of SEED_USERS) {
@@ -85,29 +646,6 @@ async function main() {
     }
   }
 
-  const BADGES: { id: string; name: string; description: string; emoji: string; color: string; category: string }[] = [
-    { id: 'first_application', name: 'Первый шаг', description: 'Подал первую заявку', emoji: '🌱', color: 'green', category: 'first_steps' },
-    { id: 'first_approved', name: 'Добро пожаловать', description: 'Первая заявка одобрена', emoji: '✅', color: 'emerald', category: 'first_steps' },
-    { id: 'profile_complete', name: 'Готов к делу', description: 'Заполнены город, био и навыки', emoji: '⚡', color: 'yellow', category: 'first_steps' },
-    { id: 'first_hour', name: 'Первый час', description: 'Записан первый волонтёрский час', emoji: '⏱️', color: 'blue', category: 'first_steps' },
-    { id: 'applications_5', name: 'Активный волонтёр', description: 'Подано 5 заявок', emoji: '🔥', color: 'orange', category: 'activity' },
-    { id: 'applications_10', name: 'Опытный волонтёр', description: 'Подано 10 заявок', emoji: '💪', color: 'red', category: 'activity' },
-    { id: 'applications_25', name: 'Ветеран', description: 'Подано 25 заявок', emoji: '🏅', color: 'gold', category: 'activity' },
-    { id: 'hours_10', name: '10 часов', description: '10 волонтёрских часов', emoji: '⏰', color: 'blue', category: 'activity' },
-    { id: 'hours_50', name: '50 часов', description: '50 волонтёрских часов', emoji: '🕐', color: 'indigo', category: 'activity' },
-    { id: 'hours_100', name: '100 часов', description: '100 волонтёрских часов', emoji: '💯', color: 'violet', category: 'activity' },
-    { id: 'categories_3', name: 'Разносторонний', description: 'Заявки в 3+ разных категориях', emoji: '🌈', color: 'pink', category: 'diversity' },
-    { id: 'categories_5', name: 'Универсальный', description: 'Заявки в 5+ разных категориях', emoji: '🦋', color: 'purple', category: 'diversity' },
-    { id: 'cities_2', name: 'Путешественник', description: 'Заявки в 2+ разных городах', emoji: '🗺️', color: 'teal', category: 'diversity' },
-    { id: 'certificate_1', name: 'Сертифицированный', description: 'Получен первый сертификат', emoji: '🎓', color: 'blue', category: 'excellence' },
-    { id: 'certificate_5', name: 'Профессионал', description: 'Получено 5 сертификатов', emoji: '🏆', color: 'gold', category: 'excellence' },
-    { id: 'approved_rate_80', name: 'Надёжный', description: '80%+ одобренных заявок (мин. 5)', emoji: '🎯', color: 'green', category: 'excellence' },
-    { id: 'streak_3', name: 'Постоянство', description: 'Заявки в 3 месяца подряд', emoji: '📅', color: 'orange', category: 'excellence' },
-    { id: 'early_adopter', name: 'Первопроходец', description: 'В числе первых 100 пользователей', emoji: '🚀', color: 'violet', category: 'special' },
-    { id: 'top_volunteer', name: 'Топ волонтёр', description: 'Топ-10% по часам за месяц', emoji: '⭐', color: 'yellow', category: 'special' },
-    { id: 'recommendation_used', name: 'По рекомендации', description: 'Подал заявку по ML-рекомендации', emoji: '🤖', color: 'indigo', category: 'special' },
-  ];
-
   for (const badge of BADGES) {
     await prisma.badge.upsert({
       where: { id: badge.id },
@@ -117,7 +655,6 @@ async function main() {
   }
   console.log(`Seeded ${BADGES.length} badges`);
 
-  // ESG phase 2: seed companies and assign volunteer (and admin) to a company
   const COMPANIES = [
     { name: 'Company A', slug: 'company-a' },
     { name: 'Company B', slug: 'company-b' },
@@ -138,273 +675,448 @@ async function main() {
     console.log('Assigned volunteer and admin to Company A');
   }
 
-  // Организации, вакансии, заявки, часы и отзывы для проверки интерфейса
+  await cleanupPreviousSeedDemo();
+
   const organizer = await prisma.user.findUnique({ where: { email: 'organizer@volunex.local' } });
-  const volunteer = await prisma.user.findUnique({ where: { email: 'volunteer@volunex.local' } });
-  if (!organizer || !volunteer) {
-    console.log('Skip demo data: organizer or volunteer not found');
+  if (!organizer) {
+    console.log('organizer@volunex.local not found — skip demo data');
     return;
   }
 
-  const org1 = await prisma.organization.upsert({
-    where: { id: 'seed-org-1' },
-    create: {
-      id: 'seed-org-1',
-      name: 'Добровольцы Москвы',
-      type: 'НКО',
-      address: 'Москва, ул. Волонтёрская, 1',
-      contactEmail: 'info@dobro-msk.ru',
-      contactPhone: '+7 (495) 123-45-67',
-    },
-    update: { name: 'Добровольцы Москвы' },
-  });
+  const imageUrls = Array.from({ length: 20 }, (_, i) => `https://picsum.photos/seed/dobro${i}/800/500`);
 
-  const org2 = await prisma.organization.upsert({
-    where: { id: 'seed-org-2' },
-    create: {
-      id: 'seed-org-2',
-      name: 'Эко-центр Подмосковья',
-      type: 'НКО',
-      address: 'Подольск, эко-парк',
-      contactEmail: 'eco@example.com',
-    },
-    update: { name: 'Эко-центр Подмосковья' },
-  });
-
-  await prisma.orgMember.upsert({
-    where: {
-      organizationId_userId: { organizationId: org1.id, userId: organizer.id },
-    },
-    create: {
-      organizationId: org1.id,
-      userId: organizer.id,
-      role: OrgMemberRole.OWNER,
-      addedAt: new Date(),
-    },
-    update: {},
-  });
-  await prisma.orgMember.upsert({
-    where: {
-      organizationId_userId: { organizationId: org2.id, userId: organizer.id },
-    },
-    create: {
-      organizationId: org2.id,
-      userId: organizer.id,
-      role: OrgMemberRole.OWNER,
-      addedAt: new Date(),
-    },
-    update: {},
-  });
-
-  const imageUrls = [
-    'https://picsum.photos/seed/v1/800/500',
-    'https://picsum.photos/seed/v2/800/500',
-    'https://picsum.photos/seed/v3/800/500',
-    'https://picsum.photos/seed/v4/800/500',
-    'https://picsum.photos/seed/v5/800/500',
-  ];
-
-  const opportunitiesData: Array<{
-    title: string;
-    organizationId: string;
-    organizationName: string;
-    location: string;
-    date: string;
-    type: OpportunityType;
-    description: string;
-    category: string;
-    spotsTotal: number;
-    tags: string[];
-    imageUrl: string;
-  }> = [
-    {
-      title: 'Уборка парка Сокольники',
-      organizationId: org1.id,
-      organizationName: org1.name,
-      location: 'Москва, парк Сокольники',
-      date: new Date(Date.now() + 7 * 86400 * 1000).toISOString().slice(0, 10),
-      type: OpportunityType.Event,
-      description: 'Совместная уборка территории парка. Перчатки и мешки выдадим. Запись до пятницы.',
-      category: 'ecology',
-      spotsTotal: 20,
-      tags: ['экология', 'парк', 'субботник'],
-      imageUrl: imageUrls[0],
-    },
-    {
-      title: 'Помощь в приюте для животных',
-      organizationId: org1.id,
-      organizationName: org1.name,
-      location: 'Москва, приют «Дружок»',
-      date: new Date(Date.now() + 14 * 86400 * 1000).toISOString().slice(0, 10),
-      type: OpportunityType.Event,
-      description: 'Выгул собак, кормление, уборка вольеров. Одежда по погоде.',
-      category: 'animals',
-      spotsTotal: 10,
-      tags: ['животные', 'приют'],
-      imageUrl: imageUrls[1],
-    },
-    {
-      title: 'Онлайн-репетиторство для школьников',
-      organizationId: org1.id,
-      organizationName: org1.name,
-      location: 'Удалённо',
-      date: new Date(Date.now() + 3 * 86400 * 1000).toISOString().slice(0, 10),
-      type: OpportunityType.Remote,
-      description: 'Помощь с математикой и русским для учеников 5–9 класса. 1–2 часа в неделю.',
-      category: 'education',
-      spotsTotal: 5,
-      tags: ['образование', 'удалённо'],
-      imageUrl: imageUrls[2],
-    },
-    {
-      title: 'Посадка деревьев в эко-парке',
-      organizationId: org2.id,
-      organizationName: org2.name,
-      location: 'Подольск',
-      date: new Date(Date.now() + 21 * 86400 * 1000).toISOString().slice(0, 10),
-      type: OpportunityType.Event,
-      description: 'Весенняя посадка саженцев. Инвентарь предоставляется.',
-      category: 'ecology',
-      spotsTotal: 30,
-      tags: ['экология', 'деревья'],
-      imageUrl: imageUrls[3],
-    },
-    {
-      title: 'Долгосрочная помощь в соццентре',
-      organizationId: org2.id,
-      organizationName: org2.name,
-      location: 'Подольск, Социальный центр',
-      date: new Date(Date.now() + 30 * 86400 * 1000).toISOString().slice(0, 10),
-      type: OpportunityType.LongTerm,
-      description: 'Регулярная помощь пожилым: покупки, сопровождение. График по договорённости.',
-      category: 'elderly',
-      spotsTotal: 3,
-      tags: ['пожилые', 'долгосрочно'],
-      imageUrl: imageUrls[4],
-    },
-  ];
-
-  const opportunityIds: string[] = [];
-  for (let i = 0; i < opportunitiesData.length; i++) {
-    const o = opportunitiesData[i];
-    const opp = await prisma.opportunity.upsert({
-      where: { id: `seed-opp-${i + 1}` },
+  for (const org of ORGANIZATIONS) {
+    await prisma.organization.upsert({
+      where: { id: org.id },
       create: {
-        id: `seed-opp-${i + 1}`,
+        id: org.id,
+        name: org.name,
+        type: 'НКО',
+        address: org.address,
+        contactEmail: org.contactEmail,
+        contactPhone: org.contactPhone ?? null,
+      },
+      update: {
+        name: org.name,
+        address: org.address,
+        contactEmail: org.contactEmail,
+        contactPhone: org.contactPhone ?? null,
+      },
+    });
+    await prisma.orgMember.upsert({
+      where: { organizationId_userId: { organizationId: org.id, userId: organizer.id } },
+      create: {
+        organizationId: org.id,
+        userId: organizer.id,
+        role: OrgMemberRole.OWNER,
+        addedAt: new Date(),
+      },
+      update: {},
+    });
+  }
+  console.log(`Upserted ${ORGANIZATIONS.length} organizations`);
+
+  const volunteerUsers: { id: string; email: string }[] = [];
+  for (const v of SEED_VOLUNTEERS) {
+    const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(v.name.replace(/\s+/, '+'))}&background=EBE4D7&color=44403C&size=128`;
+    const passwordHash = await bcrypt.hash(SEED_VOL_PASSWORD, SALT_ROUNDS);
+    const user = await prisma.user.upsert({
+      where: { email: v.email },
+      create: {
+        email: v.email,
+        passwordHash,
+        name: v.name,
+        role: UserRole.VOLUNTEER,
+        status: UserStatus.ACTIVE,
+        city: v.city,
+        skills: v.skills,
+        bio: `Волонтёр платформы «Добро». Интересы: ${v.skills.slice(0, 2).join(', ')}.`,
+        avatar: avatarUrl,
+        impactHours: 0,
+      },
+      update: {
+        name: v.name,
+        city: v.city,
+        skills: v.skills,
+        bio: `Волонтёр платформы «Добро». Интересы: ${v.skills.slice(0, 2).join(', ')}.`,
+        avatar: avatarUrl,
+        status: UserStatus.ACTIVE,
+      },
+    });
+    volunteerUsers.push({ id: user.id, email: user.email });
+  }
+  console.log(`Upserted ${volunteerUsers.length} seed volunteers (password: ${SEED_VOL_PASSWORD})`);
+
+  for (let i = 0; i < OPPORTUNITIES.length; i++) {
+    const o = OPPORTUNITIES[i];
+    const org = ORGANIZATIONS[o.orgIndex];
+    const filled = o.isPast ? Math.min(o.spotsTotal, 12 + (i % 5) * 2) : Math.min(o.spotsTotal, 3 + (i % 4));
+    const isRemote = o.type === OpportunityType.Remote && o.location === 'Удалённо';
+    const coords = isRemote ? null : oppCoords(o.cityIdx, i - 10);
+    await prisma.opportunity.upsert({
+      where: { id: o.id },
+      create: {
+        id: o.id,
         title: o.title,
         organizerId: organizer.id,
-        organizationId: o.organizationId,
-        organizationName: o.organizationName,
+        organizationId: org.id,
+        organizationName: org.name,
         location: o.location,
+        geoLat: coords?.geoLat,
+        geoLng: coords?.geoLng,
         date: o.date,
         type: o.type,
         description: o.description,
-        imageUrl: o.imageUrl,
+        imageUrl: imageUrls[i],
         category: o.category,
         spotsTotal: o.spotsTotal,
+        spotsFilled: filled,
         tags: o.tags,
         isDraft: false,
+        isClosed: o.isPast,
+        closedAt: o.isPast ? new Date(`${o.date}T12:00:00Z`) : null,
+        isArchived: o.isPast,
+        archivedAt: o.isPast ? new Date(`${o.date}T12:00:00Z`) : null,
       },
       update: {
         title: o.title,
-        organizationId: o.organizationId,
-        organizationName: o.organizationName,
+        organizationId: org.id,
+        organizationName: org.name,
         location: o.location,
+        geoLat: coords?.geoLat,
+        geoLng: coords?.geoLng,
         date: o.date,
+        type: o.type,
         description: o.description,
-        imageUrl: o.imageUrl,
+        imageUrl: imageUrls[i],
         category: o.category,
         spotsTotal: o.spotsTotal,
+        spotsFilled: filled,
         tags: o.tags,
+        isClosed: o.isPast,
+        closedAt: o.isPast ? new Date(`${o.date}T12:00:00Z`) : null,
+        isArchived: o.isPast,
+        archivedAt: o.isPast ? new Date(`${o.date}T12:00:00Z`) : null,
       },
-    });
-    opportunityIds.push(opp.id);
-  }
-
-  for (let i = 0; i < Math.min(3, opportunityIds.length); i++) {
-    const oppId = opportunityIds[i];
-    await prisma.application.upsert({
-      where: {
-        opportunityId_volunteerId: { opportunityId: oppId, volunteerId: volunteer.id },
-      },
-      create: {
-        opportunityId: oppId,
-        volunteerId: volunteer.id,
-        status: i === 0 ? ApplicationStatus.APPROVED : i === 1 ? ApplicationStatus.PENDING : ApplicationStatus.REJECTED,
-        appliedDate: new Date(Date.now() - (i + 1) * 86400 * 1000),
-      },
-      update: { status: i === 0 ? ApplicationStatus.APPROVED : i === 1 ? ApplicationStatus.PENDING : ApplicationStatus.REJECTED },
     });
   }
+  console.log(`Upserted ${OPPORTUNITIES.length} opportunities`);
 
-  const firstOpp = await prisma.opportunity.findFirst({ where: { id: opportunityIds[0] } });
-  if (firstOpp) {
-    const now = new Date();
-    await prisma.hourEntry.upsert({
-      where: { id: 'seed-hour-1' },
-      create: {
-        id: 'seed-hour-1',
-        volunteerId: volunteer.id,
-        opportunityId: firstOpp.id,
-        opportunityTitle: firstOpp.title,
-        organizerId: organizer.id,
-        date: new Date(Date.now() - 5 * 86400 * 1000),
-        hours: 4,
-        note: 'Уборка территории, вынос мусора.',
-        status: HourEntryStatus.VERIFIED,
-        createdAt: now,
-        updatedAt: now,
-      },
-      update: { hours: 4, status: HourEntryStatus.VERIFIED },
-    });
-    await prisma.hourEntry.upsert({
-      where: { id: 'seed-hour-2' },
-      create: {
-        id: 'seed-hour-2',
-        volunteerId: volunteer.id,
-        opportunityId: firstOpp.id,
-        opportunityTitle: firstOpp.title,
-        organizerId: organizer.id,
-        date: new Date(Date.now() - 12 * 86400 * 1000),
-        hours: 3,
-        note: 'Участие в субботнике.',
-        status: HourEntryStatus.VERIFIED,
-        createdAt: now,
-        updatedAt: now,
-      },
-      update: { hours: 3, status: HourEntryStatus.VERIFIED },
-    });
+  const pastOppIds = OPPORTUNITIES.filter((_, idx) => idx < 10).map((o) => o.id);
 
-    const reviewNow = new Date();
-    const existing = await prisma.review.findFirst({
-      where: { authorId: volunteer.id, opportunityId: firstOpp.id },
-    });
-    if (!existing) {
-      await prisma.review.create({
-        data: {
-          authorId: volunteer.id,
-          targetId: organizer.id,
-          targetType: ReviewTargetType.USER,
-          opportunityId: firstOpp.id,
-          rating: 5,
-          text: 'Всё прошло отлично, организаторы молодцы. Буду участвовать ещё.',
-          createdAt: reviewNow,
-          updatedAt: reviewNow,
+  for (let vi = 0; vi < SEED_VOLUNTEERS.length; vi++) {
+    const vol = volunteerUsers[vi];
+    const oppIndices = COMPLETED_OPP_INDICES_BY_VOL[vi];
+    const targetH = SEED_VOLUNTEERS[vi].targetHours;
+    const hoursParts = splitHours(targetH, oppIndices.length);
+
+    for (let j = 0; j < oppIndices.length; j++) {
+      const oppIdx = oppIndices[j];
+      const oppId = OPPORTUNITIES[oppIdx].id;
+      const hrs = hoursParts[j] ?? targetH / oppIndices.length;
+
+      await prisma.application.upsert({
+        where: { opportunityId_volunteerId: { opportunityId: oppId, volunteerId: vol.id } },
+        create: {
+          opportunityId: oppId,
+          volunteerId: vol.id,
+          status: ApplicationStatus.COMPLETED,
+          appliedDate: new Date(`2024-01-${10 + vi}T10:00:00Z`),
+          method: 'FORM',
+        },
+        update: { status: ApplicationStatus.COMPLETED },
+      });
+
+      const heId = `seed-he-${vi}-${oppIdx}`;
+      await prisma.hourEntry.upsert({
+        where: { id: heId },
+        create: {
+          id: heId,
+          volunteerId: vol.id,
+          opportunityId: oppId,
+          opportunityTitle: OPPORTUNITIES[oppIdx].title,
+          organizerId: organizer.id,
+          date: new Date(OPPORTUNITIES[oppIdx].date),
+          hours: new Prisma.Decimal(hrs.toFixed(2)),
+          note: 'Подтверждено организатором (seed).',
+          status: HourEntryStatus.VERIFIED,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        update: {
+          hours: new Prisma.Decimal(hrs.toFixed(2)),
+          status: HourEntryStatus.VERIFIED,
         },
       });
     }
   }
 
-  await prisma.user.update({
-    where: { id: volunteer.id },
-    data: {
-      bio: 'Люблю природу и помогать людям. Готов к разным форматам волонтёрства.',
-      city: 'Москва',
-      skills: ['экология', 'работа с людьми', 'организация'],
-    },
-  });
+  for (const plan of REVIEW_PLANS) {
+    const oppId = OPPORTUNITIES[plan.oppIndex].id;
+    for (let k = 0; k < 3; k++) {
+      const authorId = volunteerUsers[plan.authors[k]].id;
+      const item = plan.items[k];
+      await prisma.review.upsert({
+        where: { authorId_opportunityId: { authorId, opportunityId: oppId } },
+        create: {
+          authorId,
+          targetId: oppId,
+          targetType: ReviewTargetType.OPPORTUNITY,
+          opportunityId: oppId,
+          rating: item.rating,
+          text: item.text,
+          sentimentLabel: item.sentiment,
+          sentimentScore: item.score,
+          emotions: item.sentiment === 'positive' ? ['радость', 'благодарность'] : item.sentiment === 'negative' ? ['разочарование'] : ['спокойствие'],
+          aspects: { organization: item.sentiment, communication: 'neutral' },
+          analyzedAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        update: {
+          text: item.text,
+          rating: item.rating,
+          sentimentLabel: item.sentiment,
+          sentimentScore: item.score,
+        },
+      });
+    }
+  }
+  console.log('Created applications, hour entries, reviews for past opportunities');
 
-  console.log('Demo data: organizations, opportunities, applications, hour entries, review created');
+  for (const org of ORGANIZATIONS) {
+    const rows = await prisma.review.findMany({
+      where: {
+        targetType: ReviewTargetType.OPPORTUNITY,
+        opportunity: { organizationId: org.id },
+      },
+      select: { rating: true },
+    });
+    const count = rows.length;
+    const avg = count > 0 ? rows.reduce((s, r) => s + r.rating, 0) / count : null;
+    await prisma.organization.update({
+      where: { id: org.id },
+      data: { avgRating: avg, reviewCount: count },
+    });
+  }
+  console.log('Recalculated org ratings');
+
+  for (const [volIndex, badgeIds] of TOP3_BADGES) {
+    const uid = volunteerUsers[volIndex].id;
+    for (const bid of badgeIds) {
+      await prisma.userBadge.upsert({
+        where: { userId_badgeId: { userId: uid, badgeId: bid } },
+        create: { userId: uid, badgeId: bid, earnedAt: new Date() },
+        update: {},
+      });
+    }
+  }
+  console.log('Assigned badges to top-3 seed volunteers');
+
+  for (let vi = 0; vi < volunteerUsers.length; vi++) {
+    const target = SEED_VOLUNTEERS[vi].targetHours;
+    await prisma.user.update({
+      where: { id: volunteerUsers[vi].id },
+      data: { impactHours: target },
+    });
+  }
+
+  const futureOpps = OPPORTUNITIES.filter((o) => !o.isPast);
+  let fi = 0;
+  for (const o of futureOpps) {
+    for (let v = 0; v < 3; v++) {
+      const vol = volunteerUsers[(fi + v) % volunteerUsers.length];
+      const st = v === 0 ? ApplicationStatus.APPROVED : v === 1 ? ApplicationStatus.PENDING : ApplicationStatus.PENDING;
+      await prisma.application.upsert({
+        where: { opportunityId_volunteerId: { opportunityId: o.id, volunteerId: vol.id } },
+        create: {
+          opportunityId: o.id,
+          volunteerId: vol.id,
+          status: st,
+          appliedDate: new Date(),
+          method: 'ONE_CLICK',
+        },
+        update: { status: st },
+      });
+    }
+    fi++;
+  }
+  console.log('Added future opportunity applications');
+
+  console.log('');
+  console.log('--- Лидерборд (seed): impactHours = целевые часы; очки демо = hours*10 + badges*50 для топ-3 ---');
+  for (let i = 0; i < volunteerUsers.length; i++) {
+    const bc = i < 3 ? TOP3_BADGES.find((t) => t[0] === i)?.[1].length ?? 0 : 0;
+    const pts = SEED_VOLUNTEERS[i].targetHours * 10 + bc * 50;
+    console.log(
+      `  ${SEED_VOLUNTEERS[i].name}: ${SEED_VOLUNTEERS[i].targetHours} ч., бейджей (топ): ${i < 3 ? bc : 0}, очки≈${pts}`,
+    );
+  }
+
+  // ─── Seed challenges ──────────────────────────────────────────────────────
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+  const thirtyDaysLater = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+  const SEED_CHALLENGES = [
+    {
+      id: 'challenge-ecology-30',
+      title: '30 дней экологии',
+      description: 'Накопите 20 часов волонтёрства в экологических проектах за текущий месяц. Вместе мы изменим планету!',
+      emoji: '🌿',
+      category: 'ecology',
+      goalType: 'hours',
+      goalValue: 20,
+      startDate: monthStart,
+      endDate: monthEnd,
+    },
+    {
+      id: 'challenge-new-sprint',
+      title: 'Новый волонтёрский спринт',
+      description: 'Завершите 3 проекта за 30 дней и докажите, что вы настоящий профессионал добровольчества.',
+      emoji: '🚀',
+      category: null,
+      goalType: 'projects',
+      goalValue: 3,
+      startDate: now,
+      endDate: thirtyDaysLater,
+    },
+    {
+      id: 'challenge-city-helper',
+      title: 'Городской помощник',
+      description: 'Поучаствуйте в волонтёрстве в 3 разных категориях и покажите свою универсальность.',
+      emoji: '🏙️',
+      category: null,
+      goalType: 'categories',
+      goalValue: 3,
+      startDate: monthStart,
+      endDate: monthEnd,
+    },
+    {
+      id: 'challenge-weekend-warrior',
+      title: 'Воин выходного дня',
+      description: 'Примите участие в 5 событиях за месяц. Каждые выходные — новая возможность помочь.',
+      emoji: '⚡',
+      category: null,
+      goalType: 'projects',
+      goalValue: 5,
+      startDate: monthStart,
+      endDate: monthEnd,
+    },
+    {
+      id: 'challenge-streak-master',
+      title: 'Мастер серий',
+      description: 'Поддерживайте стрик активности 14 дней подряд и получите редкий бейдж.',
+      emoji: '🔥',
+      category: null,
+      goalType: 'streak',
+      goalValue: 14,
+      startDate: now,
+      endDate: thirtyDaysLater,
+    },
+  ];
+
+  for (const ch of SEED_CHALLENGES) {
+    await prisma.challenge.upsert({
+      where: { id: ch.id },
+      create: ch,
+      update: {
+        title: ch.title,
+        description: ch.description,
+        emoji: ch.emoji,
+        category: ch.category,
+        goalType: ch.goalType,
+        goalValue: ch.goalValue,
+        startDate: ch.startDate,
+        endDate: ch.endDate,
+      },
+    });
+  }
+  console.log('Seeded 5 challenges');
+
+  // ─── Seed stories ────────────────────────────────────────────────────────
+  const SEED_STORIES = [
+    { id: 'story-1', title: 'Как мы спасли парк Сокольники', content: 'Волонтёры собрали более 500 кг мусора за один день. Парк стал заметно чище, а жители района были очень благодарны.', orgIdx: 2, oppIdx: 0, authorIdx: 0 },
+    { id: 'story-2', title: 'Маленькие читатели — большие мечты', content: 'Дети были в восторге от интерактивного чтения. Некоторые ребята впервые держали книгу в руках. Незабываемый опыт!', orgIdx: 2, oppIdx: 1, authorIdx: 2 },
+    { id: 'story-3', title: 'Каждый пёс заслуживает любовь', content: 'За день в приюте мы выгуляли 30 собак, вычистили 15 вольеров и нашли семью для двух щенков. Настоящее счастье!', orgIdx: 4, oppIdx: 2, authorIdx: 4 },
+  ];
+  for (const s of SEED_STORIES) {
+    await prisma.story.upsert({
+      where: { id: s.id },
+      create: {
+        id: s.id,
+        organizationId: ORGANIZATIONS[s.orgIdx].id,
+        authorId: volunteerUsers[s.authorIdx].id,
+        title: s.title,
+        content: s.content,
+        opportunityId: OPPORTUNITIES[s.oppIdx].id,
+        taggedUserIds: [],
+        images: [],
+        isPublished: true,
+      },
+      update: { title: s.title, content: s.content },
+    });
+  }
+  console.log(`Seeded ${SEED_STORIES.length} stories`);
+
+  // ─── Seed Volunteer DNA results ──────────────────────────────────────────
+  const DNA_SEEDS: { volIdx: number; type: 'LEADER' | 'EXECUTOR' | 'CREATOR' | 'ORGANIZER' | 'MEDIATOR'; scores: number[] }[] = [
+    { volIdx: 0, type: 'LEADER', scores: [0.9, 0.5, 0.6, 0.7, 0.8] },
+    { volIdx: 1, type: 'CREATOR', scores: [0.4, 0.5, 0.9, 0.6, 0.3] },
+    { volIdx: 2, type: 'EXECUTOR', scores: [0.5, 0.9, 0.4, 0.6, 0.5] },
+  ];
+  for (const d of DNA_SEEDS) {
+    const uid = volunteerUsers[d.volIdx].id;
+    await prisma.volunteerDNA.upsert({
+      where: { userId: uid },
+      create: {
+        userId: uid,
+        dnaType: d.type,
+        leaderScore: d.scores[0],
+        executorScore: d.scores[1],
+        creatorScore: d.scores[2],
+        organizerScore: d.scores[3],
+        mediatorScore: d.scores[4],
+        answers: { seeded: true },
+      },
+      update: { dnaType: d.type },
+    });
+  }
+  console.log(`Seeded ${DNA_SEEDS.length} DNA profiles`);
+
+  // ─── Seed skill offers / requests ────────────────────────────────────────
+  const SKILL_OFFERS = [
+    { volIdx: 1, skillName: 'Web Development', description: 'Помогу с вёрсткой сайта НКО', hoursAvail: 10, category: 'IT' },
+    { volIdx: 3, skillName: 'Медицина', description: 'Консультации по первой помощи', hoursAvail: 8, category: 'health' },
+    { volIdx: 0, skillName: 'Педагогика', description: 'Проведу занятия для детей 6-12 лет', hoursAvail: 15, category: 'education' },
+  ];
+  for (const so of SKILL_OFFERS) {
+    const uid = volunteerUsers[so.volIdx].id;
+    const existing = await prisma.skillOffer.findFirst({ where: { userId: uid, skillName: so.skillName } });
+    if (!existing) {
+      await prisma.skillOffer.create({
+        data: { userId: uid, skillName: so.skillName, description: so.description, hoursAvail: so.hoursAvail, category: so.category, remote: true },
+      });
+    }
+  }
+  const SKILL_REQUESTS = [
+    { orgIdx: 0, skillName: 'Web Development', description: 'Нужна помощь с сайтом фонда', hoursNeeded: 20 },
+    { orgIdx: 2, skillName: 'Графический дизайн', description: 'Дизайн плакатов для экоакции', hoursNeeded: 10 },
+  ];
+  for (const sr of SKILL_REQUESTS) {
+    const orgId = ORGANIZATIONS[sr.orgIdx].id;
+    const existing = await prisma.skillRequest.findFirst({ where: { orgId, skillName: sr.skillName } });
+    if (!existing) {
+      await prisma.skillRequest.create({
+        data: { orgId, skillName: sr.skillName, description: sr.description, hoursNeeded: sr.hoursNeeded },
+      });
+    }
+  }
+  console.log('Seeded skill offers and requests');
+
+  console.log('');
+  console.log('Demo data: 5 orgs, 20 opportunities (with geo), 10 volunteers, hours, reviews, badges, 5 challenges, 3 stories, 3 DNA, skills — OK');
 }
 
 main()

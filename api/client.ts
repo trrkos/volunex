@@ -16,8 +16,14 @@ import type {
   GenerateCertificateResult,
   GetAbComparisonResult,
   GetMyBadgesResult,
+  SkillGraphResponse,
   GetUserBadgesResult,
   GetNewBadgeCountResult,
+  ActivityForecast,
+  JourneyHeatmapResult,
+  JourneyStats,
+  JourneyTimelineResult,
+  JourneyCategoriesResult,
   RevokeOrgInviteRequest,
   RevokeOrgInviteResult,
   SendMessageRequest,
@@ -186,6 +192,15 @@ export interface ApiClient {
   getUserBadges: (userId: string) => Promise<GetUserBadgesResult>;
   markBadgesSeen: () => Promise<{ ok: boolean }>;
   getNewBadgeCount: () => Promise<GetNewBadgeCountResult>;
+
+  getJourneyHeatmap: (userId: string) => Promise<JourneyHeatmapResult>;
+  getJourneyStats: (userId: string) => Promise<JourneyStats>;
+  getJourneyTimeline: (userId: string, limit?: number, offset?: number) => Promise<JourneyTimelineResult>;
+  getJourneyCategories: (userId: string) => Promise<JourneyCategoriesResult>;
+
+  getActivityForecast: () => Promise<ActivityForecast>;
+
+  getSkillGraph: (userId?: string) => Promise<SkillGraphResponse>;
 }
 
 // Текущая схема: JWT в localStorage + Authorization header — CSRF не требуется. При переходе на httpOnly cookie см. deploy/SECURITY-CHECKLIST.md (п. CSRF).
@@ -297,6 +312,43 @@ export async function fetchOrganizerStats(): Promise<{
   });
   if (res.status === 401) onUnauthorizedCb?.();
   if (!res.ok) throw new ApiError('Failed to load stats', 'NETWORK', { status: res.status });
+  return res.json();
+}
+
+export interface OrganizerFunnelOpportunity {
+  opportunityId: string;
+  title: string;
+  funnel: {
+    views: number;
+    applications: number;
+    accepted: number;
+    attended: number;
+    reviewed: number;
+  };
+  conversionRates: {
+    viewToApply: number;
+    applyToAccept: number;
+    acceptToAttend: number;
+    attendToReview: number;
+  };
+  avgTimeToApprove: number;
+  dropOffStage: string;
+}
+
+/** HTTP only: GET /analytics/organizer/funnel. Returns funnel metrics for organizer opportunities. */
+export async function fetchOrganizerFunnel(
+  opportunityId?: string
+): Promise<{ opportunities: OrganizerFunnelOpportunity[] }> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const token = getAuthToken();
+  if (!token) return { opportunities: [] };
+  const qs = opportunityId ? `?opportunityId=${encodeURIComponent(opportunityId)}` : '';
+  const res = await fetch(`${baseUrl}/analytics/organizer/funnel${qs}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) onUnauthorizedCb?.();
+  if (!res.ok) throw new ApiError('Failed to load funnel', 'NETWORK', { status: res.status });
   return res.json();
 }
 
@@ -431,6 +483,31 @@ function createMockClient(): ApiClient {
     getUserBadges: async (userId) => mockGetUserBadges(userId),
     markBadgesSeen: async () => mockMarkBadgesSeen(),
     getNewBadgeCount: async () => mockGetNewBadgeCount(),
+    getJourneyHeatmap: async () => [],
+    getJourneyStats: async () => ({
+      totalHours: 0,
+      totalProjects: 0,
+      totalCities: 0,
+      certificatesCount: 0,
+      co2Saved: 0,
+      mealsEquivalent: 0,
+      treesPlanted: 0,
+    }),
+    getJourneyTimeline: async () => [],
+    getJourneyCategories: async () => [],
+    getActivityForecast: async () => ({
+      predictions: [],
+      trend: 'stable' as const,
+      peakMonth: '',
+      totalPredictedHours: 0,
+      insights: [],
+    }),
+    getSkillGraph: async () => ({
+      nodes: [],
+      edges: [],
+      totalSkills: 0,
+      dominantSkill: '',
+    }),
   };
 }
 
@@ -595,7 +672,7 @@ function createHttpClient(): ApiClient {
   return {
     mode: 'http',
     applyToOpportunity: async (_snapshot, _currentUser, req) =>
-      restPost<ApplyToOpportunityResult>(`/opportunities/${req.opportunityId}/apply`, { method: req.method, form: req.form }),
+      restPost<ApplyToOpportunityResult>(`/opportunities/${req.opportunityId}/apply`, { method: req.method, form: req.form, force: req.force }),
     cancelApplication: async (_snapshot, _currentUser, req) =>
       restPost<CancelApplicationResult>(`/applications/${req.applicationId}/cancel`, {}),
     updateApplicationStatus: async (_snapshot, req) =>
@@ -614,6 +691,7 @@ function createHttpClient(): ApiClient {
         spotsTotal: req.spotsTotal,
         tags: req.tags,
         isDraft: req.isDraft,
+        formSchema: req.formSchema,
       };
       return restPost<CreateOpportunityResult>('/opportunities', body);
     },
@@ -686,6 +764,10 @@ function createHttpClient(): ApiClient {
         organizerId: req.organizerId,
         limit: req.page?.limit,
         cursor: req.page?.cursor ?? undefined,
+        bboxNorth: req.bboxNorth,
+        bboxSouth: req.bboxSouth,
+        bboxEast: req.bboxEast,
+        bboxWest: req.bboxWest,
       };
       return restGet<ListOpportunitiesResult>('/opportunities', params);
     },
@@ -747,8 +829,272 @@ function createHttpClient(): ApiClient {
     getUserBadges: async (userId) => restGet<GetUserBadgesResult>(`/badges/user/${userId}`),
     markBadgesSeen: async () => restPost<{ ok: boolean }>('/badges/mark-seen', {}),
     getNewBadgeCount: async () => restGet<GetNewBadgeCountResult>('/badges/new-count'),
+    getJourneyHeatmap: async (userId) =>
+      restGet<JourneyHeatmapResult>(`/journey/${userId}/heatmap`),
+    getJourneyStats: async (userId) =>
+      restGet<JourneyStats>(`/journey/${userId}/stats`),
+    getJourneyTimeline: async (userId, limit, offset) =>
+      restGet<JourneyTimelineResult>(`/journey/${userId}/timeline`, { limit, offset }),
+    getJourneyCategories: async (userId) =>
+      restGet<JourneyCategoriesResult>(`/journey/${userId}/categories`),
+    getActivityForecast: async () =>
+      restGet<ActivityForecast>('/predictions/my-activity'),
+    getSkillGraph: async (userId) =>
+      userId
+        ? restGet<SkillGraphResponse>(`/skills/${userId}/graph`)
+        : restGet<SkillGraphResponse>('/skills/my-graph'),
   };
 }
+
+// ─── Calendar API ─────────────────────────────────────────────────────────────
+
+export interface CalendarDay {
+  date: string;
+  opportunities: {
+    id: string;
+    title: string;
+    organization: string;
+    location: string | null;
+    date: string;
+    status: string;
+  }[];
+}
+
+export interface ConflictResult {
+  hasConflict: boolean;
+  conflictingOpportunity: {
+    id: string;
+    title: string;
+    date: string;
+    location: string | null;
+  } | null;
+}
+
+export const calendarApi = {
+  getMyCalendar: (month: number, year: number): Promise<CalendarDay[]> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/calendar/my?month=${month}&year=${year}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  exportICS: (): void => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    const url = `${baseUrl}/calendar/export.ics${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+    window.open(url, '_blank');
+  },
+  downloadICS: async (): Promise<void> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    const res = await fetch(`${baseUrl}/calendar/export.ics`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'dobro-calendar.ics';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  },
+  checkConflict: (opportunityId: string): Promise<ConflictResult> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/calendar/check-conflict?opportunityId=${encodeURIComponent(opportunityId)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+};
+
+// ─── DNA API ──────────────────────────────────────────────────────────────────
+
+export const dnaApi = {
+  getTest: () => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/dna/test`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  submit: (answers: Record<string, string>) => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/dna/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ answers }),
+    }).then((r) => r.json());
+  },
+  getMyProfile: () => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/dna/my-profile`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  getProfile: (userId: string) => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/dna/profile/${userId}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+};
+
+// ─── Crisis API ───────────────────────────────────────────────────────────────
+
+export const crisisApi = {
+  getAll: () => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/crisis`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  getNearby: (lat: number, lng: number) => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/crisis/nearby?lat=${lat}&lng=${lng}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  getById: (id: string) => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/crisis/${id}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  respond: (id: string, accept: boolean) => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/crisis/${id}/respond`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ accept }),
+    }).then((r) => r.json());
+  },
+  create: (dto: Record<string, unknown>) => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/crisis`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(dto),
+    }).then((r) => r.json());
+  },
+};
+
+// ─── Mission API ──────────────────────────────────────────────────────────────
+
+export const missionApi = {
+  getById: (id: string) => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/mission/${id}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  updateTask: (missionId: string, taskId: string, status: string) => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/mission/${missionId}/tasks/${taskId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ status }),
+    }).then((r) => r.json());
+  },
+  generateDebrief: (id: string) => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/mission/${id}/debrief`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({}),
+    }).then((r) => r.json());
+  },
+};
+
+// ─── Groups API ───────────────────────────────────────────────────────────────
+
+export interface GroupMemberInfo {
+  id: string;
+  name: string;
+  avatar: string | null;
+  role: string;
+}
+
+export interface VolunteerGroupInfo {
+  id: string;
+  name: string;
+  description: string | null;
+  isPublic: boolean;
+  inviteCode: string;
+  myRole: string;
+  leader: { id: string; name: string };
+  memberCount: number;
+  members: GroupMemberInfo[];
+  createdAt: string;
+}
+
+export const groupsApi = {
+  getMyGroups: (): Promise<VolunteerGroupInfo[]> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/groups/mine`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  getGroupById: (id: string): Promise<VolunteerGroupInfo> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/groups/${id}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  createGroup: (dto: { name: string; description?: string; isPublic?: boolean }): Promise<{ id: string; inviteCode: string }> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/groups`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(dto),
+    }).then((r) => r.json());
+  },
+  joinByInviteCode: (code: string): Promise<{ groupId: string; groupName: string }> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/groups/join/${encodeURIComponent(code)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+  applyAsGroup: (groupId: string, opportunityId: string): Promise<{ id: string; status: string }> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/groups/${groupId}/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ opportunityId }),
+    }).then((r) => r.json());
+  },
+  leaveGroup: (groupId: string): Promise<{ ok: boolean }> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/groups/${groupId}/leave`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({}),
+    }).then((r) => r.json());
+  },
+  getInviteLink: (groupId: string): Promise<{ inviteCode: string }> => {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const token = getAuthToken();
+    return fetch(`${baseUrl}/groups/${groupId}/invite-link`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).then((r) => r.json());
+  },
+};
 
 let cached: ApiClient | null = null;
 

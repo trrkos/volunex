@@ -7,6 +7,8 @@ from typing import Optional
 class VolunteerProfile(BaseModel):
     userId: str
     city: Optional[str] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
     categories: list[str] = []  # from past applications
     skills: list[str] = []
     bio: Optional[str] = None
@@ -17,6 +19,8 @@ class OpportunityItem(BaseModel):
     title: str
     description: str
     city: Optional[str] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
     categories: list[str] = []
     skills: list[str] = []
 
@@ -95,12 +99,21 @@ class CFRecommendResponse(BaseModel):
 class HybridRecommendRequest(BaseModel):
     volunteer: VolunteerProfile
     opportunities: list[OpportunityItem]
-    interactions: list[InteractionRecord] = []  # optional CF data
+    interactions: list[InteractionRecord] = []
+    volunteerReviewTexts: list[str] = []
+    opportunityReviewMap: dict[str, list[str]] = {}
     topN: int = 10
-    weights: dict | None = None  # optional; overridden by scalar weights if not set
+    weights: dict | None = None
     bert_weight: float = 0.4
     cf_weight: float = 0.4
     rules_weight: float = 0.2
+
+
+class ReasonDetail(BaseModel):
+    type: str  # "geo_distance" | "review_affinity" | "category" | "city" | "cf" | "bert"
+    label: str
+    km: Optional[float] = None
+    similarity_pct: Optional[int] = None
 
 
 class HybridScore(BaseModel):
@@ -111,6 +124,7 @@ class HybridScore(BaseModel):
     cfScore: float | None
     ruleScore: float
     reasons: list[str]
+    reasonDetails: list[ReasonDetail] = []
     algorithm: str  # "hybrid" | "bert_only" | "rules_only"
 
 
@@ -161,3 +175,14 @@ class OpportunitySentimentResponse(BaseModel):
     negativeRatio: float
     topEmotions: list[str]
     sentimentBoost: float
+
+
+# ─── Review Profile models ────────────────────────────────
+
+class ReviewProfileRequest(BaseModel):
+    texts: list[str]
+
+
+class ReviewProfileResponse(BaseModel):
+    topKeywords: list[str]
+    totalReviews: int

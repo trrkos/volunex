@@ -5,7 +5,7 @@ import { UserRole, Conversation, Message, ApplicationStatus, Attachment, OrgMemb
 import { Send, CheckCircle, XCircle, Search, ChevronLeft, MoreHorizontal, MessageCircle, Paperclip, Smile, FileText, Image, Loader2, X, AlertTriangle, Clock, Zap, UserCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, IconButton, Input, SelectField, TextAreaField, toast } from './ui';
+import { Button, EmptyState, IconButton, Input, SelectField, SkeletonAvatar, SkeletonText, TextAreaField, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_FILE_CONSTRAINTS, formatBytes, validateFiles } from '../utils/files';
 import { getApiErrorMessage } from '../utils/apiError';
@@ -50,8 +50,8 @@ const ChatListItem: React.FC<{
             }}
             className={`w-full p-4 rounded-2xl flex items-center gap-4 transition-all text-left group border outline-none ${
                 isActive 
-                    ? 'bg-stone-50 text-stone-700 border-stone-500/80 shadow-sm' 
-                    : 'bg-stone-50/70 border-stone-300/50 hover:bg-white hover:border-stone-300/70 hover:shadow-sm text-stone-600'
+                    ? 'bg-stone-50 dark:bg-gray-800 text-stone-700 border-stone-500/80 dark:border-gray-500 shadow-sm' 
+                    : 'bg-stone-50/70 dark:bg-gray-800/70 border-stone-300/50 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-700 hover:border-stone-300/70 hover:shadow-sm text-stone-600'
             }`}
         >
             <div className="relative shrink-0">
@@ -62,15 +62,15 @@ const ChatListItem: React.FC<{
             </div>
             <div className="min-w-0 flex-grow">
                 <div className="flex justify-between items-baseline mb-0.5">
-                    <span className={`font-serif font-medium truncate ${isActive ? 'text-stone-900' : 'text-stone-900'}`}>{displayName}</span>
-                    <span className={`text-[10px] ${isActive ? 'text-stone-400' : 'text-stone-400'}`}>
+                    <span className={`font-serif font-medium truncate ${isActive ? 'text-stone-900 dark:text-gray-100' : 'text-stone-900 dark:text-gray-100'}`}>{displayName}</span>
+                    <span className={`text-[10px] ${isActive ? 'text-stone-400 dark:text-gray-500' : 'text-stone-400 dark:text-gray-500'}`}>
                         {lastMsg ? lastMsg.timestamp : ''}
                     </span>
                 </div>
-                <div className={`text-xs truncate mb-1 ${isActive ? 'text-stone-900 font-medium' : 'text-stone-900 font-medium'}`}>
+                <div className={`text-xs truncate mb-1 ${isActive ? 'text-stone-900 dark:text-gray-100 font-medium' : 'text-stone-900 dark:text-gray-100 font-medium'}`}>
                     {conversation.opportunityTitle}
                 </div>
-                <p className={`text-xs truncate ${isActive ? 'text-stone-500' : 'text-stone-400'}`}>
+                <p className={`text-xs truncate ${isActive ? 'text-stone-500 dark:text-gray-400' : 'text-stone-400 dark:text-gray-500'}`}>
                     {preview}
                 </p>
                 {(badges?.sla || badges?.stateLabel) && (
@@ -150,7 +150,7 @@ const ChatBubble: React.FC<{ message: Message, isMe: boolean }> = ({ message, is
             <div className={`max-w-[85%] md:max-w-[70%] p-4 rounded-2xl text-sm leading-relaxed shadow-sm relative ${
                 isMe 
                 ? 'bg-stone-900 text-white rounded-br-none' 
-                : 'bg-stone-50/90 border border-stone-300/70 text-stone-800 rounded-bl-none'
+                : 'bg-stone-50/90 dark:bg-gray-800 border border-stone-300/70 dark:border-gray-600 text-stone-800 dark:text-gray-200 rounded-bl-none'
             }`}>
                 {message.text ? <div>{message.text}</div> : null}
 
@@ -637,20 +637,20 @@ export const MessagesPage = () => {
 
     return (
         // Custom Page Container specifically for Chat to ensure full height without scrolling the body
-        <div className="pt-24 md:pt-28 h-[100dvh] bg-stone-100 flex flex-col overflow-hidden">
+        <div className="pt-24 md:pt-28 h-[100dvh] bg-stone-100 dark:bg-gray-950 flex flex-col overflow-hidden">
             <div className="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-4 md:pb-6 min-h-0">
                 <div className="flex gap-6 h-full">
                     
                     {/* LIST VIEW */}
                     <div className={`
-                        w-full md:w-80 lg:w-96 flex-col bg-gradient-to-b from-stone-200/80 via-stone-100/80 to-stone-200/70 rounded-[2rem] border border-stone-300/80 shadow-lg shadow-stone-200/50 overflow-hidden shrink-0
+                        w-full md:w-80 lg:w-96 flex-col bg-gradient-to-b from-stone-200/80 via-stone-100/80 to-stone-200/70 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 rounded-[2rem] border border-stone-300/80 dark:border-gray-700 shadow-lg shadow-stone-200/50 overflow-hidden shrink-0
                         ${activeId ? 'hidden md:flex' : 'flex'}
                     `}>
-                        <div className="p-5 border-b border-stone-300/70 bg-stone-50/95 backdrop-blur-xl z-10">
+                        <div className="p-5 border-b border-stone-300/70 dark:border-gray-700 bg-stone-50/95 dark:bg-gray-800/95 backdrop-blur-xl z-10">
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                                 <div>
-                                    <h2 className="text-2xl font-serif text-stone-900">{t('messages.title')}</h2>
-                                    <div className="text-xs text-stone-500 mt-1">
+                                    <h2 className="text-2xl font-serif text-stone-900 dark:text-gray-100">{t('messages.title')}</h2>
+                                    <div className="text-xs text-stone-500 dark:text-gray-400 mt-1">
                                         {t('messages.unreadCount', { count: unreadCount })}
                                     </div>
                                 </div>
@@ -753,10 +753,17 @@ export const MessagesPage = () => {
                                 )}
                             </div>
                         </div>
-                        <div className="flex-grow overflow-y-auto custom-scrollbar p-3 space-y-3 bg-stone-100/60">
+                        <div className="flex-grow overflow-y-auto custom-scrollbar p-3 space-y-3 bg-stone-100/60 dark:bg-gray-900/60">
                             {isListLoading && (
-                                <div className="text-center p-8 text-stone-400 text-sm">
-                                    {t('common.loading')}
+                                <div className="p-3 space-y-3">
+                                    {Array.from({ length: 5 }).map((_, index) => (
+                                        <div key={index} className="w-full p-4 rounded-2xl flex items-center gap-4 border border-stone-300/50 bg-stone-50/70">
+                                            <SkeletonAvatar size={48} />
+                                            <div className="min-w-0 flex-grow">
+                                                <SkeletonText lines={2} />
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
                             )}
                             {filteredConversations.length > 0 ? (
@@ -839,17 +846,17 @@ export const MessagesPage = () => {
                         </div>
                     </div>
 
-                    <div className="hidden md:block w-px bg-gradient-to-b from-transparent via-stone-300/80 to-transparent" />
+                    <div className="hidden md:block w-px bg-gradient-to-b from-transparent via-stone-300/80 dark:via-gray-700 to-transparent" />
 
                     {/* CHAT VIEW */}
                     <div className={`
-                        flex-grow bg-gradient-to-b from-stone-50/95 via-stone-100/80 to-stone-200/50 rounded-[2rem] border border-stone-300/80 shadow-xl shadow-stone-200/50 flex-col overflow-hidden relative
+                        flex-grow bg-gradient-to-b from-stone-50/95 via-stone-100/80 to-stone-200/50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 rounded-[2rem] border border-stone-300/80 dark:border-gray-700 shadow-xl shadow-stone-200/50 flex-col overflow-hidden relative
                         ${!activeId ? 'hidden md:flex' : 'flex'}
                     `}>
                         {activeId && activeConversation ? (
                             <>
                                 {/* Header */}
-                                <div className="p-4 border-b border-stone-300/80 flex items-center justify-between bg-stone-50/95 z-20 shadow-sm">
+                                <div className="p-4 border-b border-stone-300/80 dark:border-gray-700 flex items-center justify-between bg-stone-50/95 dark:bg-gray-800/95 z-20 shadow-sm">
                                     <div className="flex items-center gap-3 md:gap-4 overflow-hidden">
                                         <IconButton
                                             aria-label="Назад к списку"
@@ -868,7 +875,7 @@ export const MessagesPage = () => {
                                             );
                                         })()}
                                         <div className="min-w-0">
-                                            <h3 className="font-serif font-bold text-stone-900 leading-none mb-1 truncate">{getOther(activeConversation).name}</h3>
+                                            <h3 className="font-serif font-bold text-stone-900 dark:text-gray-100 leading-none mb-1 truncate">{getOther(activeConversation).name}</h3>
                                             <div className="flex items-center gap-1.5">
                                                 <span className="text-[10px] uppercase font-bold tracking-wider text-stone-500 shrink-0">{t('messages.application')}:</span>
                                                 <span className="text-xs text-stone-700 truncate">{activeConversation.opportunityTitle}</span>
@@ -977,7 +984,7 @@ export const MessagesPage = () => {
                                 )}
 
                                 {/* Messages Area */}
-                                <div className="flex-grow overflow-y-auto custom-scrollbar p-4 md:p-6 bg-stone-100/85 space-y-4" ref={scrollRef}>
+                                <div role="log" aria-live="polite" aria-label={t('messages.chatAreaLabel', 'Chat messages')} className="flex-grow overflow-y-auto custom-scrollbar p-4 md:p-6 bg-stone-100/85 dark:bg-gray-900/85 space-y-4" ref={scrollRef}>
                                     <div className="flex justify-center py-4">
                                         <div className="text-xs text-stone-700 font-medium bg-stone-200/80 px-3 py-1 rounded-full border border-stone-300/70">{t('messages.dialogStart')}</div>
                                     </div>
@@ -998,7 +1005,7 @@ export const MessagesPage = () => {
                                 </div>
 
                                 {/* Input Area */}
-                                <div className="p-4 bg-stone-50/95 border-t border-stone-300/80 z-20">
+                                <div className="p-4 bg-stone-50/95 dark:bg-gray-800/95 border-t border-stone-300/80 dark:border-gray-700 z-20">
                                     {isOrg && (
                                         <div className="mb-3">
                                             <div className="flex items-center justify-between gap-2 mb-2">
@@ -1228,7 +1235,7 @@ export const MessagesPage = () => {
                                             )}
                                         </div>
                                     )}
-                                    <form onSubmit={handleSend} className="relative flex items-end gap-2 bg-white/95 p-2 rounded-3xl border border-stone-300/70 focus-within:border-stone-300/70 focus-within:bg-white transition-all shadow-inner focus-within:ring-0 outline-none">
+                                    <form onSubmit={handleSend} className="relative flex items-end gap-2 bg-white/95 dark:bg-gray-800/95 p-2 rounded-3xl border border-stone-300/70 dark:border-gray-600 focus-within:border-stone-300/70 focus-within:bg-white transition-all shadow-inner focus-within:ring-0 outline-none">
                                         
                                         {/* Attachment Button */}
                                         <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileChange} multiple />
@@ -1248,8 +1255,9 @@ export const MessagesPage = () => {
                                             onChange={(e) => setInputText(e.target.value)}
                                             onKeyDown={handleKeyDown}
                                             placeholder={t('messages.messagePlaceholder')}
+                                            aria-label={t('messages.typeMessage', 'Type a message')}
                                             rows={1}
-                                            className="flex-grow py-3 bg-transparent border-none focus:ring-0 focus:outline-none focus-visible:outline-none placeholder:text-stone-400 text-stone-900 max-h-32 resize-none custom-scrollbar leading-relaxed"
+                                            className="flex-grow py-3 bg-transparent border-none focus:ring-0 focus:outline-none focus-visible:outline-none placeholder:text-stone-400 dark:placeholder:text-gray-500 text-stone-900 dark:text-gray-100 max-h-32 resize-none custom-scrollbar leading-relaxed"
                                         />
                                         
                                         <div className="relative hidden sm:block" ref={emojiRef}>
@@ -1285,7 +1293,7 @@ export const MessagesPage = () => {
                                         </div>
 
                                         <IconButton
-                                            aria-label="Отправить"
+                                            aria-label={t('messages.sendMessage', 'Send message')}
                                             type="submit"
                                             variant="primary"
                                             disabled={(!inputText.trim() && pendingAttachments.length === 0) || isUploading || hasFailedUploads}
@@ -1300,12 +1308,12 @@ export const MessagesPage = () => {
                                 </div>
                             </>
                         ) : (
-                            <div className="flex-grow flex flex-col items-center justify-center text-stone-500 p-8 text-center bg-stone-100/90">
-                                <div className="w-24 h-24 bg-stone-100/90 rounded-full flex items-center justify-center mb-6 border border-stone-300/70 shadow-sm">
-                                    <MessageCircle size={48} className="text-stone-400" />
+                            <div className="flex-grow flex flex-col items-center justify-center text-stone-500 dark:text-gray-400 p-8 text-center bg-stone-100/90 dark:bg-gray-900">
+                                <div className="w-24 h-24 bg-stone-100/90 dark:bg-gray-900 rounded-full flex items-center justify-center mb-6 border border-stone-300/70 dark:border-gray-700 shadow-sm">
+                                    <MessageCircle size={48} className="text-stone-400 dark:text-gray-500" />
                                 </div>
-                                <h3 className="font-serif text-2xl text-stone-900 mb-2">{t('messages.yourMessages')}</h3>
-                                <p className="text-stone-500 max-w-xs">
+                                <h3 className="font-serif text-2xl text-stone-900 dark:text-gray-100 mb-2">{t('messages.yourMessages')}</h3>
+                                <p className="text-stone-500 dark:text-gray-400 max-w-xs">
                                     {t('messages.pickDialog')}
                                 </p>
                             </div>

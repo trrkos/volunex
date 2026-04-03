@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../../common/event-bus/event-bus.service';
 import { MlService } from '../ml/ml.service';
 import { BadgesService } from '../badges/badges.service';
+import { StreakService } from '../../streak/streak.service';
 import { ApplicationMethod } from '@prisma/client';
 
 describe('ApplicationsService', () => {
@@ -19,6 +20,7 @@ describe('ApplicationsService', () => {
   };
   let eventBus: { publish: jest.Mock };
   let badgesService: { evaluate: jest.Mock };
+  let streakService: { recordActivity: jest.Mock };
 
   const mockOpportunity = {
     id: 'opp-1',
@@ -111,6 +113,10 @@ describe('ApplicationsService', () => {
           provide: BadgesService,
           useValue: { evaluate: jest.fn().mockResolvedValue(undefined) },
         },
+        {
+          provide: StreakService,
+          useValue: { recordActivity: jest.fn().mockResolvedValue(undefined) },
+        },
       ],
     }).compile();
 
@@ -118,6 +124,7 @@ describe('ApplicationsService', () => {
     prisma = module.get(PrismaService) as unknown as typeof prisma;
     eventBus = module.get(EventBusService) as unknown as typeof eventBus;
     badgesService = module.get(BadgesService) as unknown as typeof badgesService;
+    streakService = module.get(StreakService) as unknown as typeof streakService;
   });
 
   describe('apply()', () => {
@@ -138,7 +145,7 @@ describe('ApplicationsService', () => {
       });
 
       expect(result.application).toBeDefined();
-      expect(result.application.status).toBe(ApplicationStatus.PENDING);
+      expect(result.application!.status).toBe(ApplicationStatus.PENDING);
       expect(result.conversation).toBeDefined();
       expect(prisma.application.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -151,6 +158,7 @@ describe('ApplicationsService', () => {
       );
       expect(eventBus.publish).toHaveBeenCalledWith('application.created', expect.any(Object));
       expect(badgesService.evaluate).toHaveBeenCalledWith('vol-1');
+      expect(streakService.recordActivity).toHaveBeenCalledWith('vol-1', 'application_submitted');
     });
 
     it('throws ConflictException if application already exists', async () => {

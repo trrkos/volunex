@@ -13,6 +13,7 @@ import { getMyAreaPath } from '../config/roleAccess';
 import { Button, IconButton, PillTabs, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
+import { fetchOrganizerFunnel } from '../api';
 
 // --- Types ---
 interface ProjectTab {
@@ -193,6 +194,7 @@ const VolunteerCard: React.FC<VolunteerCardProps> = ({
 // 4. Organizer Card
 interface OrganizerCardProps {
     item: any;
+    funnel?: { views: number; viewToApply: number };
     onArchive: () => void;
     onEdit: () => void;
     onManage: () => void;
@@ -200,8 +202,15 @@ interface OrganizerCardProps {
     onToggleClosed: () => void;
 }
 
-const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, onArchive, onEdit, onManage, onFlow, onToggleClosed }) => {
+const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, funnel, onArchive, onEdit, onManage, onFlow, onToggleClosed }) => {
     const { t } = useTranslation();
+    const conversionRate = funnel?.viewToApply ?? 0;
+    const conversionBadgeClass =
+      conversionRate >= 20
+        ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+        : conversionRate >= 8
+          ? 'bg-amber-100 text-amber-700 border-amber-200'
+          : 'bg-rose-100 text-rose-700 border-rose-200';
     return (
         <motion.div 
             layout
@@ -248,11 +257,17 @@ const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, onArchive, onEdit, 
                     </div>
                     <div>
                         <div className="text-xs text-stone-400 uppercase tracking-wider mb-1 flex items-center gap-1"><Eye size={12}/> {t('myProjects.views')}</div>
-                        <div className="text-xl font-serif text-stone-400">—</div>
+                        <div className="text-xl font-serif text-stone-900 tabular-nums">
+                          {(funnel?.views ?? 0).toLocaleString('ru-RU')}
+                        </div>
                     </div>
                     <div>
                         <div className="text-xs text-stone-400 uppercase tracking-wider mb-1">{t('myProjects.conversion')}</div>
-                        <div className="text-xl font-serif text-stone-400">—</div>
+                        <div className="pt-1">
+                          <span className={`inline-flex rounded-lg border px-2.5 py-1 text-xs font-bold tabular-nums ${conversionBadgeClass}`}>
+                            {conversionRate.toFixed(1)}%
+                          </span>
+                        </div>
                     </div>
                 </div>
 
@@ -283,11 +298,38 @@ const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, onArchive, onEdit, 
 const MyProjectsPageInternal = () => {
     const { currentUser, applications, opportunities, cancelApplication, conversations, updateOpportunity, reviews, addReview, loadOrganizerOpportunities } = useAppStore();
     const [activeTab, setActiveTab] = useState('active');
+    const [funnelByOpportunityId, setFunnelByOpportunityId] = useState<Record<string, { views: number; viewToApply: number }>>({});
     const navigate = useNavigate();
 
     useEffect(() => {
         if (currentUser?.role === UserRole.ORGANIZER) void loadOrganizerOpportunities();
     }, [currentUser?.id, currentUser?.role, loadOrganizerOpportunities]);
+
+    useEffect(() => {
+        let cancelled = false;
+        if (currentUser?.role !== UserRole.ORGANIZER) {
+            setFunnelByOpportunityId({});
+            return;
+        }
+        fetchOrganizerFunnel()
+            .then((data) => {
+                if (cancelled) return;
+                const next: Record<string, { views: number; viewToApply: number }> = {};
+                for (const opp of data.opportunities) {
+                    next[opp.opportunityId] = {
+                        views: opp.funnel.views,
+                        viewToApply: opp.conversionRates.viewToApply,
+                    };
+                }
+                setFunnelByOpportunityId(next);
+            })
+            .catch(() => {
+                if (!cancelled) setFunnelByOpportunityId({});
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [currentUser?.id, currentUser?.role]);
     const { t } = useTranslation();
     
     // UI States
@@ -472,6 +514,7 @@ const MyProjectsPageInternal = () => {
                                             <OrganizerCard 
                                                 key={item.id} 
                                                 item={item} 
+                                                funnel={funnelByOpportunityId[item.id]}
                                                 onArchive={() => handleArchiveInitiative(item.id)}
                                                 onEdit={() => handleEditInitiative(item.id)}
                                                 onManage={() => handleManageInitiative(item.id)}
@@ -490,6 +533,7 @@ const MyProjectsPageInternal = () => {
                                             <OrganizerCard 
                                                 key={item.id} 
                                                 item={item} 
+                                                funnel={funnelByOpportunityId[item.id]}
                                                 onArchive={() => handleArchiveInitiative(item.id)}
                                                 onEdit={() => handleEditInitiative(item.id)}
                                                 onManage={() => handleManageInitiative(item.id)}
@@ -508,6 +552,7 @@ const MyProjectsPageInternal = () => {
                                             <OrganizerCard 
                                                 key={item.id} 
                                                 item={item} 
+                                                funnel={funnelByOpportunityId[item.id]}
                                                 onArchive={() => handleArchiveInitiative(item.id)}
                                                 onEdit={() => handleEditInitiative(item.id)}
                                                 onManage={() => handleManageInitiative(item.id)}

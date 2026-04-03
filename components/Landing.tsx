@@ -4,6 +4,7 @@ import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion'
 import { ArrowRight, Globe, MessageCircle, Clock, MoveRight, ArrowUpRight, Zap, Users2, FileSpreadsheet, Sparkles, Heart, HandHeart, Sun, Smile } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { BrandMark } from './ui/BrandMark';
 
 // --- INTRO SEQUENCE COMPONENT (Shutter Effect) ---
 const IntroSequence = ({ onComplete }: { onComplete: () => void }) => {
@@ -15,7 +16,7 @@ const IntroSequence = ({ onComplete }: { onComplete: () => void }) => {
         const t1 = setTimeout(() => setStep(1), 800);
         // Step 2: "Together."
         const t2 = setTimeout(() => setStep(2), 1800);
-        // Step 3: "Volunteer." (Big)
+        // Step 3: brand name (big)
         const t3 = setTimeout(() => setStep(3), 3000);
         // Step 4: Shutter Open
         const t4 = setTimeout(() => onComplete(), 4500);
@@ -66,7 +67,7 @@ const IntroSequence = ({ onComplete }: { onComplete: () => void }) => {
                     {step >= 2 && (
                          <motion.div key="logo" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, ease: "easeOut" }}>
                             <span className="text-7xl md:text-9xl font-serif text-white tracking-tighter mix-blend-difference">
-                                Volunteer<span className="text-amber-500">.</span>
+                                <BrandMark name={t('brand.name')} />
                             </span>
                          </motion.div>
                     )}
@@ -98,7 +99,7 @@ const HeroSection = () => {
                 <div className="absolute inset-0 bg-gradient-to-b from-stone-950/60 via-transparent to-stone-950/90 z-10" />
                 <img 
                     src="/placeholder.svg" 
-                    alt="Volunteers emotion" 
+                    alt="" 
                     className="w-full h-full object-cover opacity-50 grayscale-[30%]"
                 />
             </motion.div>
@@ -114,7 +115,7 @@ const HeroSection = () => {
                     transition={{ duration: 1.2, delay: 0.2, ease: [0.22, 1, 0.36, 1] }} 
                 >
                     <h1 className="text-[15vw] leading-[0.85] font-serif text-white tracking-tighter mix-blend-overlay opacity-90 select-none">
-                        Volunteer
+                        <BrandMark name={t('brand.name')} />
                     </h1>
                 </motion.div>
                 
@@ -566,7 +567,7 @@ const FriendlyCTA = () => {
                          <div className="flex -space-x-3">
                             {[1,2,3,4].map(i => (
                                 <div key={i} className="w-10 h-10 rounded-full border-2 border-white bg-stone-200 overflow-hidden">
-                                    <img src="/placeholder.svg" alt="Volunteer" className="w-full h-full object-cover" />
+                                    <img src="/placeholder.svg" alt="" className="w-full h-full object-cover" />
                                 </div>
                             ))}
                          </div>
@@ -578,7 +579,68 @@ const FriendlyCTA = () => {
     )
 }
 
+const ImpactStoriesSection: React.FC = () => {
+    const [stories, setStories] = useState<Array<{ id: string; title: string; content: string; imageUrl?: string | null }>>([]);
+
+    useEffect(() => {
+        const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+        fetch(`${baseUrl}/stories?limit=3&offset=0`)
+            .then((res) => (res.ok ? res.json() : []))
+            .then((data: Array<{ id: string; title: string; content: string; imageUrl?: string | null }>) => setStories(data))
+            .catch(() => setStories([]));
+    }, []);
+
+    return (
+        <motion.section
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.6 }}
+            className="py-24 bg-white border-t border-stone-200"
+        >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-10">
+                    <div>
+                        <p className="text-xs uppercase tracking-[0.24em] text-stone-500 mb-3">Impact Stories</p>
+                        <h2 className="text-4xl md:text-5xl font-serif text-stone-900">
+                            See the difference volunteers make
+                        </h2>
+                    </div>
+                    <Link to="/stories" className="text-stone-700 hover:text-stone-900 font-medium">
+                        View all stories →
+                    </Link>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {stories.map((story) => (
+                        <motion.article
+                            key={story.id}
+                            whileHover={{ y: -4 }}
+                            className="rounded-3xl border border-stone-200 bg-stone-50 overflow-hidden"
+                        >
+                            <img
+                                src={story.imageUrl || '/placeholder.svg'}
+                                alt={story.title}
+                                className="aspect-video w-full object-cover"
+                                loading="lazy"
+                            />
+                            <div className="p-5">
+                                <h3 className="text-2xl font-serif text-stone-900 mb-2 line-clamp-2">{story.title}</h3>
+                                <p className="text-stone-600 line-clamp-3">{story.content}</p>
+                                <Link to="/stories" className="inline-block mt-4 text-sm font-medium text-stone-700 underline underline-offset-4">
+                                    Read story
+                                </Link>
+                            </div>
+                        </motion.article>
+                    ))}
+                </div>
+            </div>
+        </motion.section>
+    );
+}
+
 export const LandingPage: React.FC = () => {
+    const { t } = useTranslation();
     const [showIntro, setShowIntro] = useState(false);
 
     useEffect(() => {
@@ -594,10 +656,10 @@ export const LandingPage: React.FC = () => {
     return (
         <div className="bg-stone-50 min-h-screen">
             <Helmet>
-                <title>Volunex — волонтёрство рядом с вами</title>
-                <meta name="description" content="Найдите возможности для волонтёрства в своём городе. Участвуйте в экологических акциях, помогайте нуждающимся и делайте мир лучше вместе с Volunex." />
-                <meta property="og:title" content="Volunex — волонтёрство рядом с вами" />
-                <meta property="og:description" content="Найдите возможности для волонтёрства в своём городе. Участвуйте в экологических акциях, помогайте нуждающимся и делайте мир лучше." />
+                <title>{t('brand.metaTitle')}</title>
+                <meta name="description" content={t('brand.metaDescription')} />
+                <meta property="og:title" content={t('brand.metaTitle')} />
+                <meta property="og:description" content={t('brand.metaDescription')} />
             </Helmet>
             <AnimatePresence>
                 {showIntro && <IntroSequence onComplete={() => setShowIntro(false)} />}
@@ -608,6 +670,7 @@ export const LandingPage: React.FC = () => {
             <PrinciplesSection />
             <CommunityBento />
             <FriendlyCTA />
+            <ImpactStoriesSection />
         </div>
     );
 };

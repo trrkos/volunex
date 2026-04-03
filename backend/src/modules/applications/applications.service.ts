@@ -10,6 +10,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../../common/event-bus/event-bus.service';
 import { MlService } from '../ml/ml.service';
 import { BadgesService } from '../badges/badges.service';
+import { StreakService } from '../../streak/streak.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CalendarService } from '../calendar/calendar.service';
+import { ChallengesService } from '../challenges/challenges.service';
 import type { ApplyDto } from './dto/apply.dto';
 import type { UpdateStatusDto } from './dto/update-status.dto';
 import type { ListApplicationsQueryDto } from './dto/list-applications.dto';
@@ -27,6 +31,7 @@ export interface ApplicationResponse {
   volunteerName?: string;
   mlScore?: number | null;
   mlReasons?: string[];
+  waitlistPosition?: number | null;
 }
 
 /** API-facing Message (matches frontend Message) */
@@ -65,6 +70,7 @@ function toApplicationResponse(
     appliedDate: Date;
     method: string | null;
     formPayload: unknown;
+    waitlistPosition?: number | null;
     createdAt: Date | null;
     volunteer?: { name: string } | null;
   },
@@ -82,6 +88,7 @@ function toApplicationResponse(
     volunteerName: row.volunteer?.name,
     mlScore: ml?.score ?? null,
     mlReasons: ml?.reasons ?? [],
+    waitlistPosition: row.waitlistPosition ?? null,
   };
 }
 
@@ -140,6 +147,10 @@ export class ApplicationsService {
     private readonly eventBus: EventBusService,
     private readonly mlService: MlService,
     private readonly badgesService: BadgesService,
+    private readonly streakService: StreakService,
+    private readonly notificationsService: NotificationsService,
+    private readonly calendarService: CalendarService,
+    private readonly challengesService: ChallengesService,
   ) {}
 
   async apply(volunteerId: string, opportunityId: string, dto: ApplyDto) {
@@ -169,6 +180,49 @@ export class ApplicationsService {
         message: 'You have already applied to this opportunity',
         code: 'CONFLICT',
       });
+    }
+
+    const approvedCount = await this.prisma.application.count({
+      where: { opportunityId, status: ApplicationStatus.APPROVED },
+    });
+
+    if (opportunity.spotsTotal && approvedCount >= opportunity.spotsTotal) {
+      const waitlistCount = await this.prisma.application.count({
+        where: { opportunityId, status: ApplicationStatus.WAITLISTED },
+      });
+      const position = waitlistCount + 1;
+      const application = await this.prisma.application.create({
+        data: {
+          opportunityId,
+          volunteerId,
+          status: ApplicationStatus.WAITLISTED,
+          appliedDate: new Date(),
+          method: dto.method,
+          formPayload: (dto.form ?? undefined) as object | undefined,
+          waitlistPosition: position,
+        },
+        include: { volunteer: { select: { name: true } } },
+      });
+
+      this.notificationsService
+        .sendWaitlistConfirmation(volunteerId, opportunity, position)
+        .catch(() => {});
+
+      return {
+        application: toApplicationResponse(application),
+        conversation: null,
+      };
+    }
+
+    if (!dto.force) {
+      const conflict = await this.calendarService.checkConflict(volunteerId, opportunityId);
+      if (conflict.hasConflict) {
+        return {
+          warning: true,
+          message: `You already have "${conflict.conflictingOpportunity!.title}" at the same time. Apply anyway?`,
+          conflictingOpportunity: conflict.conflictingOpportunity,
+        };
+      }
     }
 
     const application = await this.prisma.application.create({
@@ -207,6 +261,7 @@ export class ApplicationsService {
     });
 
     this.badgesService.evaluate(volunteerId).catch(() => {});
+    this.streakService.recordActivity(volunteerId, 'application_submitted').catch(() => {});
 
     return {
       application: toApplicationResponse(application),
@@ -224,9 +279,12 @@ export class ApplicationsService {
     if (application.volunteerId !== userId) {
       throw new ForbiddenException({ message: 'Only the volunteer can cancel this application', code: 'FORBIDDEN' });
     }
-    if (application.status !== ApplicationStatus.PENDING) {
+    if (
+      application.status !== ApplicationStatus.PENDING &&
+      application.status !== ApplicationStatus.WAITLISTED
+    ) {
       throw new BadRequestException({
-        message: 'Only pending applications can be cancelled',
+        message: 'Only pending or waitlisted applications can be cancelled',
         code: 'VALIDATION',
       });
     }
@@ -279,6 +337,7 @@ export class ApplicationsService {
       [ApplicationStatus.PENDING, ApplicationStatus.APPROVED],
       [ApplicationStatus.PENDING, ApplicationStatus.REJECTED],
       [ApplicationStatus.APPROVED, ApplicationStatus.COMPLETED],
+      [ApplicationStatus.WAITLISTED, ApplicationStatus.PENDING],
     ];
     const valid = validTransitions.some(([a, b]) => a === from && b === to);
     if (!valid) {
@@ -293,6 +352,7 @@ export class ApplicationsService {
       [ApplicationStatus.REJECTED]: 'Application rejected',
       [ApplicationStatus.COMPLETED]: 'Application completed',
       [ApplicationStatus.PENDING]: 'Application pending',
+      [ApplicationStatus.WAITLISTED]: 'Added to waitlist',
     };
     const systemText = statusText[to] ?? `Status changed to ${to}`;
 
@@ -301,7 +361,11 @@ export class ApplicationsService {
     const [updatedApp, systemMessage] = await this.prisma.$transaction(async (tx) => {
       const app = await tx.application.update({
         where: { id: applicationId },
-        data: { status: to },
+        data: {
+          status: to,
+          ...(to === ApplicationStatus.PENDING ? { waitlistPosition: null } : {}),
+          ...(to === ApplicationStatus.COMPLETED ? { completedAt: new Date() } : {}),
+        },
         include: { volunteer: { select: { name: true } } },
       });
       if (to === ApplicationStatus.APPROVED) {
@@ -328,6 +392,14 @@ export class ApplicationsService {
       this.badgesService.evaluate(application.volunteerId).catch(() => {});
     }
 
+    if (to === ApplicationStatus.COMPLETED) {
+      this.challengesService.updateProgress(application.volunteerId).catch(() => {});
+    }
+
+    if (to === ApplicationStatus.REJECTED || to === ApplicationStatus.COMPLETED) {
+      void this.promoteFirstWaitlisted(application.opportunityId);
+    }
+
     let conversationResponse: ConversationResponse | null = null;
     if (convId) {
       const conv = await this.prisma.conversation.findUnique({
@@ -352,6 +424,51 @@ export class ApplicationsService {
         ? toMessageResponse(systemMessage)
         : { id: '', senderId: userId, text: systemText, timestamp: new Date().toISOString(), isSystem: true },
     };
+  }
+
+  private async promoteFirstWaitlisted(opportunityId: string): Promise<void> {
+    const first = await this.prisma.application.findFirst({
+      where: { opportunityId, status: ApplicationStatus.WAITLISTED },
+      orderBy: { waitlistPosition: 'asc' },
+      include: { opportunity: true },
+    });
+    if (!first) return;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.application.update({
+        where: { id: first.id },
+        data: { status: ApplicationStatus.PENDING, waitlistPosition: null },
+      });
+
+      const remaining = await tx.application.findMany({
+        where: { opportunityId, status: ApplicationStatus.WAITLISTED },
+        orderBy: { waitlistPosition: 'asc' },
+      });
+      for (let i = 0; i < remaining.length; i++) {
+        await tx.application.update({
+          where: { id: remaining[i].id },
+          data: { waitlistPosition: i + 1 },
+        });
+      }
+
+      const existingConv = await tx.conversation.findFirst({
+        where: { applicationId: first.id },
+      });
+      if (!existingConv) {
+        await tx.conversation.create({
+          data: {
+            applicationId: first.id,
+            volunteerId: first.volunteerId,
+            organizerId: first.opportunity.organizerId,
+            opportunityId,
+          },
+        });
+      }
+    });
+
+    this.notificationsService
+      .sendWaitlistPromotion(first.volunteerId, first.opportunity)
+      .catch(() => {});
   }
 
   async list(query: ListApplicationsQueryDto) {

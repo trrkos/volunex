@@ -45,4 +45,17 @@ export class BadgesService {
       where: { userId, seenAt: null },
     });
   }
+
+  async awardSingleBadge(userId: string, badgeId: string): Promise<boolean> {
+    const badge = await this.prisma.badge.findUnique({ where: { id: badgeId } });
+    if (!badge) return false;
+
+    const existing = await this.prisma.userBadge.findUnique({
+      where: { userId_badgeId: { userId, badgeId } },
+    });
+    if (existing) return false;
+
+    await this.prisma.userBadge.create({ data: { userId, badgeId } });
+    return true;
+  }
 }

@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, NotFoundException, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { HoursService } from './hours.service';
 import { CertificatesService } from './certificates.service';
+import { PdfService } from './pdf.service';
 import { AddHourEntryDto } from './dto/add-hour-entry.dto';
 import { SetHourEntryStatusDto } from './dto/set-hour-entry-status.dto';
 import { ListHoursQueryDto } from './dto/list-hours.dto';
@@ -55,7 +57,10 @@ export class HoursController {
 @ApiTags('certificates')
 @Controller('certificates')
 export class CertificatesController {
-  constructor(private readonly certificates: CertificatesService) {}
+  constructor(
+    private readonly certificates: CertificatesService,
+    private readonly pdf: PdfService,
+  ) {}
 
   @Post('generate')
   @UseGuards(JwtAuthGuard)
@@ -75,5 +80,36 @@ export class CertificatesController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   list(@CurrentUser() user: JwtPayloadUser) {
     return this.certificates.listForUser(user.id);
+  }
+
+  @Get('verify/:id')
+  @ApiOperation({ summary: 'Publicly verify a certificate by ID (no auth required)' })
+  @ApiResponse({ status: 200, description: 'Certificate data' })
+  @ApiResponse({ status: 404, description: 'Not found' })
+  async verify(@Param('id') id: string) {
+    const cert = await this.certificates.findById(id);
+    if (!cert) throw new NotFoundException({ message: 'Certificate not found', code: 'NOT_FOUND' });
+    return cert;
+  }
+
+  @Get(':id/pdf')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Download certificate as PDF' })
+  @ApiResponse({ status: 200, description: 'PDF file' })
+  @ApiResponse({ status: 404, description: 'Not found' })
+  async downloadPdf(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
+    const result = await this.certificates.findByIdWithVolunteerName(id);
+    if (!result) throw new NotFoundException({ message: 'Certificate not found', code: 'NOT_FOUND' });
+    const pdfBuffer = await this.pdf.generateCertificatePdf(result.cert, result.volunteerName);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="certificate_${result.cert.periodLabel}_${result.cert.id}.pdf"`,
+      'Content-Length': pdfBuffer.length,
+    });
+    res.end(pdfBuffer);
   }
 }

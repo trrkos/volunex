@@ -8,6 +8,6 @@ import { BadgeEvaluatorService } from './badge-evaluator.service';
   imports: [PrismaModule],
   controllers: [BadgesController],
   providers: [BadgesService, BadgeEvaluatorService],
-  exports: [BadgesService],
+  exports: [BadgesService, BadgeEvaluatorService],
 })
 export class BadgesModule {}

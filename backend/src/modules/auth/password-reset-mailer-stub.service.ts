@@ -1,15 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { PasswordResetMailer } from './password-reset-mailer.interface';
 
 /**
- * Заглушка: в development логирует ссылку в консоль.
- * Подключите реальный MailService и зарегистрируйте его как PASSWORD_RESET_MAILER в AuthModule.
+ * Fallback mailer used when SMTP_HOST is not configured.
+ * Logs the reset link to console so the link is reachable during development
+ * or in environments without email delivery.
  */
 @Injectable()
 export class PasswordResetMailerStubService implements PasswordResetMailer {
+  private readonly logger = new Logger('PasswordReset');
+
   async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`[password-reset] To: ${to} → ${resetLink}`);
-    }
+    this.logger.warn(
+      `SMTP not configured — password reset link NOT sent by email.\n` +
+        `  To : ${to}\n` +
+        `  Link: ${resetLink}`,
+    );
   }
 }

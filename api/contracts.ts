@@ -48,6 +48,7 @@ export type ApplyToOpportunityRequest = {
   opportunityId: Id;
   method: ApplicationMethod;
   form?: ApplicationFormPayload;
+  force?: boolean;
 };
 
 export type ApplyToOpportunityResult = {
@@ -108,6 +109,10 @@ export type ListOpportunitiesRequest = {
   type?: Opportunity['type'];
   organizerId?: Id;
   page?: PageRequest;
+  bboxNorth?: number;
+  bboxSouth?: number;
+  bboxEast?: number;
+  bboxWest?: number;
 };
 export type ListOpportunitiesResult = PageResult<Opportunity>;
 
@@ -283,6 +288,75 @@ export type BadgeItem = {
 export type GetMyBadgesResult = BadgeItem[];
 export type GetUserBadgesResult = BadgeItem[];
 export type GetNewBadgeCountResult = { count: number };
+
+// --- Journey ---
+
+export type JourneyHeatmapDay = { date: string; hours: number; projectTitle?: string };
+export type JourneyHeatmapResult = JourneyHeatmapDay[];
+
+export type JourneyStats = {
+  totalHours: number;
+  totalProjects: number;
+  totalCities: number;
+  certificatesCount: number;
+  co2Saved: number;
+  mealsEquivalent: number;
+  treesPlanted: number;
+};
+
+export type JourneyTimelineEvent = {
+  id: string;
+  type: 'application' | 'hours' | 'badge' | 'certificate';
+  title: string;
+  description: string;
+  date: string;
+  meta?: Record<string, unknown>;
+};
+export type JourneyTimelineResult = JourneyTimelineEvent[];
+
+export type JourneyCategoryStat = { category: string; hours: number; projects: number };
+export type JourneyCategoriesResult = JourneyCategoryStat[];
+
+// --- Activity Predictions ---
+
+export type ActivityPredictionEntry = {
+  date: string;
+  predictedHours: number;
+  confidence: number;
+};
+
+export type ActivityForecast = {
+  predictions: ActivityPredictionEntry[];
+  trend: 'growing' | 'stable' | 'declining';
+  peakMonth: string;
+  totalPredictedHours: number;
+  insights: string[];
+};
+
+// --- Skill Graph ---
+
+export type SkillNode = {
+  id: string;
+  name: string;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  projectsDone: number;
+  icon: string;
+};
+
+export type SkillEdge = {
+  from: string;
+  to: string;
+  strength: number;
+};
+
+export type SkillGraphResponse = {
+  nodes: SkillNode[];
+  edges: SkillEdge[];
+  totalSkills: number;
+  dominantSkill: string;
+};
 
 // --- Analytics: A/B comparison ---
 

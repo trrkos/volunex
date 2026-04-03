@@ -6,13 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { HourEntryStatus, UserRole } from '../types';
 import { PageContainer } from './ui/Layouts';
-import { Button, PillTabs, SelectField, TextAreaField, TextField, toast } from './ui';
+import { Button, PillTabs, SelectField, SkeletonTable, TextAreaField, TextField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 
 export const HoursCertificatesPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { currentUser, users, hourEntries, certificates, opportunities, applications, addHourEntry, generateCertificate } = useAppStore();
+  const { currentUser, users, hourEntries, certificates, opportunities, applications, addHourEntry, generateCertificate, isLoading } = useAppStore();
   const [tab, setTab] = useState<'pending' | 'verified' | 'rejected'>('pending');
   const [oppTitle, setOppTitle] = useState('');
   const [date, setDate] = useState('');
@@ -27,6 +27,16 @@ export const HoursCertificatesPage: React.FC = () => {
     if (rank === 0) return null;
     return { rank, total: sorted.length };
   }, [currentUser, users]);
+
+  if (isLoading) {
+    return (
+      <PageContainer>
+        <div className="bg-white rounded-[2rem] border border-stone-200 p-6 shadow-sm">
+          <SkeletonTable rows={5} cols={4} />
+        </div>
+      </PageContainer>
+    );
+  }
 
   if (!currentUser) return null;
   if (currentUser.role !== UserRole.VOLUNTEER) {
@@ -256,16 +266,26 @@ export const HoursCertificatesPage: React.FC = () => {
                 variant="primary"
                 onClick={async () => {
                   const cert = await generateCertificate(new Date().getFullYear().toString());
-                  if (!cert) return;
-                  const content = JSON.stringify(cert, null, 2);
-                  const blob = new Blob([content], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `certificate_${cert.periodLabel}_${cert.id}.json`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                  toast.success(t('pages.hours.certificateDemoToast'));
+                  if (!cert) { toast.error(t('hoursFlow.errors.unknown')); return; }
+                  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+                  const token = localStorage.getItem('volunex_access_token');
+                  if (!token) return;
+                  try {
+                    const res = await fetch(`${baseUrl}/certificates/${cert.id}/pdf`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    if (!res.ok) throw new Error();
+                    const blob = await res.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `certificate_${cert.periodLabel}_${cert.id}.pdf`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    toast.success(t('pages.hours.certificateDemoToast'));
+                  } catch {
+                    toast.error(t('hoursFlow.errors.unknown'));
+                  }
                 }}
                 className="w-full justify-center"
                 disabled={verifiedHours <= 0}
@@ -294,22 +314,34 @@ export const HoursCertificatesPage: React.FC = () => {
                         {t('hoursFlow.hours', { hours: c.hoursTotal })}
                       </div>
                     </div>
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        const content = JSON.stringify(c, null, 2);
-                        const blob = new Blob([content], { type: 'application/json' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `certificate_${c.periodLabel}_${c.id}.json`;
-                        a.click();
-                        URL.revokeObjectURL(url);
-                      }}
-                    >
-                      <Download size={18} />
-                      {t('hoursFlow.download')}
-                    </Button>
+                    <div className="flex gap-2 shrink-0">
+                      <Button
+                        variant="primary"
+                        onClick={async () => {
+                          const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+                          const token = localStorage.getItem('volunex_access_token');
+                          if (!token) return;
+                          try {
+                            const res = await fetch(`${baseUrl}/certificates/${c.id}/pdf`, {
+                              headers: { Authorization: `Bearer ${token}` },
+                            });
+                            if (!res.ok) throw new Error();
+                            const blob = await res.blob();
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `certificate_${c.periodLabel}_${c.id}.pdf`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          } catch {
+                            toast.error(t('hoursFlow.errors.unknown'));
+                          }
+                        }}
+                      >
+                        <Download size={16} />
+                        PDF
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>

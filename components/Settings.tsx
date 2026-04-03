@@ -2,13 +2,14 @@
 import React, { useMemo, useState } from 'react';
 import { PageContainer } from './ui/Layouts';
 import { useAppStore } from '../store';
-import { User, Camera, Save, Bell, CheckCircle, ArrowLeft } from 'lucide-react';
+import { User, Camera, Save, Bell, CheckCircle, ArrowLeft, Palette, Sun, Moon, Monitor } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button, ToggleSwitch, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import { Link, useNavigate } from 'react-router-dom';
 import { NotificationType, UserRole } from '../types';
+import { useDarkMode, type ThemeMode } from '../src/hooks/useDarkMode';
 
 const formatDateTime = (value: string, locale: string) => {
     try {
@@ -21,6 +22,49 @@ const formatDateTime = (value: string, locale: string) => {
     } catch {
         return value;
     }
+};
+
+const AppearanceSection: React.FC = () => {
+    const { mode, setMode } = useDarkMode();
+    const { t } = useTranslation();
+    const options: { value: ThemeMode; label: string; icon: React.ReactNode }[] = [
+        { value: 'light', label: t('settings.themeLight', 'Light'), icon: <Sun size={16} /> },
+        { value: 'dark', label: t('settings.themeDark', 'Dark'), icon: <Moon size={16} /> },
+        { value: 'system', label: t('settings.themeSystem', 'System'), icon: <Monitor size={16} /> },
+    ];
+
+    return (
+        <div className="mb-8">
+            <div className="flex items-center gap-3 border-b border-stone-100 dark:border-gray-700 pb-4 mb-6">
+                <Palette className="text-stone-400 dark:text-gray-500" size={24} />
+                <h3 className="text-xl font-serif font-bold text-stone-900 dark:text-gray-100">
+                    {t('settings.appearance', 'Appearance')}
+                </h3>
+            </div>
+            <div className="bg-stone-50 dark:bg-gray-800/50 rounded-2xl p-6 border border-stone-100 dark:border-gray-700">
+                <div className="text-xs font-bold uppercase tracking-widest text-stone-400 dark:text-gray-500 mb-4">
+                    {t('settings.theme', 'Theme')}
+                </div>
+                <div className="flex gap-2">
+                    {options.map(({ value, label, icon }) => (
+                        <button
+                            key={value}
+                            type="button"
+                            onClick={() => setMode(value)}
+                            className={`flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-medium transition-all duration-200 border ${
+                                mode === value
+                                    ? 'bg-stone-900 dark:bg-white text-white dark:text-gray-900 border-stone-900 dark:border-white shadow-md'
+                                    : 'bg-white dark:bg-gray-800 text-stone-600 dark:text-gray-300 border-stone-200 dark:border-gray-600 hover:border-stone-400 dark:hover:border-gray-500'
+                            }`}
+                        >
+                            {icon}
+                            {label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
 };
 
 export const SettingsPage = () => {
@@ -120,9 +164,9 @@ export const SettingsPage = () => {
                     <p className="text-stone-500 font-light text-xl">{t('settings.subtitle')}</p>
                 </div>
 
-                <div className="bg-white rounded-[3rem] border border-stone-200 shadow-xl shadow-stone-200/20 overflow-hidden">
+                <div className="bg-white dark:bg-gray-900 rounded-[3rem] border border-stone-200 dark:border-gray-700 shadow-xl shadow-stone-200/20 dark:shadow-gray-950/40 overflow-hidden">
                     {/* Cover / Header Mock */}
-                    <div className="h-48 bg-stone-100 border-b border-stone-100 relative">
+                    <div className="h-48 bg-stone-100 dark:bg-gray-800 border-b border-stone-100 dark:border-gray-700 relative">
                          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20"></div>
                          <div className="absolute inset-0 bg-gradient-to-r from-stone-200/50 to-stone-100/50" />
                     </div>
@@ -294,13 +338,15 @@ export const SettingsPage = () => {
                                     </div>
                                 </div>
 
-                                <div className="bg-white rounded-2xl p-6 border border-stone-100">
+                                <AppearanceSection />
+
+                                <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-stone-100 dark:border-gray-700">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-1">
+                                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 dark:text-gray-500 mb-1">
                                                 {t('locale.language')}
                                             </div>
-                                            <div className="text-stone-900 font-serif text-xl">
+                                            <div className="text-stone-900 dark:text-gray-100 font-serif text-xl">
                                                 {i18n.language.startsWith('ru') ? t('locale.ru') : t('locale.en')}
                                             </div>
                                         </div>

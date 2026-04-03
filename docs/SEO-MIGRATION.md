@@ -33,7 +33,7 @@
 
 ## Estimated effort
 
-- **~2 hours** for a typical Volunex setup: server/nginx config (15 min), search-and-replace for any hardcoded `#` links (30 min), Playwright test updates (45 min), smoke test and deployment check (30 min).
+- **~2 hours** for a typical Dobro setup: server/nginx config (15 min), search-and-replace for any hardcoded `#` links (30 min), Playwright test updates (45 min), smoke test and deployment check (30 min).
 
 ## After migration
 

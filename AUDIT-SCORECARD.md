@@ -1,4 +1,4 @@
-# AUDIT SCORECARD — Volunex Improvement Plan Verification
+# AUDIT SCORECARD — «Добро» (Improvement Plan Verification)
 
 ## SECTION 1 — SECURITY (9 checks)
 

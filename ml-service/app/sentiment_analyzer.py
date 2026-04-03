@@ -254,7 +254,37 @@ def analyze_review(text: str | None, rating: int | None = None) -> SentimentResu
 
 
 def batch_analyze(reviews: list[dict]) -> list[SentimentResult]:
-    return [_analyzer.analyze(r.get("text"), r.get("rating")) for r in reviews]
+    from . import sentiment_model  # lazy import to avoid circular deps
+
+    results = []
+    for r in reviews:
+        text = r.get("text")
+        rating = r.get("rating")
+
+        # Try transformer model first (only if USE_SENTIMENT_MODEL=true and text is available)
+        model_result = None
+        if text:
+            model_result = sentiment_model.classify(text)
+
+        if model_result is not None:
+            # Build SentimentResult from model output, supplement with lexicon aspects/emotions
+            lexicon_result = _analyzer.analyze(text, rating)
+            score = model_result["score"]
+            sentiment = model_result["label"]
+            results.append(
+                SentimentResult(
+                    sentiment=sentiment,
+                    score=score,
+                    confidence=score,
+                    emotions=lexicon_result.emotions,
+                    aspects=lexicon_result.aspects,
+                    summary=_analyzer._build_summary(sentiment, score, lexicon_result.emotions, lexicon_result.aspects),
+                )
+            )
+        else:
+            results.append(_analyzer.analyze(text, rating))
+
+    return results
 
 
 def compute_opportunity_sentiment(results: list[SentimentResult]) -> dict:

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class ListOpportunitiesQueryDto {
@@ -34,4 +34,36 @@ export class ListOpportunitiesQueryDto {
   @IsOptional()
   @IsString()
   cursor?: string;
+
+  @ApiPropertyOptional({ description: 'Bounding box north latitude' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  bboxNorth?: number;
+
+  @ApiPropertyOptional({ description: 'Bounding box south latitude' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  bboxSouth?: number;
+
+  @ApiPropertyOptional({ description: 'Bounding box east longitude' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  bboxEast?: number;
+
+  @ApiPropertyOptional({ description: 'Bounding box west longitude' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  bboxWest?: number;
 }

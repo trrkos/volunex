@@ -67,4 +67,8 @@ export class CreateOpportunityDto {
   @IsOptional()
   @IsBoolean()
   isDraft?: boolean;
+
+  @ApiPropertyOptional({ description: 'Custom application form schema. Structure: { fields: FormField[] }' })
+  @IsOptional()
+  formSchema?: Record<string, unknown>;
 }

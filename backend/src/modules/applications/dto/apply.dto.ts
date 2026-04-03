@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsObject, IsOptional } from 'class-validator';
+import { IsBoolean, IsEnum, IsObject, IsOptional } from 'class-validator';
 import { ApplicationMethod } from '@prisma/client';
 
 export class ApplyDto {
@@ -11,4 +11,9 @@ export class ApplyDto {
   @IsOptional()
   @IsObject()
   form?: Record<string, unknown>;
+
+  @ApiPropertyOptional({ description: 'Force apply despite schedule conflict' })
+  @IsOptional()
+  @IsBoolean()
+  force?: boolean;
 }

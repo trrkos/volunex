@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Mail, Lock, User, Loader2, Github, Globe, Heart, Briefcase, Zap, ShieldCheck, UserCircle, Briefcase as OrgIcon } from 'lucide-react';
 import { useAppStore } from '../store';
 import { UserRole } from '../types';
-import { Button, TextField, FormError } from './ui';
+import { Button, TextField, FormError, BrandMark } from './ui';
 import { useTranslation } from 'react-i18next';
 import { parseFormError } from '../hooks/useFormError';
 
@@ -18,6 +18,7 @@ const AuthLayout: React.FC<{
     quote: string;
     author: string;
 }> = ({ children, title, subtitle, image, quote, author }) => {
+    const { t } = useTranslation();
     return (
         <div className="min-h-screen bg-stone-50 flex flex-col lg:flex-row pt-20 lg:pt-0">
             {/* Left Side - Form */}
@@ -30,7 +31,7 @@ const AuthLayout: React.FC<{
                     >
                         <div className="mb-8">
                              <Link to="/" className="inline-block font-serif text-2xl font-bold text-stone-900 mb-8 hover:opacity-70 transition-opacity">
-                                Volunteer<span className="text-amber-500">.</span>
+                                <BrandMark name={t('brand.name')} />
                              </Link>
                             <h1 className="text-4xl md:text-5xl font-serif text-stone-900 mb-4 tracking-tight">{title}</h1>
                             <p className="text-stone-500 text-lg font-light leading-relaxed">{subtitle}</p>

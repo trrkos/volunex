@@ -3,15 +3,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Filter, MapPin, ArrowRight, Search, Sparkles, SlidersHorizontal, Star } from 'lucide-react';
-import { ApplicationStatus, Opportunity, OpportunityType, UserRole, ReviewTargetType } from '../types';
+import { ApplicationStatus, Opportunity, OpportunityType, UserRole } from '../types';
 import { PageContainer } from './ui/Layouts';
 import { useAppStore } from '../store';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, IconButton, Input, SelectField, toast } from './ui';
+import { Button, EmptyState, IconButton, Input, SelectField, SkeletonBox, SkeletonCard, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import type { ApiError } from '../api';
 import { getVolunteerOpportunityMatch } from '../utils/matching';
+import { useABTracking } from '../src/hooks/useABTracking';
 
 // --- Helper Components ---
 
@@ -24,18 +25,18 @@ const ProgressBar = ({ current, total, minimal = false }: { current: number, tot
         <div className="w-full">
             {!minimal && (
                 <div className="flex justify-between text-[10px] uppercase tracking-wider mb-2 font-medium">
-                    <span className={isUrgent ? "text-amber-600" : "text-stone-400"}>
+                    <span className={isUrgent ? "text-amber-600" : "text-stone-400 dark:text-gray-500"}>
                         {isUrgent ? t('opportunities.card.spotsUrgent') : t('opportunities.card.participants')}
                     </span>
-                    <span className="text-stone-900">{current} / {total}</span>
+                    <span className="text-stone-900 dark:text-gray-100">{current} / {total}</span>
                 </div>
             )}
-            <div className="h-1.5 w-full bg-stone-100 rounded-full overflow-hidden">
+            <div className="h-1.5 w-full bg-stone-100 dark:bg-gray-700 rounded-full overflow-hidden">
                 <motion.div 
                     initial={{ width: 0 }}
                     animate={{ width: `${percentage}%` }}
                     transition={{ duration: 1, ease: "easeOut" }}
-                    className={`h-full rounded-full ${isUrgent ? 'bg-amber-500' : 'bg-stone-800'}`}
+                    className={`h-full rounded-full ${isUrgent ? 'bg-amber-500' : 'bg-stone-800 dark:bg-gray-200'}`}
                 />
             </div>
         </div>
@@ -48,11 +49,10 @@ const OpportunityCard: React.FC<{
     onClick: () => void;
     index: number;
     applicationStatus?: ApplicationStatus;
-    organizerRating?: number;
-    organizerReviews?: number;
     matchScore?: number;
     matchReason?: string;
-}> = ({ opp, onClick, index, applicationStatus, organizerRating, organizerReviews, matchScore, matchReason }) => {
+    onABClick?: (opportunityId: string, position: number) => void;
+}> = ({ opp, onClick, index, applicationStatus, matchScore, matchReason, onABClick }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const isUrgent = (opp.spotsFilled / opp.spotsTotal) > 0.8;
@@ -70,11 +70,15 @@ const OpportunityCard: React.FC<{
 
     return (
         <motion.div 
+            role="listitem"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1, duration: 0.5 }}
-            onClick={onClick}
-            className="group bg-white rounded-[2rem] border border-stone-200 overflow-hidden flex flex-col h-full hover:shadow-xl hover:shadow-stone-200/50 hover:border-stone-300 transition-all duration-300 cursor-pointer relative"
+            onClick={() => {
+                onABClick?.(opp.id, index);
+                onClick();
+            }}
+            className="group bg-white dark:bg-gray-800 rounded-[2rem] border border-stone-200 dark:border-gray-700 overflow-hidden flex flex-col h-full hover:shadow-xl hover:shadow-stone-200/50 hover:border-stone-300 dark:hover:border-gray-600 transition-all duration-300 cursor-pointer relative"
         >
             <div className="relative h-64 overflow-hidden">
                 <div className="w-full h-full">
@@ -141,46 +145,49 @@ const OpportunityCard: React.FC<{
                 </div>
             </div>
 
-            <div className="p-6 flex flex-col flex-grow relative bg-white">
-                <div className="flex items-center gap-3 mb-3">
+            <div className="p-6 flex flex-col flex-grow relative bg-white dark:bg-gray-800">
+                <div className="flex items-center gap-3 mb-3 flex-wrap">
                     <button
                         type="button"
                         onClick={(e) => {
                             e.stopPropagation();
                             navigate(`/profile/${opp.organizerId}`);
                         }}
-                        className="text-[10px] font-bold uppercase tracking-wider text-stone-500 hover:text-amber-700"
+                        className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 hover:text-amber-700 flex items-center gap-1"
                         aria-label={t('nav.profile')}
                     >
                         {opp.organization}
+                        {opp.orgIsVerified && (
+                            <span className="text-emerald-600" title="Верифицированная организация">✓</span>
+                        )}
                     </button>
-                    {organizerRating && organizerReviews ? (
+                    {opp.orgAvgRating != null && opp.orgReviewCount > 0 && (
                         <>
                             <span className="w-1 h-1 rounded-full bg-stone-300"></span>
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700">
                                 <Star size={12} className="text-amber-500" />
-                                {organizerRating.toFixed(1)} ({organizerReviews})
+                                {opp.orgAvgRating.toFixed(1)} ({opp.orgReviewCount})
                             </span>
                         </>
-                    ) : null}
+                    )}
                     <span className="w-1 h-1 rounded-full bg-stone-300"></span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">{opp.date}</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400">{opp.date}</span>
                 </div>
 
-                <h3 className="text-xl font-serif text-stone-900 leading-snug mb-3 group-hover:text-amber-700 transition-colors line-clamp-2">
+                <h3 className="text-xl font-serif text-stone-900 dark:text-gray-100 leading-snug mb-3 group-hover:text-amber-700 transition-colors line-clamp-2">
                     {opp.title}
                 </h3>
 
-                <div className="flex items-center text-xs text-stone-500 gap-2 mb-6">
-                    <MapPin size={14} className="shrink-0 text-stone-400" /> 
+                <div className="flex items-center text-xs text-stone-500 dark:text-gray-400 gap-2 mb-6">
+                    <MapPin size={14} className="shrink-0 text-stone-400 dark:text-gray-500" /> 
                     <span className="truncate">{opp.location}</span>
                 </div>
 
-                <div className="mt-auto pt-5 border-t border-stone-100 flex items-center justify-between">
+                <div className="mt-auto pt-5 border-t border-stone-100 dark:border-gray-700 flex items-center justify-between">
                     <div className="flex items-center gap-3 w-2/3">
                         <ProgressBar current={opp.spotsFilled} total={opp.spotsTotal} minimal />
                     </div>
-                    <div className="w-10 h-10 rounded-full border border-stone-200 flex items-center justify-center text-stone-400 group-hover:bg-stone-900 group-hover:text-white group-hover:border-stone-900 transition-all shadow-sm">
+                    <div className="w-10 h-10 rounded-full border border-stone-200 dark:border-gray-700 flex items-center justify-center text-stone-400 dark:text-gray-500 group-hover:bg-stone-900 group-hover:text-white group-hover:border-stone-900 transition-all shadow-sm">
                          <ArrowRight size={16} />
                     </div>
                 </div>
@@ -191,7 +198,8 @@ const OpportunityCard: React.FC<{
 
 // --- Main Page ---
 export const OpportunitiesPage: React.FC = () => {
-    const { currentUser, listOpportunities, trackEvent, applications, reviews } = useAppStore();
+    const { currentUser, listOpportunities, trackEvent, applications } = useAppStore();
+    const { trackClick: abTrackClick } = useABTracking();
     const navigate = useNavigate();
     const { t } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -248,19 +256,6 @@ export const OpportunitiesPage: React.FC = () => {
         return new Map(pairs);
     }, [applications, currentUser]);
 
-    const organizerRatings = useMemo(() => {
-        const map = new Map<string, { avg: number; count: number }>();
-        const grouped = reviews.filter((r) => r.targetType === ReviewTargetType.ORGANIZATION);
-        const sums = new Map<string, { sum: number; count: number }>();
-        grouped.forEach((r) => {
-            const prev = sums.get(r.targetId) ?? { sum: 0, count: 0 };
-            sums.set(r.targetId, { sum: prev.sum + r.rating, count: prev.count + 1 });
-        });
-        sums.forEach((v, id) => {
-            map.set(id, { avg: Math.round((v.sum / v.count) * 10) / 10, count: v.count });
-        });
-        return map;
-    }, [reviews]);
 
     const canSee = (o: Opportunity) => {
         const canSeeHidden = currentUser?.role === UserRole.ADMIN || currentUser?.id === o.organizerId;
@@ -371,33 +366,38 @@ export const OpportunitiesPage: React.FC = () => {
     return (
         <PageContainer>
             <Helmet>
-                <title>Возможности для волонтёрства | Volunex</title>
+                <title>{t('opportunities.docTitle')}</title>
             </Helmet>
             <div className="mb-10 text-center md:text-left">
-                <h1 className="text-5xl md:text-7xl font-serif text-stone-900 mb-6 tracking-tight">
+                <h1 className="text-5xl md:text-7xl font-serif text-stone-900 dark:text-gray-100 mb-6 tracking-tight">
                     {t('opportunities.title')}
                 </h1>
-                <p className="text-stone-500 max-w-2xl text-lg font-light leading-relaxed">
+                <p className="text-stone-500 dark:text-gray-400 max-w-2xl text-lg font-light leading-relaxed">
                     {t('opportunities.subtitle')}
                 </p>
             </div>
 
-            <div className="sticky top-[80px] z-40 -mx-4 md:-mx-8 px-4 md:px-8 py-5 bg-stone-50/80 backdrop-blur-xl border border-stone-200/60 mb-10 shadow-sm transition-all duration-300 rounded-[2rem]">
+            <div className="sticky top-[80px] z-40 -mx-4 md:-mx-8 px-4 md:px-8 py-5 bg-stone-50/80 dark:bg-gray-900/80 backdrop-blur-xl border border-stone-200/60 dark:border-gray-700/60 mb-10 shadow-sm transition-all duration-300 rounded-[2rem]">
                 <div className="max-w-7xl mx-auto flex flex-col gap-4">
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                         <div className="w-full">
-                            <div className="flex flex-wrap gap-2">
-                                {categories.map(({ value, label }) => (
-                                    <Button
-                                        key={value}
-                                        onClick={() => setParams({ cat: value })}
-                                        variant={activeCategory === value ? 'primary' : 'secondary'}
-                                        size="sm"
-                                        className="whitespace-nowrap px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider border"
-                                    >
-                                        {label}
-                                    </Button>
-                                ))}
+                            <div role="group" aria-label={t('opportunities.filterLabel', 'Filter opportunities')} className="flex flex-wrap gap-2">
+                                {isLoading
+                                    ? categories.map(({ value }) => (
+                                        <React.Fragment key={value}><SkeletonBox className="h-10 w-24 rounded-full" /></React.Fragment>
+                                    ))
+                                    : categories.map(({ value, label }) => (
+                                        <Button
+                                            key={value}
+                                            onClick={() => setParams({ cat: value })}
+                                            variant={activeCategory === value ? 'primary' : 'secondary'}
+                                            size="sm"
+                                            aria-pressed={activeCategory === value}
+                                            className="whitespace-nowrap px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider border"
+                                        >
+                                            {label}
+                                        </Button>
+                                    ))}
                             </div>
                         </div>
 
@@ -415,26 +415,34 @@ export const OpportunitiesPage: React.FC = () => {
 
                     <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
                         <div className="w-full">
-                            <Input
-                                aria-label={t('opportunities.searchAria')}
-                                icon={Search}
-                                type="text"
-                                placeholder={t('opportunities.searchPlaceholder')}
-                                value={searchQuery}
-                                onChange={(e) => setParams({ q: e.target.value })}
-                            />
+                            {isLoading ? (
+                                <SkeletonBox className="h-11 w-full" />
+                            ) : (
+                                <Input
+                                    aria-label={t('opportunities.searchAria')}
+                                    icon={Search}
+                                    type="text"
+                                    placeholder={t('opportunities.searchPlaceholder')}
+                                    value={searchQuery}
+                                    onChange={(e) => setParams({ q: e.target.value })}
+                                />
+                            )}
                         </div>
                         <div className="w-full md:w-56">
-                            <SelectField
-                                label={t('opportunities.sortLabel')}
-                                value={activeSort}
-                                onChange={(v) => setParams({ sort: v })}
-                                options={sortOptions}
-                            />
+                            {isLoading ? (
+                                <SkeletonBox className="h-11 w-full" />
+                            ) : (
+                                <SelectField
+                                    label={t('opportunities.sortLabel')}
+                                    value={activeSort}
+                                    onChange={(v) => setParams({ sort: v })}
+                                    options={sortOptions}
+                                />
+                            )}
                         </div>
                     </div>
                 </div>
-                <div className="max-w-7xl mx-auto mt-3 flex items-center justify-between text-xs text-stone-500">
+                <div className="max-w-7xl mx-auto mt-3 flex items-center justify-between text-xs text-stone-500 dark:text-gray-400">
                     <div>{t('opportunities.results', { count: filtered.length })}</div>
                     {(activeCategory !== 'all' || searchQuery || activeSort !== 'relevance') && (
                         <button
@@ -448,18 +456,21 @@ export const OpportunitiesPage: React.FC = () => {
                 </div>
             </div>
 
+            <div aria-live="polite" aria-busy={isLoading} className="sr-only">
+                {isLoading ? t('common.loading') : t('opportunities.results', { count: filtered.length })}
+            </div>
+
             {!isLoading && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-16">
+                <div role="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-16">
                     <AnimatePresence>
                         {displayList.map(({ opp, matchScore, matchReason }, index) => (
                             <OpportunityCard
                                 key={opp.id}
                                 opp={opp}
                                 applicationStatus={myApplicationsByOppId.get(opp.id)}
-                                organizerRating={organizerRatings.get(opp.organizerId)?.avg}
-                                organizerReviews={organizerRatings.get(opp.organizerId)?.count}
                                 matchScore={matchScore}
                                 matchReason={matchReason}
+                                onABClick={abTrackClick}
                                 onClick={() => {
                                     void trackEvent('OPPORTUNITY_OPEN', { opportunityId: opp.id });
                                     navigate(`/opportunities/${opp.id}`);
@@ -472,8 +483,10 @@ export const OpportunitiesPage: React.FC = () => {
             )}
 
             {isLoading && (
-                <div className="py-24 text-center text-stone-500">
-                    {t('common.loading')}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-16">
+                    {Array.from({ length: 6 }).map((_, index) => (
+                        <SkeletonCard key={index} />
+                    ))}
                 </div>
             )}
 

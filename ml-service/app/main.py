@@ -4,6 +4,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .health import router as health_router
+from .routers.assistant import router as assistant_router
+from .routers.predictions import router as predictions_router
+from .routers.tagging import router as tagging_router
+from .routers.dna import router as dna_router
+from .routers.crisis import router as crisis_router
+from .routers.mission import router as mission_router
+from .routers.scheduling import router as scheduling_router
 from .matcher import match_candidates
 from .models import (
     MatchRequest,
@@ -19,6 +26,8 @@ from .models import (
     SentimentScore,
     OpportunitySentimentRequest,
     OpportunitySentimentResponse,
+    ReviewProfileRequest,
+    ReviewProfileResponse,
 )
 from .recommender import recommend
 from .collaborative_filter import CollaborativeFilter
@@ -27,8 +36,9 @@ from .sentiment_analyzer import (
     batch_analyze,
     compute_opportunity_sentiment,
 )
+from .rag_search import natural_search
 
-app = FastAPI(title="Volunex ML Service", version="3.0.0")
+app = FastAPI(title="Dobro ML Service", version="3.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -38,6 +48,13 @@ app.add_middleware(
 )
 
 app.include_router(health_router)
+app.include_router(assistant_router)
+app.include_router(predictions_router)
+app.include_router(tagging_router)
+app.include_router(dna_router, prefix="/dna", tags=["dna"])
+app.include_router(crisis_router, prefix="/crisis", tags=["crisis"])
+app.include_router(mission_router, prefix="/mission", tags=["mission"])
+app.include_router(scheduling_router, prefix="/scheduling", tags=["scheduling"])
 
 
 @app.post("/recommend", response_model=RecommendResponse)
@@ -92,6 +109,8 @@ def get_hybrid_recommendations(req: HybridRecommendRequest):
         interactions=req.interactions,
         top_n=req.topN,
         weights=weights,
+        volunteer_review_texts=req.volunteerReviewTexts,
+        opportunity_review_map=req.opportunityReviewMap,
     )
 
     cf_available = len(req.interactions) >= 10
@@ -116,6 +135,55 @@ def get_hybrid_recommendations(req: HybridRecommendRequest):
             "weights": weights,
             "cf_threshold": "10+ interactions required",
         },
+    )
+
+
+@app.post("/recommendations/cf-only", response_model=HybridRecommendResponse)
+def cf_only_recommendations(req: HybridRecommendRequest):
+    """CF-only recommender for A/B testing. Disables BERT/semantic scoring."""
+    if not req.opportunities:
+        return HybridRecommendResponse(
+            recommendations=[], algorithmUsed="CF Only", cfAvailable=False, modelInfo={},
+        )
+    cf_available = len(req.interactions) >= 10
+    results = hybrid_recommend(
+        volunteer=req.volunteer,
+        opportunities=req.opportunities,
+        interactions=req.interactions,
+        top_n=req.topN,
+        weights={"bert": 0.0, "cf": 0.8, "rules": 0.2},
+        volunteer_review_texts=req.volunteerReviewTexts,
+        opportunity_review_map=req.opportunityReviewMap,
+    )
+    return HybridRecommendResponse(
+        recommendations=results,
+        algorithmUsed="CF Only",
+        cfAvailable=cf_available,
+        modelInfo={"mode": "cf-only", "weights": {"bert": 0.0, "cf": 0.8, "rules": 0.2}},
+    )
+
+
+@app.post("/recommendations/bert-only", response_model=HybridRecommendResponse)
+def bert_only_recommendations(req: HybridRecommendRequest):
+    """BERT/TF-IDF only recommender for A/B testing. Disables CF scoring."""
+    if not req.opportunities:
+        return HybridRecommendResponse(
+            recommendations=[], algorithmUsed="BERT Only", cfAvailable=False, modelInfo={},
+        )
+    results = hybrid_recommend(
+        volunteer=req.volunteer,
+        opportunities=req.opportunities,
+        interactions=[],
+        top_n=req.topN,
+        weights={"bert": 0.8, "cf": 0.0, "rules": 0.2},
+        volunteer_review_texts=req.volunteerReviewTexts,
+        opportunity_review_map=req.opportunityReviewMap,
+    )
+    return HybridRecommendResponse(
+        recommendations=results,
+        algorithmUsed="BERT Only",
+        cfAvailable=False,
+        modelInfo={"mode": "bert-only", "weights": {"bert": 0.8, "cf": 0.0, "rules": 0.2}},
     )
 
 
@@ -234,6 +302,36 @@ def sentiment_demo():
     }
 
 
+@app.post("/review-profile", response_model=ReviewProfileResponse)
+def get_review_profile(req: ReviewProfileRequest):
+    """Extract top keywords from a user's review history via TF-IDF."""
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    texts = [t for t in req.texts if t and t.strip()]
+    if not texts:
+        return ReviewProfileResponse(topKeywords=[], totalReviews=0)
+    try:
+        vectorizer = TfidfVectorizer(min_df=1, ngram_range=(1, 2), max_features=500)
+        tfidf = vectorizer.fit_transform(texts)
+        feature_names = vectorizer.get_feature_names_out()
+        scores = tfidf.sum(axis=0).A1
+        top_indices = scores.argsort()[::-1][:20]
+        keywords = [str(feature_names[i]) for i in top_indices if scores[i] > 0]
+        return ReviewProfileResponse(topKeywords=keywords, totalReviews=len(texts))
+    except Exception:
+        return ReviewProfileResponse(topKeywords=[], totalReviews=len(texts))
+
+
+@app.post("/search")
+def rag_search(req: dict):
+    """Natural language search over opportunities using TF-IDF/BERT embeddings."""
+    query = req.get("query", "")
+    opportunities = req.get("opportunities", [])
+    top_n = int(req.get("topN", 10))
+    results = natural_search(query, opportunities, top_n)
+    return {"query": query, "results": results, "count": len(results)}
+
+
 @app.get("/model-info")
 def model_info():
     """Returns ML service and algorithm metadata."""
@@ -244,7 +342,7 @@ def model_info():
     except Exception:
         bert_active = False
     return {
-        "service": "Volunex ML Service v3.0",
+        "service": "Dobro ML Service v3.0",
         "algorithms": {
             "bert": {
                 "model": "cointegrated/rubert-tiny2 (Transformer)" if bert_active else "TF-IDF + cosine similarity",

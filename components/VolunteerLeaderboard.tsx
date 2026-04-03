@@ -1,11 +1,21 @@
-import React, { useMemo, useState } from 'react';
-import { Trophy, ArrowLeft, Medal, Search, ChevronRight, MapPin } from 'lucide-react';
+import React, { useMemo, useState, useEffect } from 'react';
+import { Trophy, ArrowLeft, Medal, Search, ChevronRight, MapPin, Flame, Star, ShieldCheck, Building2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { ApplicationStatus, UserRole } from '../types';
 import { PageContainer } from './ui/Layouts';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { SkeletonTable } from './ui';
+
+interface TopOrgRow {
+  id: string;
+  name: string;
+  type?: string | null;
+  isVerified: boolean;
+  avgRating: number | null;
+  reviewCount: number;
+}
 
 interface LeaderboardRow {
     id: string;
@@ -14,14 +24,31 @@ interface LeaderboardRow {
     city?: string;
     impactHours: number;
     missionsCount: number;
+    currentStreak: number;
     rank: number;
     isCurrentUser: boolean;
 }
 
 export const VolunteerLeaderboardPage: React.FC = () => {
     const { t } = useTranslation();
-    const { currentUser, users, applications } = useAppStore();
+    const { currentUser, users, applications, isLoading } = useAppStore();
+    const [activeTab, setActiveTab] = useState<'volunteers' | 'organizations'>('volunteers');
     const [search, setSearch] = useState('');
+    const [sortBy, setSortBy] = useState<'hours' | 'missions' | 'streak'>('hours');
+    const [selectedCity, setSelectedCity] = useState<string>('all');
+    const [topOrgs, setTopOrgs] = useState<TopOrgRow[]>([]);
+    const [orgsLoading, setOrgsLoading] = useState(false);
+
+    useEffect(() => {
+        if (activeTab !== 'organizations') return;
+        setOrgsLoading(true);
+        const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+        fetch(`${base}/organizations/top?limit=10`)
+            .then((r) => r.json())
+            .then((data: TopOrgRow[]) => setTopOrgs(Array.isArray(data) ? data : []))
+            .catch(() => setTopOrgs([]))
+            .finally(() => setOrgsLoading(false));
+    }, [activeTab]);
 
     const rows = useMemo(() => {
         if (!users.length) return [];
@@ -39,19 +66,49 @@ export const VolunteerLeaderboardPage: React.FC = () => {
             city: u.city,
             impactHours: u.impactHours ?? 0,
             missionsCount: missionCountByUser[u.id] ?? 0,
+            currentStreak: u.currentStreak ?? 0,
             rank: 0,
             isCurrentUser: u.id === currentUser?.id,
         }));
-        list.sort((a, b) => b.impactHours - a.impactHours);
+        list.sort((a, b) => {
+            if (sortBy === 'missions') {
+                if (b.missionsCount !== a.missionsCount) return b.missionsCount - a.missionsCount;
+                return b.impactHours - a.impactHours;
+            }
+            if (sortBy === 'streak') {
+                if (b.currentStreak !== a.currentStreak) return b.currentStreak - a.currentStreak;
+                return b.impactHours - a.impactHours;
+            }
+            return b.impactHours - a.impactHours;
+        });
         list.forEach((r, i) => { r.rank = i + 1; });
         return list;
-    }, [users, currentUser?.id, applications]);
+    }, [users, currentUser?.id, applications, sortBy]);
+
+    const cities = useMemo(() => {
+        const unique = new Set(rows.map((r) => r.city?.trim()).filter(Boolean) as string[]);
+        return Array.from(unique).sort((a, b) => a.localeCompare(b));
+    }, [rows]);
 
     const filteredRows = useMemo(() => {
-        if (!search.trim()) return rows;
         const q = search.trim().toLowerCase();
-        return rows.filter((r) => r.name.toLowerCase().includes(q) || (r.city?.toLowerCase().includes(q)));
-    }, [rows, search]);
+        return rows.filter((r) => {
+            const matchesSearch =
+                !q || r.name.toLowerCase().includes(q) || (r.city?.toLowerCase().includes(q) ?? false);
+            const matchesCity = selectedCity === 'all' || r.city === selectedCity;
+            return matchesSearch && matchesCity;
+        });
+    }, [rows, search, selectedCity]);
+
+    if (isLoading) {
+        return (
+            <PageContainer>
+                <div className="bg-white rounded-[2.5rem] border border-stone-200 shadow-sm overflow-hidden p-6">
+                    <SkeletonTable rows={10} cols={6} />
+                </div>
+            </PageContainer>
+        );
+    }
 
     if (!currentUser) return null;
     if (currentUser.role !== UserRole.VOLUNTEER) {
@@ -69,19 +126,125 @@ export const VolunteerLeaderboardPage: React.FC = () => {
             <div className="mb-8">
                 <Link
                     to="/app"
-                    className="inline-flex items-center gap-2 text-sm font-medium text-stone-600 hover:text-stone-900 mb-6 transition-colors"
+                    className="inline-flex items-center gap-2 text-sm font-medium text-stone-600 dark:text-gray-400 hover:text-stone-900 dark:hover:text-gray-100 mb-6 transition-colors"
                 >
                     <ArrowLeft size={18} /> {t('nav.dashboard')}
                 </Link>
-                <h1 className="text-4xl md:text-5xl font-serif text-stone-900 tracking-tight">
+                <h1 className="text-4xl md:text-5xl font-serif text-stone-900 dark:text-gray-100 tracking-tight">
                     {t('pages.leaderboard.title')}
                 </h1>
-                <p className="mt-3 text-stone-600 text-lg font-light max-w-2xl">
+                <p className="mt-3 text-stone-600 dark:text-gray-400 text-lg font-light max-w-2xl">
                     {t('pages.leaderboard.subtitle')}
                 </p>
             </div>
 
-            {currentRow && (
+            <div className="flex gap-2 mb-8">
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('volunteers')}
+                    aria-pressed={activeTab === 'volunteers'}
+                    className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${activeTab === 'volunteers' ? 'bg-stone-900 dark:bg-gray-100 text-white dark:text-gray-900' : 'bg-white dark:bg-gray-800 border border-stone-200 dark:border-gray-700 text-stone-600 dark:text-gray-300 hover:text-stone-900 dark:hover:text-gray-100'}`}
+                >
+                    <Trophy size={16} />
+                    {t('pages.leaderboard.tabVolunteers', 'Волонтёры')}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('organizations')}
+                    aria-pressed={activeTab === 'organizations'}
+                    className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${activeTab === 'organizations' ? 'bg-stone-900 dark:bg-gray-100 text-white dark:text-gray-900' : 'bg-white dark:bg-gray-800 border border-stone-200 dark:border-gray-700 text-stone-600 dark:text-gray-300 hover:text-stone-900 dark:hover:text-gray-100'}`}
+                >
+                    <Building2 size={16} />
+                    {t('pages.leaderboard.tabOrganizations', 'Топ Организаций')}
+                </button>
+            </div>
+
+            {activeTab === 'organizations' && (
+                <div className="bg-white dark:bg-gray-800 rounded-[2.5rem] border border-stone-200 dark:border-gray-700 shadow-sm overflow-hidden mb-8">
+                    {orgsLoading ? (
+                        <div className="p-8"><SkeletonTable rows={5} cols={4} /></div>
+                    ) : topOrgs.length === 0 ? (
+                        <div className="p-12 text-center">
+                            <Building2 size={48} className="mx-auto text-stone-300 dark:text-gray-600 mb-4" />
+                            <p className="text-stone-500 dark:text-gray-400">
+                                {t('pages.leaderboard.orgsEmpty', 'Нет верифицированных организаций с достаточным количеством отзывов')}
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[480px]">
+                                <caption className="sr-only">{t('pages.leaderboard.orgsTableCaption', 'Top organizations by rating')}</caption>
+                                <thead>
+                                    <tr className="border-b border-stone-200 dark:border-gray-700 bg-stone-50/80 dark:bg-gray-900/80">
+                                        <th scope="col" className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-14">#</th>
+                                        <th scope="col" className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400">{t('pages.leaderboard.orgName', 'Организация')}</th>
+                                        <th scope="col" className="text-center py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-36">{t('pages.leaderboard.orgRating', 'Рейтинг')}</th>
+                                        <th scope="col" className="text-right py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-28">{t('pages.leaderboard.orgReviews', 'Отзывы')}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {topOrgs.map((org, idx) => (
+                                        <motion.tr
+                                            key={org.id}
+                                            initial={{ opacity: 0, y: 8 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            transition={{ delay: idx * 0.04 }}
+                                            className="border-b border-stone-100 dark:border-gray-700 last:border-0 hover:bg-stone-50/80 dark:hover:bg-gray-700/80 transition-colors"
+                                        >
+                                            <td className="py-4 px-5">
+                                                <span className="font-serif font-semibold text-stone-900 dark:text-gray-100 tabular-nums">
+                                                    {idx < 3 ? (
+                                                        <Medal size={20} className={idx === 0 ? 'text-amber-500' : idx === 1 ? 'text-stone-400' : 'text-amber-700'} />
+                                                    ) : (
+                                                        idx + 1
+                                                    )}
+                                                </span>
+                                            </td>
+                                            <td className="py-4 px-5">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-medium text-stone-900 dark:text-gray-100">{org.name}</span>
+                                                    {org.isVerified && (
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold uppercase tracking-wider">
+                                                            <ShieldCheck size={10} />
+                                                            Verified
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {org.type && (
+                                                    <p className="text-xs text-stone-400 dark:text-gray-500 mt-0.5">{org.type}</p>
+                                                )}
+                                            </td>
+                                            <td className="py-4 px-5">
+                                                <div className="flex items-center justify-center gap-1">
+                                                    {org.avgRating != null && (
+                                                        <>
+                                                            {[1, 2, 3, 4, 5].map((v) => (
+                                                                <Star
+                                                                    key={v}
+                                                                    size={14}
+                                                                    className={v <= Math.round(org.avgRating ?? 0) ? 'text-amber-500 fill-amber-500' : 'text-stone-200 dark:text-gray-600'}
+                                                                />
+                                                            ))}
+                                                            <span className="ml-1 text-sm font-semibold text-stone-700 dark:text-gray-300 tabular-nums">
+                                                                {org.avgRating.toFixed(1)}
+                                                            </span>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="py-4 px-5 text-right tabular-nums text-sm text-stone-500 dark:text-gray-400">
+                                                {org.reviewCount}
+                                            </td>
+                                        </motion.tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {activeTab === 'volunteers' && currentRow && (
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -96,10 +259,10 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                 <p className="text-xs font-bold uppercase tracking-wider text-amber-800/80">
                                     {t('pages.leaderboard.yourPosition')}
                                 </p>
-                                <p className="text-2xl font-serif text-stone-900 mt-0.5">
+                                <p className="text-2xl font-serif text-stone-900 dark:text-gray-100 mt-0.5">
                                     {t('pages.leaderboard.yourRank', { rank: currentRow.rank, total: rows.length })}
                                 </p>
-                                <p className="text-sm text-stone-600 mt-1">
+                                <p className="text-sm text-stone-600 dark:text-gray-400 mt-1">
                                     {currentRow.impactHours} {t('pages.leaderboard.hoursShort')} · {currentRow.missionsCount} {t('pages.leaderboard.missions')}
                                 </p>
                             </div>
@@ -115,44 +278,95 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                 </motion.div>
             )}
 
-            <div className="mb-5">
-                <div className="relative max-w-md">
-                    <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400" />
-                    <input
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder={t('pages.leaderboard.searchPlaceholder')}
-                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-stone-200 bg-white text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-400 transition-all"
-                        aria-label={t('pages.leaderboard.searchPlaceholder')}
-                    />
+            {activeTab === 'volunteers' && <div className="mb-5">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div role="group" aria-label={t('pages.leaderboard.sortLabel', 'Sort leaderboard')} className="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setSortBy('hours')}
+                            aria-pressed={sortBy === 'hours'}
+                            aria-sort={sortBy === 'hours' ? 'descending' : 'none'}
+                            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${sortBy === 'hours' ? 'bg-stone-900 text-white' : 'bg-white dark:bg-gray-800 border border-stone-200 dark:border-gray-700 text-stone-600 dark:text-gray-300 hover:text-stone-900 dark:hover:text-gray-100'}`}
+                        >
+                            {t('pages.leaderboard.sortByHours', 'By Hours')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setSortBy('missions')}
+                            aria-pressed={sortBy === 'missions'}
+                            aria-sort={sortBy === 'missions' ? 'descending' : 'none'}
+                            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${sortBy === 'missions' ? 'bg-stone-900 text-white' : 'bg-white dark:bg-gray-800 border border-stone-200 dark:border-gray-700 text-stone-600 dark:text-gray-300 hover:text-stone-900 dark:hover:text-gray-100'}`}
+                        >
+                            {t('pages.leaderboard.sortByMissions', 'By Missions')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setSortBy('streak')}
+                            aria-pressed={sortBy === 'streak'}
+                            aria-sort={sortBy === 'streak' ? 'descending' : 'none'}
+                            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${sortBy === 'streak' ? 'bg-orange-600 text-white' : 'bg-white dark:bg-gray-800 border border-stone-200 dark:border-gray-700 text-stone-600 dark:text-gray-300 hover:text-stone-900 dark:hover:text-gray-100'}`}
+                        >
+                            {t('pages.leaderboard.sortByStreak', 'By Streak')}
+                        </button>
+                    </div>
+                    <div className="flex w-full max-w-2xl gap-2">
+                        <div className="relative flex-1">
+                            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 dark:text-gray-500" />
+                            <input
+                                type="search"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder={t('pages.leaderboard.searchPlaceholder')}
+                                className="w-full pl-11 pr-4 py-3 rounded-xl border border-stone-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-stone-900 dark:text-gray-100 placeholder:text-stone-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-400 transition-all"
+                                aria-label={t('pages.leaderboard.searchPlaceholder')}
+                            />
+                        </div>
+                        <select
+                            value={selectedCity}
+                            onChange={(e) => setSelectedCity(e.target.value)}
+                            className="rounded-xl border border-stone-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-3 text-sm text-stone-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                            aria-label="Filter by city"
+                        >
+                            <option value="all">All cities</option>
+                            {cities.map((city) => (
+                                <option key={city} value={city}>
+                                    {city}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
                 </div>
-            </div>
+            </div>}
 
-            {filteredRows.length === 0 ? (
-                <div className="bg-white rounded-[2.5rem] border border-stone-200 p-12 text-center shadow-sm">
-                    <Trophy size={48} className="mx-auto text-stone-300 mb-4" />
-                    <p className="text-stone-600 font-light">{t('pages.leaderboard.empty')}</p>
+            {activeTab === 'volunteers' && filteredRows.length === 0 && (
+                <div className="bg-white dark:bg-gray-800 rounded-[2.5rem] border border-stone-200 dark:border-gray-700 p-12 text-center shadow-sm">
+                    <Trophy size={48} className="mx-auto text-stone-300 dark:text-gray-600 mb-4" />
+                    <p className="text-stone-600 dark:text-gray-400 font-light">{t('pages.leaderboard.empty')}</p>
                 </div>
-            ) : (
-                <div className="bg-white rounded-[2.5rem] border border-stone-200 shadow-sm overflow-hidden">
+            )}
+            {activeTab === 'volunteers' && filteredRows.length > 0 && (
+                <div className="bg-white dark:bg-gray-800 rounded-[2.5rem] border border-stone-200 dark:border-gray-700 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[600px]">
+                            <caption className="sr-only">{t('pages.leaderboard.tableCaption', 'Volunteer leaderboard ranked by activity')}</caption>
                             <thead>
-                                <tr className="border-b border-stone-200 bg-stone-50/80">
-                                    <th className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 w-20">{t('pages.leaderboard.rank')}</th>
-                                    <th className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500">{t('pages.leaderboard.volunteer')}</th>
-                                    <th className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 hidden sm:table-cell">{t('pages.leaderboard.city')}</th>
-                                    <th className="text-right py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 w-24">{t('pages.leaderboard.hours')}</th>
-                                    <th className="text-right py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 w-24 hidden md:table-cell">{t('pages.leaderboard.missions')}</th>
-                                    <th className="w-12" aria-hidden="true" />
+                                <tr className="border-b border-stone-200 dark:border-gray-700 bg-stone-50/80 dark:bg-gray-900/80">
+                                    <th scope="col" className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-20">{t('pages.leaderboard.rank')}</th>
+                                    <th scope="col" className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400">{t('pages.leaderboard.volunteer')}</th>
+                                    <th scope="col" className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 hidden sm:table-cell">{t('pages.leaderboard.city')}</th>
+                                    <th scope="col" aria-sort={sortBy === 'hours' ? 'descending' : 'none'} className="text-right py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-24">{t('pages.leaderboard.hours')}</th>
+                                    <th scope="col" aria-sort={sortBy === 'missions' ? 'descending' : 'none'} className="text-right py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-24 hidden md:table-cell">{t('pages.leaderboard.missions')}</th>
+                                    <th scope="col" aria-sort={sortBy === 'streak' ? 'descending' : 'none'} className="text-right py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-24">
+                                        {t('pages.leaderboard.streak', 'Streak')}
+                                    </th>
+                                    <th scope="col" className="w-12" aria-hidden="true" />
                                 </tr>
                             </thead>
                             <tbody>
                                 {filteredRows.map((row) => (
                                     <tr
                                         key={row.id}
-                                        className={`border-b border-stone-100 last:border-0 transition-colors ${row.isCurrentUser ? 'bg-amber-50/40' : 'hover:bg-stone-50/80'}`}
+                                        className={`border-b border-stone-100 dark:border-gray-700 last:border-0 transition-colors ${row.isCurrentUser ? 'bg-amber-50/40' : 'hover:bg-stone-50/80 dark:hover:bg-gray-700/80'}`}
                                     >
                                         <td className="py-4 px-5">
                                             <span className="inline-flex items-center gap-1.5">
@@ -160,11 +374,11 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                                     <Medal
                                                         size={20}
                                                         className={
-                                                            row.rank === 1 ? 'text-amber-500' : row.rank === 2 ? 'text-stone-400' : 'text-amber-700'
+                                                            row.rank === 1 ? 'text-amber-500' : row.rank === 2 ? 'text-stone-400 dark:text-gray-500' : 'text-amber-700'
                                                         }
                                                     />
                                                 )}
-                                                <span className="font-serif font-semibold text-stone-900 tabular-nums">{row.rank}</span>
+                                                <span className="font-serif font-semibold text-stone-900 dark:text-gray-100 tabular-nums">{row.rank}</span>
                                             </span>
                                         </td>
                                         <td className="py-4 px-5">
@@ -175,7 +389,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                                 <div className="w-10 h-10 rounded-xl overflow-hidden bg-stone-100 shrink-0 border border-stone-100">
                                                     <img src={row.avatar} alt="" className="w-full h-full object-cover" />
                                                 </div>
-                                                <span className="font-medium text-stone-900 group-hover:text-amber-700 transition-colors">
+                                                <span className="font-medium text-stone-900 dark:text-gray-100 group-hover:text-amber-700 transition-colors">
                                                     {row.name}
                                                     {row.isCurrentUser && (
                                                         <span className="ml-2 text-xs font-bold uppercase text-amber-700">
@@ -187,24 +401,30 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                         </td>
                                         <td className="py-4 px-5 hidden sm:table-cell">
                                             {row.city ? (
-                                                <span className="inline-flex items-center gap-1.5 text-sm text-stone-500">
-                                                    <MapPin size={14} className="shrink-0 text-stone-400" />
+                                                <span className="inline-flex items-center gap-1.5 text-sm text-stone-500 dark:text-gray-400">
+                                                    <MapPin size={14} className="shrink-0 text-stone-400 dark:text-gray-500" />
                                                     {row.city}
                                                 </span>
                                             ) : (
-                                                <span className="text-stone-300">—</span>
+                                                <span className="text-stone-300 dark:text-gray-600">—</span>
                                             )}
                                         </td>
-                                        <td className="py-4 px-5 text-right tabular-nums font-medium text-stone-700">
+                                        <td className="py-4 px-5 text-right tabular-nums font-medium text-stone-700 dark:text-gray-300">
                                             {row.impactHours} {t('pages.leaderboard.hoursShort')}
                                         </td>
-                                        <td className="py-4 px-5 text-right tabular-nums text-sm text-stone-500 hidden md:table-cell">
+                                        <td className="py-4 px-5 text-right tabular-nums text-sm text-stone-500 dark:text-gray-400 hidden md:table-cell">
                                             {row.missionsCount}
+                                        </td>
+                                        <td className="py-4 px-5 text-right tabular-nums text-sm font-semibold">
+                                            <span className={`inline-flex items-center gap-1.5 ${sortBy === 'streak' ? 'text-orange-600' : 'text-stone-500 dark:text-gray-400'}`}>
+                                                <Flame size={14} />
+                                                {row.currentStreak}
+                                            </span>
                                         </td>
                                         <td className="py-4 px-5">
                                             <Link
                                                 to={`/profile/${row.id}`}
-                                                className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-stone-400 hover:text-amber-600 hover:bg-amber-50 transition-colors"
+                                                className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-stone-400 dark:text-gray-500 hover:text-amber-600 hover:bg-amber-50 transition-colors"
                                                 aria-label={t('pages.leaderboard.viewProfile')}
                                             >
                                                 <ChevronRight size={20} />

@@ -1,4 +1,10 @@
 {
+  "brand": {
+    "name": "Dobro",
+    "tagline": "Humanity in action",
+    "metaTitle": "Dobro — volunteering near you",
+    "metaDescription": "Find volunteering opportunities in your city. Ecology, social help, and community projects on the Dobro platform."
+  },
   "common": {
     "close": "Close",
     "cancel": "Cancel",
@@ -62,9 +68,13 @@
     "findTask": "Find a task",
     "catalog": "Catalog",
     "map": "Map",
+    "smartSearch": "Smart search",
+    "leaderboardNav": "Leaderboard",
+    "achievementsNav": "Achievements",
     "recommendations": "Recommendations",
     "hours": "Hours & certificates",
     "moderation": "Moderation",
+    "myReports": "My reports",
     "orgVerification": "Organization verification",
     "team": "Team",
     "flow": "Applications",
@@ -126,6 +136,7 @@
       "settings": "Settings",
       "audit": "Audit",
       "analytics": "Analytics",
+      "performance": "API performance",
       "export": "Export"
     },
     "export": {
@@ -521,6 +532,8 @@
   "opportunities": {
     "title": "Current opportunities",
     "titleAccent": "opportunities",
+    "docTitle": "Volunteering opportunities | Dobro",
+    "detailDocTitle": "{{title}} | Dobro",
     "subtitle": "Choose with your heart. We curated verified projects where your help is needed right now.",
     "searchPlaceholder": "Search initiatives...",
     "searchAria": "Search initiatives",
@@ -967,7 +980,7 @@
   "legal": {
     "termsTitle": "Terms of Service",
     "termsLastUpdated": "2025-02-28",
-    "termsIntro": "Welcome to Volunex. By using the service, you agree to these terms. We recommend reading them in full.",
+    "termsIntro": "Welcome to Dobro. By using the service, you agree to these terms. We recommend reading them in full.",
     "termsSection1Title": "1. Use of the service",
     "termsSection1Body": "The platform is intended to connect volunteers and organizers of voluntary initiatives. You agree to use the service in compliance with the law and not to violate the rights of other users.",
     "termsSection2Title": "2. Registration and account",
@@ -997,9 +1010,42 @@
     "contacts": "Contacts",
     "telegram": "Telegram",
     "vk": "VK",
-    "copyright": "© 2024 Volunteer Platform.",
+    "copyright": "© 2025 Dobro",
     "privacy": "Privacy Policy",
-    "terms": "Terms of Service"
+    "terms": "Terms of Service",
+    "contactEmail": "hello@dobro.app",
+    "socialNote": "Official communities will be linked here. For questions, email us."
+  },
+  "certificateVerify": {
+    "backHome": "Dobro",
+    "subtitle": "Volunteer certificate",
+    "loading": "Verifying certificate…",
+    "authentic": "Certificate is valid",
+    "period": "Period",
+    "hoursLabel": "Volunteer hours",
+    "hoursUnit": "h",
+    "issued": "Issued on",
+    "certId": "Certificate ID",
+    "footnote": "This certificate was issued by the Dobro platform and confirms recorded volunteer hours.",
+    "notFoundTitle": "Certificate not found",
+    "notFoundDesc": "No certificate exists with this ID, or it was revoked.",
+    "errorTitle": "Verification failed",
+    "errorDesc": "Could not verify the certificate. Please try again later."
+  },
+  "achievementsPage": {
+    "title": "My achievements",
+    "subtitle": "You’ve earned {{earned}} of {{total}} badges",
+    "loading": "Loading achievements…",
+    "filterAll": "All",
+    "newSection": "New achievements",
+    "empty": "Keep volunteering to unlock these badges",
+    "categories": {
+      "first_steps": "First steps",
+      "activity": "Activity",
+      "diversity": "Diversity",
+      "excellence": "Excellence",
+      "special": "Special"
+    }
   },
   "dashboard": {
     "hoursShort": "{{hours}}h",
@@ -1030,6 +1076,7 @@
     "vol": {
       "welcome": "Welcome back,",
       "impactLine": "Your impact is more than hours. It’s {{smiles}} smiles and a saved park.",
+      "xpProgress": "{{current}} / {{max}} XP",
       "pathTitle": "Path to the “Master of Good”",
       "profile": "Profile",
       "metrics": {
@@ -1038,7 +1085,9 @@
         "impact": "Impact",
         "impactHint": "Hours contributed",
         "rank": "Rank",
-        "rankHint": "You’re a legend!"
+        "rankHint": "Among volunteers by impact hours",
+        "rankPlace": "#{{rank}} of {{total}}",
+        "rankTop": "Top {{percent}}%"
       },
       "chartTitle": "Your good deeds rhythm",
       "chartSubtitle": "Activity over the last 7 days",
@@ -1623,6 +1672,39 @@
       "content": "Content",
       "viewer": "Viewer"
     }
+  },
+  "dna": {
+    "title": "Volunteer DNA",
+    "subtitle": "Discover your volunteer superpower",
+    "takeTest": "Take the Test",
+    "retake": "Retake Test",
+    "types": {
+      "LEADER": "Leader",
+      "EXECUTOR": "Executor",
+      "CREATOR": "Creator",
+      "ORGANIZER": "Organizer",
+      "MEDIATOR": "Mediator"
+    }
+  },
+  "crisis": {
+    "title": "Crisis Response",
+    "respond": "Respond Now",
+    "notAvailable": "Not Available",
+    "severity": {
+      "LOW": "Low",
+      "MEDIUM": "Medium",
+      "HIGH": "High",
+      "CRITICAL": "Critical"
+    },
+    "volunteersNeeded": "{{count}} volunteers needed",
+    "youAreResponding": "You're responding"
+  },
+  "mission": {
+    "title": "Mission Control",
+    "taskBoard": "Task Board",
+    "generateTasks": "Generate AI Tasks",
+    "requestDebrief": "Generate Debrief",
+    "completeMission": "Complete Mission"
   },
   "profile": {
     "notFoundTitle": "Profile not found",

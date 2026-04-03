@@ -6,14 +6,17 @@ export type InputProps = Omit<
   'size'
 > & {
   icon?: React.ElementType;
+  /** When provided, sets aria-invalid=true. Pass the error message id via aria-describedby for full a11y. */
+  error?: string;
 };
 
 /**
  * Lightweight input without a visible label.
  * Provide `aria-label` (or `aria-labelledby`) for accessibility.
+ * Supports: aria-invalid (via `error` prop), aria-required (via `required`), aria-describedby.
  */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, icon: Icon, ...props }, ref) => {
+  ({ className, icon: Icon, error, ...props }, ref) => {
     return (
       <div className="relative group">
         {Icon && (
@@ -24,6 +27,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         )}
         <input
           ref={ref}
+          aria-invalid={error ? true : props['aria-invalid']}
+          aria-required={props.required || props['aria-required']}
           className={cn(
             'w-full bg-white border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-stone-900 transition-all placeholder:text-stone-400 shadow-sm focus:shadow-md',
             Icon ? 'pl-11 pr-4 py-2.5' : 'px-4 py-2.5',

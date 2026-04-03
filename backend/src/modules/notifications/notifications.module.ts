@@ -4,13 +4,16 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsGateway } from './notifications.gateway';
 import { NotificationsService } from './notifications.service';
+import { TelegramService } from './telegram.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { EventBusModule } from '../../common/event-bus/event-bus.module';
+import { MailModule } from '../mail/mail.module';
 
 @Module({
   imports: [
     PrismaModule,
     EventBusModule,
+    MailModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => {
@@ -22,7 +25,7 @@ import { EventBusModule } from '../../common/event-bus/event-bus.module';
     }),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, NotificationsGateway],
-  exports: [NotificationsService],
+  providers: [NotificationsService, NotificationsGateway, TelegramService],
+  exports: [NotificationsService, TelegramService],
 })
 export class NotificationsModule {}

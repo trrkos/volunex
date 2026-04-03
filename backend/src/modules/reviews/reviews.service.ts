@@ -36,8 +36,8 @@ export class ReviewsService {
       create: {
         authorId: data.userId,
         opportunityId: data.opportunityId,
-        targetId: opportunity.organizationId,
-        targetType: ReviewTargetType.ORGANIZATION,
+        targetId: data.opportunityId,
+        targetType: ReviewTargetType.OPPORTUNITY,
         rating: data.rating,
         text: data.text,
         createdAt: new Date(),
@@ -51,8 +51,30 @@ export class ReviewsService {
     });
 
     this.analyzeSentiment(review.id).catch(() => {});
+    this.recalcOrgRating(opportunity.organizationId).catch(() => {});
 
     return review;
+  }
+
+  private async recalcOrgRating(organizationId: string) {
+    const rows = await this.prisma.review.findMany({
+      where: {
+        targetType: ReviewTargetType.OPPORTUNITY,
+        opportunity: { organizationId },
+      },
+      select: { rating: true },
+    });
+
+    const count = rows.length;
+    const avg = count > 0 ? rows.reduce((s, r) => s + r.rating, 0) / count : null;
+
+    await this.prisma.organization.update({
+      where: { id: organizationId },
+      data: {
+        avgRating: avg,
+        reviewCount: count,
+      },
+    });
   }
 
   private async analyzeSentiment(reviewId: string) {

@@ -23,14 +23,14 @@ export const createApplicationsSlice: StateCreator<AppState, [], [], Application
   applications: APPLICATIONS,
   orgVerifications: ORG_VERIFICATION_REQUESTS,
 
-  applyToOpportunity: async (oppId) => {
+  applyToOpportunity: async (oppId, opts) => {
     const api = getApiClient();
     const { currentUser, applications, opportunities, conversations, users, orgVerifications, moderationReports, hourEntries, certificates } = get();
     try {
       const { application, conversation } = await api.applyToOpportunity(
         { users, opportunities, applications, conversations, orgVerifications, moderationReports, hourEntries, certificates },
         currentUser,
-        { opportunityId: oppId, method: ApplicationMethod.ONE_CLICK }
+        { opportunityId: oppId, method: ApplicationMethod.ONE_CLICK, force: opts?.force }
       );
       set((state) => ({
         applications: [application, ...state.applications],

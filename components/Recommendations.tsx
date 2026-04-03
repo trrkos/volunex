@@ -1,14 +1,134 @@
 /* eslint-disable react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Info, MapPin, ArrowRight, ArrowLeft, TrendingUp } from 'lucide-react';
+import { Sparkles, Info, MapPin, ArrowRight, ArrowLeft, TrendingUp, Tag, Brain, Users, ChevronDown, ChevronUp, Heart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageContainer } from './ui/Layouts';
-import { Button, EmptyState, toast } from './ui';
+import { Button, EmptyState, SkeletonCard, toast } from './ui';
 import { useAppStore } from '../store';
 import { getApiErrorMessage } from '../utils/apiError';
 import { UserRole } from '../types';
+
+interface ReasonDetail {
+  type: string;
+  label: string;
+  km?: number;
+  similarity_pct?: number;
+}
+
+interface WhyCardProps {
+  mlAlgorithm?: string | null;
+  mlScore?: number | null;
+  bertScore?: number | null;
+  cfScore?: number | null;
+  sentimentBoost?: number;
+  mlReasons?: string[];
+  reasonDetails?: ReasonDetail[];
+}
+
+const WhyCard: React.FC<WhyCardProps> = ({ mlAlgorithm, mlScore, bertScore, cfScore, sentimentBoost, mlReasons, reasonDetails }) => {
+  const [open, setOpen] = useState(false);
+
+  const algorithmLabel =
+    mlAlgorithm === 'hybrid' ? 'BERT + CF + Правила'
+    : mlAlgorithm === 'bert_only' ? 'Нейросеть (BERT)'
+    : mlAlgorithm === 'cf_only' ? 'По поведению (CF)'
+    : mlAlgorithm === 'rules_only' ? 'По параметрам'
+    : null;
+
+  const geoDetail = reasonDetails?.find((d) => d.type === 'geo_distance');
+  const affinityDetail = reasonDetails?.find((d) => d.type === 'review_affinity');
+  const hasDetails = !!(bertScore != null || cfScore != null || (sentimentBoost != null && sentimentBoost > 0) || (mlReasons && mlReasons.length > 0) || geoDetail || affinityDetail);
+
+  if (!algorithmLabel && !hasDetails) return null;
+
+  return (
+    <div className="mt-3 rounded-2xl border border-stone-100 dark:border-gray-600 bg-stone-50 dark:bg-gray-700 text-xs overflow-hidden">
+      <button
+        className="w-full flex items-center justify-between px-3 py-2 text-stone-500 dark:text-gray-400 hover:text-stone-800 dark:hover:text-gray-200 transition-colors"
+        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+      >
+        <span className="font-semibold flex items-center gap-1.5">
+          <Sparkles size={12} className="text-indigo-400" />
+          Почему это рекомендовано?
+        </span>
+        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      </button>
+
+      {open && (
+        <div className="px-3 pb-3 space-y-2 border-t border-stone-100 dark:border-gray-600 pt-2">
+          {algorithmLabel && mlScore != null && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2 py-0.5 rounded-full font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700">
+                {mlAlgorithm === 'hybrid' ? '⚡' : '🧠'} {Math.round(mlScore * 100)}% совпадение
+              </span>
+              <span className="text-stone-400 dark:text-gray-500">{algorithmLabel}</span>
+            </div>
+          )}
+
+          {mlAlgorithm === 'hybrid' && bertScore != null && (
+            <div className="flex items-center gap-2">
+              <Brain size={12} className="text-violet-400 shrink-0" />
+              <div className="flex-1 bg-stone-200 dark:bg-gray-600 rounded-full h-1.5 overflow-hidden">
+                <div className="bg-violet-400 h-full rounded-full" style={{ width: `${Math.round(bertScore * 100)}%` }} />
+              </div>
+              <span className="text-stone-500 dark:text-gray-400 w-16 text-right">Семантика {Math.round(bertScore * 100)}%</span>
+            </div>
+          )}
+
+          {mlAlgorithm === 'hybrid' && cfScore != null && (
+            <div className="flex items-center gap-2">
+              <Users size={12} className="text-indigo-400 shrink-0" />
+              <div className="flex-1 bg-stone-200 dark:bg-gray-600 rounded-full h-1.5 overflow-hidden">
+                <div className="bg-indigo-400 h-full rounded-full" style={{ width: `${Math.round(cfScore * 100)}%` }} />
+              </div>
+              <span className="text-stone-500 dark:text-gray-400 w-16 text-right">Поведение {Math.round(cfScore * 100)}%</span>
+            </div>
+          )}
+
+          {geoDetail && (
+            <div className="flex items-center gap-1.5 text-sky-700">
+              <MapPin size={11} className="shrink-0" />
+              <span>{geoDetail.label}{geoDetail.km != null && geoDetail.km < 50 ? ` — ${geoDetail.km} км` : ''}</span>
+            </div>
+          )}
+
+          {affinityDetail && (
+            <div className="flex items-center gap-1.5 text-rose-600">
+              <Heart size={11} className="shrink-0" />
+              <span>{affinityDetail.label}{affinityDetail.similarity_pct != null ? ` (${affinityDetail.similarity_pct}%)` : ''}</span>
+            </div>
+          )}
+
+          {sentimentBoost != null && sentimentBoost > 0 && (
+            <div className="flex items-center gap-1.5 text-emerald-600">
+              <TrendingUp size={11} />
+              <span>+{Math.round(sentimentBoost * 100)}% за высокие отзывы</span>
+            </div>
+          )}
+
+          {mlReasons && mlReasons.length > 0 && (
+            <ul className="space-y-1 pt-1 border-t border-stone-100 dark:border-gray-600">
+              {mlReasons
+                .filter((r) => {
+                  if (geoDetail && r === geoDetail.label) return false;
+                  if (affinityDetail && r === affinityDetail.label) return false;
+                  return true;
+                })
+                .map((r, i) => (
+                  <li key={i} className="flex items-start gap-1.5 text-stone-500 dark:text-gray-400">
+                    <Tag size={10} className="text-orange-400 mt-0.5 shrink-0" />
+                    <span>{r}</span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const RecommendationsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -23,6 +143,7 @@ export const RecommendationsPage: React.FC = () => {
     bertScore?: number | null;
     cfScore?: number | null;
     sentimentBoost?: number;
+    reasonDetails?: ReasonDetail[];
   }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -66,16 +187,16 @@ export const RecommendationsPage: React.FC = () => {
       )}
       <div className="mb-10 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
         <div>
-          <h1 className="text-4xl md:text-6xl font-serif text-stone-900 tracking-tight">
+          <h1 className="text-4xl md:text-6xl font-serif text-stone-900 dark:text-gray-100 tracking-tight">
             {t('pages.recommendations.title')}
           </h1>
-          <p className="mt-4 max-w-2xl text-stone-600 text-lg font-light leading-relaxed">
+          <p className="mt-4 max-w-2xl text-stone-600 dark:text-gray-400 text-lg font-light leading-relaxed">
             {t('pages.recommendations.subtitle')}
           </p>
         </div>
         <Link
           to="/opportunities"
-          className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-2xl border border-stone-200 bg-white text-stone-700 font-medium hover:bg-stone-50 hover:border-stone-300 transition-colors"
+          className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-2xl border border-stone-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-stone-700 dark:text-gray-300 font-medium hover:bg-stone-50 dark:hover:bg-gray-700 hover:border-stone-300 transition-colors"
         >
           {t('nav.catalog')}
           <ArrowRight size={18} />
@@ -85,11 +206,15 @@ export const RecommendationsPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
           {isLoading && (
-            <div className="py-16 text-center text-stone-500">{t('common.loading')}</div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <SkeletonCard key={index} />
+              ))}
+            </div>
           )}
 
           {!isLoading && isGuest && (
-            <div className="bg-white rounded-[2rem] border border-stone-200 p-10 shadow-sm">
+            <div className="bg-white dark:bg-gray-800 rounded-[2rem] border border-stone-200 p-10 shadow-sm">
               <EmptyState
                 icon={Sparkles}
                 title={t('pages.recommendations.emptyGuest')}
@@ -104,7 +229,7 @@ export const RecommendationsPage: React.FC = () => {
           )}
 
           {!isLoading && !isGuest && recommended.length === 0 && loaded && (
-            <div className="bg-white rounded-[2rem] border border-stone-200 p-10 shadow-sm">
+            <div className="bg-white dark:bg-gray-800 rounded-[2rem] border border-stone-200 p-10 shadow-sm">
               <EmptyState
                 icon={Sparkles}
                 title={t('pages.recommendations.emptyTitle')}
@@ -121,19 +246,19 @@ export const RecommendationsPage: React.FC = () => {
 
           {!isLoading && !isGuest && recommended.length > 0 && (
             <>
-              <h2 className="text-sm font-bold uppercase tracking-widest text-stone-500 mb-6">
+              <h2 className="text-sm font-bold uppercase tracking-widest text-stone-500 dark:text-gray-400 mb-6">
                 {t('match.forYou')}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <AnimatePresence>
-                  {recommended.map(({ opportunity: opp, reason: reasonKey, mlScore, mlReasons, mlAlgorithm, bertScore, cfScore, sentimentBoost }, index) => (
+                  {recommended.map(({ opportunity: opp, reason: reasonKey, mlScore, mlReasons, mlAlgorithm, bertScore, cfScore, sentimentBoost, reasonDetails }, index) => (
                     <motion.article
                       key={opp.id}
                       initial={{ opacity: 0, y: 16 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: index * 0.05, duration: 0.35 }}
                       onClick={() => navigate(`/opportunities/${opp.id}`)}
-                      className="group bg-white rounded-[2rem] border border-stone-200 overflow-hidden flex flex-col h-full hover:shadow-xl hover:shadow-stone-200/50 hover:border-stone-300 transition-all duration-300 cursor-pointer"
+                      className="group bg-white dark:bg-gray-800 rounded-[2rem] border border-stone-200 dark:border-gray-700 overflow-hidden flex flex-col h-full hover:shadow-xl hover:shadow-stone-200/50 hover:border-stone-300 dark:hover:border-gray-600 transition-all duration-300 cursor-pointer"
                     >
                       <div className="relative h-44 overflow-hidden">
                         <img
@@ -143,7 +268,7 @@ export const RecommendationsPage: React.FC = () => {
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-stone-950/50 to-transparent" />
                         <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
-                          <span className="px-2.5 py-1 bg-white/95 backdrop-blur text-[10px] font-bold text-stone-900 uppercase tracking-wider rounded-full border border-white/50">
+                          <span className="px-2.5 py-1 bg-white/95 backdrop-blur text-[10px] font-bold text-stone-900 dark:text-gray-100 uppercase tracking-wider rounded-full border border-white/50">
                             {opp.category}
                           </span>
                         </div>
@@ -152,74 +277,27 @@ export const RecommendationsPage: React.FC = () => {
                         <p className="text-xs text-amber-700 font-medium mb-2 line-clamp-2">
                           {t(reasonKey)}
                         </p>
-                        <h3 className="text-lg font-serif text-stone-900 leading-snug mb-2 group-hover:text-amber-700 transition-colors line-clamp-2">
+                        <h3 className="text-lg font-serif text-stone-900 dark:text-gray-100 leading-snug mb-2 group-hover:text-amber-700 transition-colors line-clamp-2">
                           {opp.title}
                         </h3>
-                        {mlAlgorithm && (
-                          <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                            {mlScore !== null && mlScore !== undefined && (
-                              <div
-                                className={`flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${
-                                  mlAlgorithm === 'hybrid'
-                                    ? 'bg-indigo-50 border border-indigo-200 text-indigo-700'
-                                    : 'bg-violet-50 border border-violet-200 text-violet-700'
-                                }`}
-                              >
-                                {mlAlgorithm === 'hybrid' ? '⚡' : '🧠'}
-                                {Math.round((mlScore ?? 0) * 100)}% совпадение
-                              </div>
-                            )}
-                            <div className="text-xs text-gray-400">
-                              {mlAlgorithm === 'hybrid' && 'BERT + CF'}
-                              {mlAlgorithm === 'bert_only' && 'Нейросеть'}
-                              {mlAlgorithm === 'cf_only' && 'По поведению'}
-                              {mlAlgorithm === 'rules_only' && 'По параметрам'}
-                            </div>
-                          </div>
-                        )}
-                        {mlAlgorithm === 'hybrid' &&
-                          bertScore !== null &&
-                          cfScore !== null && (
-                            <div className="flex items-center gap-3 mt-1.5">
-                              <div className="flex items-center gap-1">
-                                <div className="w-1.5 h-1.5 rounded-full bg-violet-400" />
-                                <span className="text-xs text-gray-400">
-                                  Семантика {Math.round((bertScore ?? 0) * 100)}%
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <div className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
-                                <span className="text-xs text-gray-400">
-                                  Поведение {Math.round((cfScore ?? 0) * 100)}%
-                                </span>
-                              </div>
-                            </div>
-                          )}
-                        {sentimentBoost != null && sentimentBoost > 0 && (
-                          <div className="flex items-center gap-1 text-xs text-emerald-600 mt-1.5">
-                            <TrendingUp size={11} />
-                            +{Math.round(sentimentBoost * 100)}% за отзывы
-                          </div>
-                        )}
-                        {mlReasons && mlReasons.length > 0 && (
-                          <ul className="mt-2 space-y-0.5">
-                            {mlReasons.map((reason, i) => (
-                              <li key={i} className="text-xs text-gray-500 flex items-start gap-1">
-                                <span className="text-indigo-400 mt-0.5">•</span>
-                                <span>{reason}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        <div className="flex items-center text-xs text-stone-500 gap-1.5 mb-4 mt-2">
-                          <MapPin size={12} className="shrink-0 text-stone-400" />
+                        <WhyCard
+                          mlAlgorithm={mlAlgorithm}
+                          mlScore={mlScore}
+                          bertScore={bertScore}
+                          cfScore={cfScore}
+                          sentimentBoost={sentimentBoost}
+                          mlReasons={mlReasons}
+                          reasonDetails={reasonDetails}
+                        />
+                        <div className="flex items-center text-xs text-stone-500 dark:text-gray-400 gap-1.5 mb-4 mt-2">
+                          <MapPin size={12} className="shrink-0 text-stone-400 dark:text-gray-500" />
                           <span className="truncate">{opp.location}</span>
                         </div>
-                        <div className="mt-auto pt-4 border-t border-stone-100 flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                        <div className="mt-auto pt-4 border-t border-stone-100 dark:border-gray-700 flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-gray-500">
                             {opp.organization}
                           </span>
-                          <span className="w-9 h-9 rounded-full border border-stone-200 flex items-center justify-center text-stone-400 group-hover:bg-stone-900 group-hover:text-white group-hover:border-stone-900 transition-all">
+                          <span className="w-9 h-9 rounded-full border border-stone-200 flex items-center justify-center text-stone-400 dark:text-gray-500 group-hover:bg-stone-900 group-hover:text-white group-hover:border-stone-900 transition-all">
                             <ArrowRight size={14} />
                           </span>
                         </div>
@@ -232,14 +310,14 @@ export const RecommendationsPage: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-stone-50 rounded-[2rem] border border-stone-200 p-8 h-fit">
-          <div className="text-xs font-bold uppercase tracking-widest text-stone-500">
+        <div className="bg-stone-50 dark:bg-gray-800 rounded-[2rem] border border-stone-200 dark:border-gray-700 p-8 h-fit">
+          <div className="text-xs font-bold uppercase tracking-widest text-stone-500 dark:text-gray-400">
             {t('pages.recommendations.explainabilityTitle')}
           </div>
-          <ul className="mt-4 space-y-3 text-sm text-stone-600">
+          <ul className="mt-4 space-y-3 text-sm text-stone-600 dark:text-gray-400">
             {(t('pages.recommendations.explainabilityBullets', { returnObjects: true }) as string[]).map((line) => (
               <li key={line} className="flex items-start gap-3">
-                <span className="mt-2 w-1.5 h-1.5 rounded-full bg-stone-400 shrink-0" />
+                <span className="mt-2 w-1.5 h-1.5 rounded-full bg-stone-400 dark:bg-gray-500 shrink-0" />
                 <span>{line}</span>
               </li>
             ))}

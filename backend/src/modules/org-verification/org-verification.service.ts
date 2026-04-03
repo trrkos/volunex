@@ -127,14 +127,22 @@ export class OrgVerificationService {
       });
     }
 
+    const now = new Date();
     const updated = await this.prisma.orgVerificationRequest.update({
       where: { id },
       data: {
         status: dto.status,
         ...(dto.reviewerNote !== undefined && { reviewerNote: dto.reviewerNote }),
-        updatedAt: new Date(),
+        updatedAt: now,
       },
     });
+
+    if (dto.status === OrgVerificationStatus.APPROVED && updated.organizationId) {
+      await this.prisma.organization.update({
+        where: { id: updated.organizationId },
+        data: { isVerified: true, verifiedAt: now },
+      });
+    }
     await this.eventBus.publish(AUDIT_EVENT, {
       actorId: userId,
       actorRole: user.role,

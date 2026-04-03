@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, UserRole } from '@prisma/client';
+import { ApplicationStatus, Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MlService } from '../ml/ml.service';
 import type { TrackEventDto } from './dto/track-event.dto';
@@ -30,6 +30,41 @@ export interface ProductEventResponse {
   actorRole: string | null;
   occurredAt: string;
   props: Record<string, unknown> | null;
+}
+
+export interface OrganizerOpportunityFunnel {
+  opportunityId: string;
+  title: string;
+  funnel: {
+    views: number;
+    applications: number;
+    accepted: number;
+    attended: number;
+    reviewed: number;
+  };
+  conversionRates: {
+    viewToApply: number;
+    applyToAccept: number;
+    acceptToAttend: number;
+    attendToReview: number;
+  };
+  avgTimeToApprove: number;
+  dropOffStage: string;
+}
+
+function roundTo1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function percentage(numerator: number, denominator: number): number {
+  if (denominator <= 0) return 0;
+  return roundTo1((numerator / denominator) * 100);
+}
+
+function eventOpportunityId(props: Prisma.JsonValue | null): string | null {
+  if (!props || typeof props !== 'object' || Array.isArray(props)) return null;
+  const raw = (props as Record<string, unknown>).opportunityId;
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw : null;
 }
 
 function toResponse(row: {
@@ -116,6 +151,206 @@ export class AnalyticsService {
         };
       }),
     };
+  }
+
+  async getOrganizerFunnel(
+    organizerId: string,
+    opportunityId?: string,
+  ): Promise<{ opportunities: OrganizerOpportunityFunnel[] }> {
+    const opportunities = await this.prisma.opportunity.findMany({
+      where: {
+        organizerId,
+        isDraft: false,
+        ...(opportunityId ? { id: opportunityId } : {}),
+      },
+      select: {
+        id: true,
+        title: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (opportunities.length === 0) return { opportunities: [] };
+
+    const opportunityIds = opportunities.map((o) => o.id);
+    const titles = new Map(opportunities.map((o) => [o.id, o.title]));
+
+    const [events, applications, reviews, approvalMessages] = await Promise.all([
+      this.prisma.productEvent.findMany({
+        where: {
+          name: { in: ['OPPORTUNITY_OPEN', 'APPLICATION_SUBMIT'] },
+        },
+        select: {
+          name: true,
+          props: true,
+        },
+      }),
+      this.prisma.application.findMany({
+        where: { opportunityId: { in: opportunityIds } },
+        select: {
+          id: true,
+          opportunityId: true,
+          volunteerId: true,
+          status: true,
+          appliedDate: true,
+        },
+      }),
+      this.prisma.review.findMany({
+        where: { opportunityId: { in: opportunityIds } },
+        select: {
+          opportunityId: true,
+          authorId: true,
+        },
+      }),
+      this.prisma.message.findMany({
+        where: {
+          isSystem: true,
+          text: 'Application approved',
+          conversation: {
+            opportunity: {
+              organizerId,
+              ...(opportunityId ? { id: opportunityId } : {}),
+            },
+          },
+        },
+        select: {
+          createdAt: true,
+          conversation: {
+            select: {
+              applicationId: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+
+    const viewsByOpp = new Map<string, number>();
+    const submitsByOpp = new Map<string, number>();
+    for (const event of events) {
+      const targetOppId = eventOpportunityId(event.props);
+      if (!targetOppId || !titles.has(targetOppId)) continue;
+      if (event.name === 'OPPORTUNITY_OPEN') {
+        viewsByOpp.set(targetOppId, (viewsByOpp.get(targetOppId) ?? 0) + 1);
+      } else if (event.name === 'APPLICATION_SUBMIT') {
+        submitsByOpp.set(targetOppId, (submitsByOpp.get(targetOppId) ?? 0) + 1);
+      }
+    }
+
+    const approvedAtByApplicationId = new Map<string, Date>();
+    for (const msg of approvalMessages) {
+      const applicationId = msg.conversation.applicationId;
+      if (!approvedAtByApplicationId.has(applicationId)) {
+        approvedAtByApplicationId.set(applicationId, msg.createdAt);
+      }
+    }
+
+    const appsByOpp = new Map<
+      string,
+      {
+        total: number;
+        accepted: number;
+        attended: number;
+        completedVolunteerIds: Set<string>;
+        approveDurationsHours: number[];
+      }
+    >();
+
+    for (const app of applications) {
+      const bucket = appsByOpp.get(app.opportunityId) ?? {
+        total: 0,
+        accepted: 0,
+        attended: 0,
+        completedVolunteerIds: new Set<string>(),
+        approveDurationsHours: [],
+      };
+      bucket.total += 1;
+      if (
+        app.status === ApplicationStatus.APPROVED ||
+        app.status === ApplicationStatus.COMPLETED
+      ) {
+        bucket.accepted += 1;
+        const approvedAt = approvedAtByApplicationId.get(app.id);
+        if (approvedAt) {
+          const diffHours =
+            (approvedAt.getTime() - app.appliedDate.getTime()) / 3_600_000;
+          if (Number.isFinite(diffHours) && diffHours >= 0) {
+            bucket.approveDurationsHours.push(diffHours);
+          }
+        }
+      }
+      if (app.status === ApplicationStatus.COMPLETED) {
+        bucket.attended += 1;
+        bucket.completedVolunteerIds.add(app.volunteerId);
+      }
+      appsByOpp.set(app.opportunityId, bucket);
+    }
+
+    const reviewedByOpp = new Map<string, number>();
+    const completedVolunteersByOpp = new Map<string, Set<string>>();
+    for (const [oppId, bucket] of appsByOpp.entries()) {
+      completedVolunteersByOpp.set(oppId, bucket.completedVolunteerIds);
+    }
+    for (const review of reviews) {
+      const completedVolunteers = completedVolunteersByOpp.get(review.opportunityId);
+      if (!completedVolunteers || !completedVolunteers.has(review.authorId)) continue;
+      reviewedByOpp.set(
+        review.opportunityId,
+        (reviewedByOpp.get(review.opportunityId) ?? 0) + 1,
+      );
+    }
+
+    const result = opportunities.map((opp) => {
+      const appBucket = appsByOpp.get(opp.id);
+      const views = viewsByOpp.get(opp.id) ?? 0;
+      const applicationsCount = submitsByOpp.get(opp.id) ?? appBucket?.total ?? 0;
+      const accepted = appBucket?.accepted ?? 0;
+      const attended = appBucket?.attended ?? 0;
+      const reviewed = reviewedByOpp.get(opp.id) ?? 0;
+
+      const dropCandidates = [
+        { stage: 'View → Apply stage', value: Math.max(views - applicationsCount, 0) },
+        {
+          stage: 'Apply → Accept stage',
+          value: Math.max(applicationsCount - accepted, 0),
+        },
+        { stage: 'Accept → Attend stage', value: Math.max(accepted - attended, 0) },
+        { stage: 'Attend → Review stage', value: Math.max(attended - reviewed, 0) },
+      ];
+      const dropOffStage = dropCandidates.reduce((max, current) =>
+        current.value > max.value ? current : max,
+      ).stage;
+
+      const avgTimeToApprove =
+        appBucket && appBucket.approveDurationsHours.length > 0
+          ? roundTo1(
+              appBucket.approveDurationsHours.reduce((sum, value) => sum + value, 0) /
+                appBucket.approveDurationsHours.length,
+            )
+          : 0;
+
+      return {
+        opportunityId: opp.id,
+        title: opp.title,
+        funnel: {
+          views,
+          applications: applicationsCount,
+          accepted,
+          attended,
+          reviewed,
+        },
+        conversionRates: {
+          viewToApply: percentage(applicationsCount, views),
+          applyToAccept: percentage(accepted, applicationsCount),
+          acceptToAttend: percentage(attended, accepted),
+          attendToReview: percentage(reviewed, attended),
+        },
+        avgTimeToApprove,
+        dropOffStage,
+      };
+    });
+
+    return { opportunities: result };
   }
 
   async list(query: ListProductEventsQueryDto) {

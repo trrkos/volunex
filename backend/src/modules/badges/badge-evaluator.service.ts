@@ -102,6 +102,16 @@ export class BadgeEvaluatorService {
     });
     if (userRank < 100) await award('early_adopter');
 
+    const completedChallenges = await this.prisma.challengeParticipant.findMany({
+      where: { userId, completed: true },
+      include: { challenge: { select: { badgeId: true } } },
+    });
+    for (const cp of completedChallenges) {
+      if (cp.challenge.badgeId) {
+        await award(cp.challenge.badgeId);
+      }
+    }
+
     return newBadges;
   }
 }

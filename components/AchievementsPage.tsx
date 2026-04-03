@@ -1,26 +1,23 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Sparkles } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { getApiClient } from '../api';
 import type { BadgeItem } from '../api';
 import { useAppStore } from '../store';
 import { Badge } from './ui/Badge';
 import { PageContainer } from './ui/Layouts';
-
-const CATEGORY_LABELS: Record<string, string> = {
-  first_steps: 'Первые шаги',
-  activity: 'Активность',
-  diversity: 'Разнообразие',
-  excellence: 'Мастерство',
-  special: 'Особые',
-};
+import { SkeletonCard } from './ui';
 
 const CATEGORY_ORDER = ['first_steps', 'activity', 'diversity', 'excellence', 'special'];
 
 export const AchievementsPage: React.FC = () => {
+  const { t } = useTranslation();
   const [badges, setBadges] = useState<BadgeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('all');
+
+  const categoryLabel = (cat: string) => t(`achievementsPage.categories.${cat}`, cat);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,8 +52,10 @@ export const AchievementsPage: React.FC = () => {
   if (loading) {
     return (
       <PageContainer>
-        <div className="flex items-center justify-center py-20">
-          <div className="text-stone-500">Загрузка достижений…</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 py-6">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <SkeletonCard key={index} />
+          ))}
         </div>
       </PageContainer>
     );
@@ -67,10 +66,10 @@ export const AchievementsPage: React.FC = () => {
       <div className="mb-8">
         <h1 className="text-3xl md:text-4xl font-serif font-bold text-stone-900 flex items-center gap-3">
           <Trophy className="text-amber-500" size={36} />
-          Мои достижения
+          {t('achievementsPage.title')}
         </h1>
         <p className="mt-2 text-stone-600">
-          Вы заработали {earnedCount} из {badges.length} бейджей
+          {t('achievementsPage.subtitle', { earned: earnedCount, total: badges.length })}
         </p>
       </div>
 
@@ -98,7 +97,7 @@ export const AchievementsPage: React.FC = () => {
               : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-50'
           }`}
         >
-          Все
+          {t('achievementsPage.filterAll')}
         </button>
         {CATEGORY_ORDER.map((cat) => (
           <button
@@ -111,7 +110,7 @@ export const AchievementsPage: React.FC = () => {
                 : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-50'
             }`}
           >
-            {CATEGORY_LABELS[cat] ?? cat}
+            {categoryLabel(cat)}
           </button>
         ))}
       </div>
@@ -120,7 +119,7 @@ export const AchievementsPage: React.FC = () => {
         <div className="mb-8">
           <h2 className="text-lg font-semibold text-stone-900 flex items-center gap-2 mb-4">
             <Sparkles className="text-amber-500" size={20} />
-            Новые достижения
+            {t('achievementsPage.newSection')}
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             <AnimatePresence>
@@ -148,7 +147,7 @@ export const AchievementsPage: React.FC = () => {
               animate={{ opacity: 1 }}
               className="col-span-full text-stone-500 py-8 text-center"
             >
-              Продолжайте волонтёрить, чтобы получить эти бейджи
+              {t('achievementsPage.empty')}
             </motion.p>
           ) : (
             filteredBadges.map((badge, i) => (

@@ -1,9 +1,16 @@
 import logging
+import math
+
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity as sklearn_cosine
+
 from .models import (
     VolunteerProfile,
     OpportunityItem,
     InteractionRecord,
     HybridScore,
+    ReasonDetail,
     CFScore,
 )
 from .recommender import recommend as bert_recommend
@@ -11,23 +18,90 @@ from .collaborative_filter import CollaborativeFilter
 
 logger = logging.getLogger(__name__)
 
-# Singleton CF instance
 _cf = CollaborativeFilter(n_factors=20)
 
+
+# ── Haversine ──────────────────────────────────────────────
+
+def _haversine(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Distance between two points on Earth in km."""
+    R = 6371.0
+    dlat = math.radians(lat2 - lat1)
+    dlng = math.radians(lng2 - lng1)
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(dlng / 2) ** 2
+    )
+    return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def _geo_distance_label(km: float) -> str:
+    if km < 2:
+        return f"Совсем рядом ({km:.1f} км)"
+    if km < 10:
+        return f"Очень близко ({km:.1f} км)"
+    if km < 50:
+        return f"В пределах досягаемости ({km:.0f} км)"
+    return "Удалённая инициатива"
+
+
+def _geo_score(km: float) -> float:
+    """Map distance to a 0..0.5 rule-score component."""
+    if km < 2:
+        return 0.5
+    if km < 10:
+        return 0.4
+    if km < 50:
+        return 0.25
+    return 0.05
+
+
+# ── Review affinity ────────────────────────────────────────
+
+def _compute_review_affinity(
+    volunteer_texts: list[str],
+    opportunity_texts: list[str],
+) -> float | None:
+    """TF-IDF cosine similarity between volunteer's review vocabulary
+    and opportunity's review vocabulary.  Returns None when data is missing."""
+    if not volunteer_texts or not opportunity_texts:
+        return None
+    vol_corpus = " ".join(volunteer_texts)
+    opp_corpus = " ".join(opportunity_texts)
+    try:
+        vectorizer = TfidfVectorizer(min_df=1, ngram_range=(1, 2))
+        tfidf = vectorizer.fit_transform([vol_corpus, opp_corpus])
+        sim = float(sklearn_cosine(tfidf[0:1], tfidf[1:2])[0][0])
+        return sim
+    except Exception:
+        return None
+
+
+# ── Rule score ─────────────────────────────────────────────
 
 def _rule_score(
     volunteer: VolunteerProfile,
     opp: OpportunityItem,
 ) -> float:
-    """Rule-based score: city match + category overlap."""
     score = 0.0
 
-    if (
+    has_coords = (
+        volunteer.lat is not None
+        and volunteer.lng is not None
+        and opp.lat is not None
+        and opp.lng is not None
+    )
+    if has_coords:
+        km = _haversine(volunteer.lat, volunteer.lng, opp.lat, opp.lng)  # type: ignore[arg-type]
+        score += _geo_score(km)
+    elif (
         volunteer.city
         and opp.city
         and volunteer.city.lower() == opp.city.lower()
     ):
-        score += 0.5
+        score += 0.3
 
     vol_cats = set(c.lower() for c in volunteer.categories)
     opp_cats = set(c.lower() for c in opp.categories)
@@ -38,6 +112,8 @@ def _rule_score(
     return min(1.0, score)
 
 
+# ── Build reasons ──────────────────────────────────────────
+
 def _build_hybrid_reasons(
     volunteer: VolunteerProfile,
     opp: OpportunityItem,
@@ -45,64 +121,91 @@ def _build_hybrid_reasons(
     cf_score: CFScore | None,
     rule_score: float,
     final_score: float,
-) -> tuple[list[str], str]:
-    """Build explanations and determine algorithm label."""
-    reasons = []
-    algorithms_used = []
+    review_affinity: float | None = None,
+) -> tuple[list[str], str, list[ReasonDetail]]:
+    """Build human-readable reasons + structured ReasonDetail list."""
+    reasons: list[str] = []
+    details: list[ReasonDetail] = []
+    algorithms_used: list[str] = []
 
-    # CF reasons
+    # CF
     if cf_score and cf_score.score > 0.1:
         algorithms_used.append("cf")
         if cf_score.confidence == "high":
-            reasons.append(
+            label = (
                 f"Похожие волонтёры ({cf_score.similarUsers}+ чел.) "
                 "активно участвовали в этой инициативе"
             )
         elif cf_score.confidence == "medium":
-            reasons.append(
-                "Волонтёры с похожим профилем выбирали эту инициативу"
-            )
+            label = "Волонтёры с похожим профилем выбирали эту инициативу"
         else:
-            reasons.append(
-                "Коллаборативная фильтрация выявила интерес"
-            )
+            label = "Коллаборативная фильтрация выявила интерес"
+        reasons.append(label)
+        details.append(ReasonDetail(type="cf", label=label))
 
-    # BERT reasons
+    # BERT
     if bert_score is not None and bert_score > 0.3:
         algorithms_used.append("bert")
         if bert_score >= 0.7:
-            reasons.append(
+            label = (
                 "Нейросеть определила высокое семантическое "
                 "сходство с вашим профилем"
             )
         elif bert_score >= 0.5:
-            reasons.append(
+            label = (
                 "Смысловое соответствие профиля и инициативы "
                 "по оценке нейросети"
             )
+        else:
+            label = "Текстовое сходство с вашим профилем"
+        reasons.append(label)
+        details.append(ReasonDetail(type="bert", label=label))
 
-    # Rule-based reasons
+    # Category overlap
     vol_cats = set(c.lower() for c in volunteer.categories)
     opp_cats = set(c.lower() for c in opp.categories)
     matching = vol_cats & opp_cats
     if matching:
-        reasons.append(
-            f"Совпадение по направлениям: {', '.join(matching)}"
-        )
+        label = f"Совпадение по направлениям: {', '.join(matching)}"
+        reasons.append(label)
+        details.append(ReasonDetail(type="category", label=label))
 
-    if (
+    # Geo distance (Haversine) or city fallback
+    has_coords = (
+        volunteer.lat is not None
+        and volunteer.lng is not None
+        and opp.lat is not None
+        and opp.lng is not None
+    )
+    if has_coords:
+        km = _haversine(volunteer.lat, volunteer.lng, opp.lat, opp.lng)  # type: ignore[arg-type]
+        label = _geo_distance_label(km)
+        reasons.append(label)
+        details.append(ReasonDetail(type="geo_distance", label=label, km=round(km, 1)))
+    elif (
         volunteer.city
         and opp.city
         and volunteer.city.lower() == opp.city.lower()
     ):
-        reasons.append(f"Ваш город: {volunteer.city}")
+        label = f"Ваш город: {volunteer.city}"
+        reasons.append(label)
+        details.append(ReasonDetail(type="city", label=label))
 
-    if not reasons:
-        reasons.append(
-            "Инициатива соответствует вашему профилю"
+    # Review affinity
+    if review_affinity is not None and review_affinity > 0.3:
+        pct = int(round(review_affinity * 100))
+        label = "Волонтёры с вашим опытом высоко оценили эту инициативу"
+        reasons.append(label)
+        details.append(
+            ReasonDetail(type="review_affinity", label=label, similarity_pct=pct)
         )
 
-    # Determine algorithm label
+    if not reasons:
+        label = "Инициатива соответствует вашему профилю"
+        reasons.append(label)
+        details.append(ReasonDetail(type="default", label=label))
+
+    # Algorithm label
     if "cf" in algorithms_used and "bert" in algorithms_used:
         algorithm = "hybrid"
     elif "cf" in algorithms_used:
@@ -112,8 +215,10 @@ def _build_hybrid_reasons(
     else:
         algorithm = "rules_only"
 
-    return reasons[:3], algorithm
+    return reasons[:4], algorithm, details[:4]
 
+
+# ── Main entry point ───────────────────────────────────────
 
 def hybrid_recommend(
     volunteer: VolunteerProfile,
@@ -121,23 +226,27 @@ def hybrid_recommend(
     interactions: list[InteractionRecord],
     top_n: int = 10,
     weights: dict | None = None,
+    volunteer_review_texts: list[str] | None = None,
+    opportunity_review_map: dict[str, list[str]] | None = None,
 ) -> list[HybridScore]:
     """
     Hybrid recommendation combining BERT + CF + Rules.
 
     Steps:
-    1. Get BERT semantic similarity scores
-    2. Get CF collaborative scores (if interactions available)
-    3. Compute rule-based scores
-    4. Weighted combination
-    5. Return ranked results with explanations
+    1. BERT semantic similarity scores
+    2. CF collaborative scores (if interactions available)
+    3. Rule-based scores (Haversine geo + categories)
+    4. Review affinity (TF-IDF cosine between volunteer/opp reviews)
+    5. Weighted combination → ranked results with explanations
     """
     if not opportunities:
         return []
 
-    w = weights or {"bert": 0.4, "cf": 0.4, "rules": 0.2}
+    vol_reviews = volunteer_review_texts or []
+    opp_reviews_map = opportunity_review_map or {}
 
-    cf_available = len(interactions) >= 10  # min interactions for CF
+    w = weights or {"bert": 0.4, "cf": 0.4, "rules": 0.2}
+    cf_available = len(interactions) >= 10
 
     # ── Step 1: BERT scores ───────────────────────────────────
     bert_results = bert_recommend(
@@ -176,31 +285,36 @@ def hybrid_recommend(
         bert_score = bert_map.get(opp.id, 0.0)
         cf_item = cf_map.get(opp.id)
         cf_score_val = cf_item.score if cf_item else 0.0
-        rule_score = _rule_score(volunteer, opp)
+        rule = _rule_score(volunteer, opp)
 
         if cf_available and cf_score_val > 0:
-            # Full hybrid
             final = (
                 w["bert"] * bert_score
                 + w["cf"] * cf_score_val
-                + w["rules"] * rule_score
+                + w["rules"] * rule
             )
         else:
-            # No CF — rebalance weights between BERT and rules
             final = (
                 (w["bert"] + w["cf"] * 0.5) * bert_score
-                + (w["rules"] + w["cf"] * 0.5) * rule_score
+                + (w["rules"] + w["cf"] * 0.5) * rule
             )
+
+        # Review affinity bonus (small additive boost, max +0.05)
+        opp_texts = opp_reviews_map.get(opp.id, [])
+        affinity = _compute_review_affinity(vol_reviews, opp_texts)
+        if affinity is not None and affinity > 0.3:
+            final += min(0.05, affinity * 0.1)
 
         final = float(round(min(1.0, final), 4))
 
-        reasons, algorithm = _build_hybrid_reasons(
+        reasons, algorithm, reason_details = _build_hybrid_reasons(
             volunteer,
             opp,
             bert_score if bert_score > 0 else None,
             cf_item,
-            rule_score,
+            rule,
             final,
+            review_affinity=affinity,
         )
 
         results.append(
@@ -210,8 +324,9 @@ def hybrid_recommend(
                 finalScore=final,
                 bertScore=round(bert_score, 4),
                 cfScore=round(cf_score_val, 4) if cf_available else None,
-                ruleScore=round(rule_score, 4),
+                ruleScore=round(rule, 4),
                 reasons=reasons,
+                reasonDetails=reason_details,
                 algorithm=algorithm,
             )
         )

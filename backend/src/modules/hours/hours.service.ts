@@ -7,6 +7,9 @@ import {
 import { ApplicationStatus, HourEntryStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { BadgesService } from '../badges/badges.service';
+import { StreakService } from '../../streak/streak.service';
+import { SkillsService } from '../skills/skills.service';
+import { ChallengesService } from '../challenges/challenges.service';
 import type { AddHourEntryDto } from './dto/add-hour-entry.dto';
 import type { SetHourEntryStatusDto } from './dto/set-hour-entry-status.dto';
 import type { ListHoursQueryDto } from './dto/list-hours.dto';
@@ -61,6 +64,9 @@ export class HoursService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly badgesService: BadgesService,
+    private readonly streakService: StreakService,
+    private readonly skillsService: SkillsService,
+    private readonly challengesService: ChallengesService,
   ) {}
 
   async addEntry(volunteerId: string, dto: AddHourEntryDto) {
@@ -105,6 +111,12 @@ export class HoursService {
     });
 
     this.badgesService.evaluate(volunteerId).catch(() => {});
+    this.streakService.recordActivity(volunteerId, 'hours_logged').catch(() => {});
+    this.challengesService.updateProgress(volunteerId).catch(() => {});
+
+    const skillName = this.skillsService.mapCategoryToSkill(opportunity.category);
+    const xpGained = Math.round(Number(dto.hours) * 10);
+    this.skillsService.awardSkillXP(volunteerId, skillName, xpGained).catch(() => {});
 
     return { entry: toEntryResponse(entry) };
   }

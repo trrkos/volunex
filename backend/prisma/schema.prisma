@@ -62,6 +62,7 @@ enum ApplicationStatus {
   APPROVED
   REJECTED
   COMPLETED
+  WAITLISTED
 }
 
 enum ApplicationMethod {
@@ -72,6 +73,7 @@ enum ApplicationMethod {
 enum ReviewTargetType {
   USER
   ORGANIZATION
+  OPPORTUNITY
 }
 
 enum OrgVerificationStatus {
@@ -107,6 +109,47 @@ enum NotificationType {
   OPPORTUNITY_UPDATE
   NEW_MODERATION_REPORT
   SYSTEM
+  CRISIS_ALERT
+  MISSION_UPDATE
+  DNA_RESULT_READY
+}
+
+enum DNAType {
+  LEADER
+  EXECUTOR
+  CREATOR
+  ORGANIZER
+  MEDIATOR
+}
+
+enum CrisisStatus {
+  ACTIVE
+  RESOLVED
+  CANCELLED
+  STANDBY
+}
+
+enum CrisisSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum MissionStatus {
+  PLANNING
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
 }
 
 enum AttachmentKind {
@@ -142,8 +185,14 @@ model User {
   skills            String[]   @default([])
   locale            String?
   impactHours       Int        @default(0) @map("impact_hours")
+  currentStreak     Int        @default(0) @map("current_streak")
+  longestStreak     Int        @default(0) @map("longest_streak")
+  lastStreakActivityAt DateTime? @map("last_streak_activity_at")
+  streakFreezeUsed  Boolean    @default(false) @map("streak_freeze_used")
   bio               String?
   city              String?
+  geoLat            Decimal?       @map("geo_lat") @db.Decimal(10, 7)
+  geoLng            Decimal?       @map("geo_lng") @db.Decimal(10, 7)
   phone             String?
   telegram          String?
   settings          Json?
@@ -171,16 +220,47 @@ model User {
   hourEntries           HourEntry[]           @relation("HourEntryVolunteer")
   hourEntriesReviewer    HourEntry[]           @relation("HourEntryOrganizer")
   certificates          Certificate[]
+  streakHistory         StreakHistory[]
   userBadges            UserBadge[]
   notifications         Notification[]
   auditEvents           AuditEvent[]
   refreshTokens         RefreshToken[]
   passwordResetTokens   PasswordResetToken[]
+  isMentor              Boolean    @default(false) @map("is_mentor")
+  mentorSince           DateTime?  @map("mentor_since")
+  mentorBio             String?    @map("mentor_bio")
+  abCohort              ABCohort?
+  volunteerSkills       VolunteerSkill[]
+  volunteerDna          VolunteerDNA?
+  skillOffers           SkillOffer[]
+  crisisResponses       CrisisVolunteer[]
+  missionRoles          MissionVolunteer[]
+  emailLogs             EmailLog[]
+  mentorships           Mentorship[] @relation("MentorRelation")
+  menteeships           Mentorship[] @relation("MenteeRelation")
+  challengeParticipants ChallengeParticipant[]
+  ledGroups             VolunteerGroup[]  @relation("GroupLeader")
+  groupMemberships      GroupMember[]
 
   @@index([email])
   @@index([companyId])
   @@index([role, status])
   @@map("users")
+}
+
+model StreakHistory {
+  id           String   @id @default(cuid())
+  userId       String   @map("user_id")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date         DateTime @db.Date
+  hoursLogged  Float    @default(0) @map("hours_logged")
+  activityType String   @map("activity_type")
+  streakDay    Int      @map("streak_day")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("streak_history")
 }
 
 model RefreshToken {
@@ -208,14 +288,18 @@ model PasswordResetToken {
 }
 
 model Organization {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   name          String
   type          String?
   address       String?
-  contactEmail  String?  @map("contact_email")
-  contactPhone  String?  @map("contact_phone")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  contactEmail  String?   @map("contact_email")
+  contactPhone  String?   @map("contact_phone")
+  isVerified    Boolean   @default(false) @map("is_verified")
+  verifiedAt    DateTime? @map("verified_at")
+  avgRating     Float?    @map("avg_rating")
+  reviewCount   Int       @default(0) @map("review_count")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   members       OrgMember[]
   invites       OrgInvite[]
@@ -295,13 +379,15 @@ model Opportunity {
   hiddenReason     String?         @map("hidden_reason")
   hiddenAt         DateTime?       @map("hidden_at")
   isDraft          Boolean?        @default(false) @map("is_draft")
+  formSchema       Json?           @map("form_schema")
 
   organizer     User          @relation("OpportunityOrganizer", fields: [organizerId], references: [id])
   organization  Organization  @relation(fields: [organizationId], references: [id])
   applications  Application[]
   conversations Conversation[]
   hourEntries   HourEntry[]
-  reviews       Review[]
+  reviews            Review[]
+  groupApplications  GroupApplication[]
 
   @@index([organizerId])
   @@index([organizationId])
@@ -311,14 +397,18 @@ model Opportunity {
 }
 
 model Application {
-  id             String            @id @default(cuid())
-  opportunityId  String            @map("opportunity_id")
-  volunteerId    String            @map("volunteer_id")
-  status         ApplicationStatus
-  appliedDate    DateTime          @map("applied_date")
-  method         ApplicationMethod?
-  formPayload    Json?             @map("form_payload")
-  createdAt      DateTime?         @map("created_at")
+  id               String            @id @default(cuid())
+  opportunityId    String            @map("opportunity_id")
+  volunteerId      String            @map("volunteer_id")
+  status           ApplicationStatus
+  appliedDate      DateTime          @map("applied_date")
+  method           ApplicationMethod?
+  formPayload      Json?             @map("form_payload")
+  waitlistPosition     Int?      @map("waitlist_position")
+  createdAt            DateTime? @map("created_at")
+  completedAt          DateTime? @map("completed_at")
+  thankYouSent         Boolean   @default(false) @map("thank_you_sent")
+  reviewRequestSent    Boolean   @default(false) @map("review_request_sent")
 
   opportunity  Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   volunteer    User          @relation("ApplicationVolunteer", fields: [volunteerId], references: [id], onDelete: Cascade)
@@ -328,7 +418,23 @@ model Application {
   @@index([opportunityId])
   @@index([volunteerId])
   @@index([status])
+  @@index([completedAt, thankYouSent])
+  @@index([completedAt, reviewRequestSent])
   @@map("applications")
+}
+
+model EmailLog {
+  id           String   @id @default(cuid())
+  userId       String   @map("user_id")
+  type         String
+  referenceId  String   @map("reference_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, referenceId])
+  @@index([userId])
+  @@map("email_logs")
 }
 
 model Conversation {
@@ -672,4 +778,333 @@ model PlatformSettings {
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   @@map("platform_settings")
+}
+
+// ============ A/B Testing: CF vs BERT ============
+
+model ABCohort {
+  id         String   @id @default(cuid())
+  userId     String   @unique @map("user_id")
+  variant    String
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@map("ab_cohorts")
+}
+
+// ============ Skill Marketplace ============
+
+model SkillOffer {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillName   String   @map("skill_name")
+  description String
+  hoursAvail  Int      @map("hours_avail")
+  remote      Boolean  @default(true)
+  city        String?
+  category    String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  requests SkillRequest[]
+
+  @@index([userId])
+  @@index([skillName])
+  @@index([isActive, category])
+  @@map("skill_offers")
+}
+
+model SkillRequest {
+  id          String      @id @default(cuid())
+  orgId       String      @map("org_id")
+  offerId     String?     @map("offer_id")
+  offer       SkillOffer? @relation(fields: [offerId], references: [id])
+  skillName   String      @map("skill_name")
+  description String
+  hoursNeeded Int         @map("hours_needed")
+  deadline    DateTime?
+  status      String      @default("OPEN") @map("status") // OPEN | MATCHED | CLOSED
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  @@index([orgId])
+  @@index([status])
+  @@index([skillName])
+  @@map("skill_requests")
+}
+
+model VolunteerSkill {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillName    String    @map("skill_name")
+  xp           Int       @default(0)
+  level        Int       @default(1)
+  projectsDone Int       @default(0) @map("projects_done")
+  lastUsedAt   DateTime? @map("last_used_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@unique([userId, skillName])
+  @@index([userId])
+  @@map("volunteer_skills")
+}
+
+model ABEvent {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  variant       String
+  eventType     String   @map("event_type")
+  opportunityId String   @map("opportunity_id")
+  sessionId     String   @map("session_id")
+  metadata      Json?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([variant, eventType, createdAt])
+  @@index([userId, createdAt])
+  @@map("ab_events")
+}
+
+// ============ Volunteer DNA ============
+
+model VolunteerDNA {
+  id             String   @id @default(cuid())
+  userId         String   @unique @map("user_id")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dnaType        DNAType  @map("dna_type")
+  leaderScore    Float    @default(0) @map("leader_score")
+  executorScore  Float    @default(0) @map("executor_score")
+  creatorScore   Float    @default(0) @map("creator_score")
+  organizerScore Float    @default(0) @map("organizer_score")
+  mediatorScore  Float    @default(0) @map("mediator_score")
+  answers        Json
+  completedAt    DateTime @default(now()) @map("completed_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("volunteer_dna")
+}
+
+// ============ Crisis Response ============
+
+model Crisis {
+  id             String         @id @default(cuid())
+  title          String
+  description    String
+  severity       CrisisSeverity
+  status         CrisisStatus   @default(ACTIVE)
+  lat            Float?
+  lng            Float?
+  address        String?
+  radiusKm       Float          @default(10) @map("radius_km")
+  organizationId String         @map("organization_id")
+  createdBy      String         @map("created_by")
+  neededCount    Int            @default(10) @map("needed_count")
+  requiredSkills String[]       @default([]) @map("required_skills")
+  startsAt       DateTime?      @map("starts_at")
+  endsAt         DateTime?      @map("ends_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  volunteers CrisisVolunteer[]
+  missions   Mission[]
+
+  @@index([status])
+  @@index([severity, status])
+  @@index([organizationId])
+  @@map("crises")
+}
+
+model CrisisVolunteer {
+  id          String    @id @default(cuid())
+  crisisId    String    @map("crisis_id")
+  crisis      Crisis    @relation(fields: [crisisId], references: [id], onDelete: Cascade)
+  userId      String    @map("user_id")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      String    @default("PENDING")
+  respondedAt DateTime? @map("responded_at")
+  arrivedAt   DateTime? @map("arrived_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@unique([crisisId, userId])
+  @@index([crisisId])
+  @@index([userId])
+  @@map("crisis_volunteers")
+}
+
+// ============ AI Mission Control ============
+
+model Mission {
+  id          String        @id @default(cuid())
+  crisisId    String        @map("crisis_id")
+  crisis      Crisis        @relation(fields: [crisisId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      MissionStatus @default(PLANNING)
+  aiDebrief   String?       @map("ai_debrief")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  tasks      MissionTask[]
+  volunteers MissionVolunteer[]
+
+  @@index([crisisId])
+  @@index([status])
+  @@map("missions")
+}
+
+model MissionTask {
+  id          String     @id @default(cuid())
+  missionId   String     @map("mission_id")
+  mission     Mission    @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      TaskStatus @default(PENDING)
+  assignedTo  String?    @map("assigned_to")
+  requiredDNA DNAType?   @map("required_dna")
+  priority    Int        @default(0)
+  completedAt DateTime?  @map("completed_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  @@index([missionId])
+  @@index([status])
+  @@map("mission_tasks")
+}
+
+model MissionVolunteer {
+  id        String   @id @default(cuid())
+  missionId String   @map("mission_id")
+  mission   Mission  @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String?
+  joinedAt  DateTime @default(now()) @map("joined_at")
+
+  @@unique([missionId, userId])
+  @@index([missionId])
+  @@index([userId])
+  @@map("mission_volunteers")
+}
+
+// ============ Mentorship ============
+
+model Mentorship {
+  id        String    @id @default(cuid())
+  mentorId  String    @map("mentor_id")
+  mentor    User      @relation("MentorRelation", fields: [mentorId], references: [id])
+  menteeId  String    @map("mentee_id")
+  mentee    User      @relation("MenteeRelation", fields: [menteeId], references: [id])
+  status    String    @default("ACTIVE")
+  startedAt DateTime  @default(now()) @map("started_at")
+  endedAt   DateTime? @map("ended_at")
+  notes     String?
+
+  @@unique([mentorId, menteeId])
+  @@index([mentorId])
+  @@index([menteeId])
+  @@index([status])
+  @@map("mentorships")
+}
+
+model Story {
+  id             String   @id @default(cuid())
+  organizationId String
+  authorId       String
+  title          String
+  content        String
+  imageUrl       String?
+  images         String[]
+  opportunityId  String?
+  taggedUserIds  String[]
+  likesCount     Int      @default(0)
+  viewsCount     Int      @default(0)
+  isPublished    Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// ============ Challenges ============
+
+model Challenge {
+  id              String   @id @default(cuid())
+  title           String
+  description     String
+  emoji           String
+  category        String?
+  goalType        String   @map("goal_type")
+  goalValue       Int      @map("goal_value")
+  startDate       DateTime @map("start_date")
+  endDate         DateTime @map("end_date")
+  badgeId         String?  @map("badge_id")
+  maxParticipants Int?     @map("max_participants")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  participants ChallengeParticipant[]
+
+  @@index([startDate, endDate])
+  @@map("challenges")
+}
+
+model ChallengeParticipant {
+  id          String    @id @default(cuid())
+  challengeId String    @map("challenge_id")
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  userId      String    @map("user_id")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  progress    Float     @default(0)
+  completed   Boolean   @default(false)
+  completedAt DateTime? @map("completed_at")
+  joinedAt    DateTime  @default(now()) @map("joined_at")
+
+  @@unique([challengeId, userId])
+  @@index([challengeId])
+  @@index([userId])
+  @@map("challenge_participants")
+}
+
+// ============ Volunteer Groups ============
+
+model VolunteerGroup {
+  id           String             @id @default(cuid())
+  name         String
+  leaderId     String             @map("leader_id")
+  leader       User               @relation("GroupLeader", fields: [leaderId], references: [id])
+  description  String?
+  isPublic     Boolean            @default(false) @map("is_public")
+  inviteCode   String             @unique @default(cuid()) @map("invite_code")
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  members      GroupMember[]
+  applications GroupApplication[]
+
+  @@index([leaderId])
+  @@map("volunteer_groups")
+}
+
+model GroupMember {
+  id       String         @id @default(cuid())
+  groupId  String         @map("group_id")
+  group    VolunteerGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String         @map("user_id")
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     String         @default("MEMBER")
+  joinedAt DateTime       @default(now()) @map("joined_at")
+
+  @@unique([groupId, userId])
+  @@index([groupId])
+  @@index([userId])
+  @@map("group_members")
+}
+
+model GroupApplication {
+  id            String         @id @default(cuid())
+  groupId       String         @map("group_id")
+  group         VolunteerGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  opportunityId String         @map("opportunity_id")
+  opportunity   Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  status        String         @default("PENDING")
+  submittedBy   String         @map("submitted_by")
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  @@index([groupId])
+  @@index([opportunityId])
+  @@map("group_applications")
 }
