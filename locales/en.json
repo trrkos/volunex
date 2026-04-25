@@ -1423,6 +1423,7 @@
     "legendCategories": "Categories",
     "selected": "Selected",
     "openDetails": "Open",
+    "searchInArea": "Search in this area",
     "emptyTitle": "No results",
     "emptyDesc": "Try changing filters or increasing the radius.",
     "listModeTitle": "List mode",

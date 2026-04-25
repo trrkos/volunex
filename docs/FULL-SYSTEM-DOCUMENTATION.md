@@ -242,7 +242,7 @@ volunex/
 │   ├── ProfilePublic.tsx
 │   ├── ProfileMe.tsx
 │   ├── Settings.tsx
-│   ├── Onboarding.tsx
+│   ├── src/pages/onboarding/OnboardingWizard.tsx
 │   ├── MapPage.tsx
 │   ├── MyProjects.tsx
 │   ├── TermsPage.tsx
@@ -1339,7 +1339,7 @@ volunex/
 | ProfilePublic.tsx | Публичный профиль пользователя по id. |
 | ProfileMe.tsx | Свой профиль (редактирование). |
 | Settings.tsx | Настройки аккаунта (локаль, уведомления и т.д.). |
-| Onboarding.tsx | Онбординг после регистрации. |
+| OnboardingWizard.tsx | Онбординг после регистрации (5 шагов). |
 | MapPage.tsx | Карта возможностей с маркерами и фильтрами. |
 | TermsPage.tsx, PrivacyPage.tsx | Тексты условий и политики. |
 | Forbidden.tsx | Страница 403. |

@@ -730,7 +730,7 @@ export const MapPage: React.FC = () => {
                     onClick={() => void handleSearchInArea()}
                     className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-800 shadow-lg border border-gray-200 hover:bg-gray-50 hover:border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   >
-                    🔍 Search in this area
+                    🔍 {t('map.searchInArea', 'Искать в этой области')}
                   </button>
                 </motion.div>
               )}

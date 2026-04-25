@@ -153,6 +153,7 @@ export class HoursService {
 
     if (dto.status === HourEntryStatus.VERIFIED) {
       this.badgesService.evaluate(entry.volunteerId).catch(() => {});
+      this.challengesService.updateProgress(entry.volunteerId).catch(() => {});
     }
 
     return { entry: toEntryResponse(updated) };

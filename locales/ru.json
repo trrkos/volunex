@@ -1424,6 +1424,7 @@
     "legendCategories": "Категории",
     "selected": "Выбрано",
     "openDetails": "Открыть",
+    "searchInArea": "Искать в этой области",
     "emptyTitle": "Ничего не найдено",
     "emptyDesc": "Попробуйте изменить фильтры или увеличить радиус.",
     "listModeTitle": "Режим списка",

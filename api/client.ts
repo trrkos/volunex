@@ -519,7 +519,7 @@ function mapBackendUser(u: unknown): User {
 function createHttpClient(): ApiClient {
   if (authToken === null) authToken = getStoredToken();
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const apiPrefix = '/api';
+  const apiPrefix = '';
 
   const statusToCode = (status: number): ApiError['code'] => {
     if (status === 400) return 'VALIDATION';
@@ -528,47 +528,6 @@ function createHttpClient(): ApiClient {
     if (status === 404) return 'NOT_FOUND';
     if (status === 409) return 'CONFLICT';
     return 'UNKNOWN';
-  };
-
-  const _rpc = async <T>(name: string, body: unknown, _currentUser: User | null): Promise<T> => {
-    try {
-      const headers: Record<string, string> = {
-        'content-type': 'application/json',
-      };
-      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-      const res = await fetch(`${baseUrl}${apiPrefix}/${name}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body ?? {}),
-      });
-
-      if (res.status === 401) {
-        onUnauthorizedCb?.();
-      }
-      if (!res.ok) {
-        let payload: unknown = null;
-        try {
-          payload = await res.json();
-        } catch {
-          payload = await res.text().catch(() => null);
-        }
-        const code = (payload && typeof payload === 'object' && typeof (payload as { code?: string }).code === 'string'
-          ? (payload as { code: string }).code
-          : null) as ApiError['code'] | null;
-        throw new ApiError(
-          (payload && typeof payload === 'object' && typeof (payload as { message?: string }).message === 'string'
-            ? (payload as { message: string }).message
-            : 'Request failed') as string,
-          code ?? statusToCode(res.status),
-          { status: res.status, details: payload }
-        );
-      }
-
-      return (await res.json()) as T;
-    } catch (e) {
-      if (e instanceof ApiError) throw e;
-      throw new ApiError('Network error', 'NETWORK', { details: e });
-    }
   };
 
   const parseError = async (res: Response): Promise<never> => {
