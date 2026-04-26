@@ -1,0 +1,137 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: volunex-local-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: volunex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-volunex_dev}
+      POSTGRES_DB: volunex
+    ports:
+      - "5432:5432"
+    volumes:
+      - volunex-local-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U volunex -d volunex"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ml-service:
+    image: volunex-ml-service
+    container_name: volunex-local-ml
+    restart: unless-stopped
+    environment:
+      ALLOWED_ORIGIN: "http://localhost:3000"
+      USE_BERT: ${WITH_BERT:-false}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./ml-service/app:/app/app
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: volunex-local-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: volunex-backend
+    container_name: volunex-local-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    working_dir: /app
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://volunex:${POSTGRES_PASSWORD:-volunex_dev}@postgres:5432/volunex
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_access_secret_min_32_chars_ok}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_min_32_chars_ok}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
+      WHITELIST_ENABLED: "false"
+      CORS_ORIGIN: http://localhost:3000
+      FRONTEND_URL: http://localhost:3000
+      ML_SERVICE_URL: http://ml-service:8000
+      REDIS_URL: redis://redis:6379
+      THROTTLER_TTL: ${THROTTLER_TTL:-60000}
+      THROTTLER_LIMIT: ${THROTTLER_LIMIT:-100}
+    command:
+      - sh
+      - -lc
+      - >
+        if [ ! -d node_modules/@nestjs/core ]; then npm ci; fi &&
+        npx prisma generate &&
+        npx prisma migrate deploy &&
+        npx prisma db seed &&
+        npm run build &&
+        node dist/main.js
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./backend:/app
+      - volunex-local-backend-node-modules:/app/node_modules
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3001/health > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+
+  frontend:
+    image: volunex-backend
+    container_name: volunex-local-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    working_dir: /app
+    environment:
+      NODE_ENV: development
+      VITE_API_MODE: http
+      VITE_API_BASE_URL: http://localhost:3001
+      VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-}
+      VITE_MAPTILER_KEY: ${VITE_MAPTILER_KEY:-}
+    command:
+      - sh
+      - -lc
+      - >
+        if [ ! -d node_modules/@vitejs/plugin-react ]; then npm ci --include=dev --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000; fi &&
+        npm run dev -- --host 0.0.0.0 --port 3000
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - volunex-local-frontend-node-modules:/app/node_modules
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 10
+
+volumes:
+  volunex-local-pgdata:
+    name: volunex-local-pgdata
+  volunex-local-backend-node-modules:
+    name: volunex-local-backend-node-modules
+  volunex-local-frontend-node-modules:
+    name: volunex-local-frontend-node-modules

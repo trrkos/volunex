@@ -17,7 +17,9 @@
 
 ---
 
-## Запуск через Docker (рекомендуется)
+## Первый запуск (full Docker)
+
+Это рекомендуемый локальный способ запуска: frontend, backend, PostgreSQL и ML-сервис поднимаются контейнерами из одного compose-файла.
 
 ### 1. Подготовить `.env`
 
@@ -33,32 +35,49 @@ JWT_ACCESS_SECRET=строка_32_символа_и_длиннее
 JWT_REFRESH_SECRET=другая_строка_32_символа_и_длиннее
 ```
 
-### 2. Поднять все сервисы (без SSL, для локальной проверки)
+### 2. Поднять весь проект
 
 ```bash
-docker compose -f docker-compose.local.yml up --build
+docker compose -f docker-compose.local-full.yml up -d --build
 ```
 
-Когда все контейнеры запущены и healthy:
+Compose использует именованные volumes `volunex-local-pgdata`, `volunex-local-backend-node-modules` и `volunex-local-frontend-node-modules`. Если они уже есть, данные сохранятся; если это первый запуск, Docker создаст их автоматически.
+
+Когда контейнеры запущены и healthy:
 
 | Сервис | URL |
 |--------|-----|
-| Frontend | http://localhost:3000 _(собери фронт отдельно, см. ниже)_ |
+| Frontend | http://localhost:3000 |
 | Backend API | http://localhost:3001 |
 | Swagger | http://localhost:3001/api/docs |
 | Health backend | http://localhost:3001/health |
 | ML-сервис | http://localhost:8000 |
 | Health ML | http://localhost:8000/health |
+| Redis | localhost:6379 |
 
-> **Фронтенд в Docker** для dev-проверки запускается отдельно (см. «Локальный запуск»), либо используй production-сборку:
-> ```bash
-> docker compose up --build   # поднимает nginx + backend + ML + postgres + redis (нужны SSL-сертификаты)
-> ```
+### 3. Демо-аккаунты после seed
 
-### 3. BERT (опционально, требует ~700 MB)
+Seed выполняется автоматически при запуске backend-контейнера.
+
+| Роль | Email | Пароль |
+|------|-------|--------|
+| Администратор | admin@volunex.local | `AdminVolunex2026!` |
+| Модератор | moderator@volunex.local | `VolunexMod2026!` |
+| Организатор | organizer@volunex.local | `VolunexOrg2026!` |
+| Волонтёр | volunteer@volunex.local | `VolunexVol2026!` |
+
+### 4. Проверить статус
 
 ```bash
-WITH_BERT=true docker compose -f docker-compose.local.yml up --build
+docker compose -f docker-compose.local-full.yml ps
+curl http://localhost:3001/health
+curl http://localhost:8000/health
+```
+
+### 5. BERT (опционально, требует ~700 MB)
+
+```bash
+WITH_BERT=true docker compose -f docker-compose.local-full.yml up -d --build
 ```
 
 ---
