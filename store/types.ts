@@ -42,6 +42,31 @@ import type {
   OpportunitySentiment,
 } from '../api/contracts';
 
+export interface RealtimeSystemHealth {
+  dbResponseMs: number;
+  mlServiceUp: boolean;
+  redisConnected: boolean;
+}
+
+export interface RealtimeMetric {
+  timestamp: string | number;
+  activeUsers: number;
+  onlineOrganizers: number;
+  newRegistrationsLastHour: number;
+  newApplicationsLastHour: number;
+  pendingModeration: number;
+  activeConversations: number;
+  systemHealth?: RealtimeSystemHealth | null;
+}
+
+export interface RealtimeActivity {
+  timestamp: string | number;
+  actorAvatar?: string | null;
+  actorName?: string | null;
+  type: string;
+  targetName?: string | null;
+}
+
 export interface AppState {
   currentUser: User | null;
   isLoading: boolean;
@@ -178,10 +203,10 @@ export interface AppState {
   addReview: (review: Review) => void;
 
   // Realtime Analytics
-  realtimeMetricsHistory: any[];
-  realtimeActivityFeed: any[];
-  addRealtimeMetric: (metric: any) => void;
-  addRealtimeActivity: (activity: any) => void;
+  realtimeMetricsHistory: RealtimeMetric[];
+  realtimeActivityFeed: RealtimeActivity[];
+  addRealtimeMetric: (metric: RealtimeMetric) => void;
+  addRealtimeActivity: (activity: RealtimeActivity) => void;
 }
 
 export type { OrgQuickReply };

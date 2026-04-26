@@ -1,5 +1,5 @@
 {
-  "exclude": ["backend", "node_modules"],
+  "exclude": ["backend", "dist", "node_modules", "test-results"],
   "compilerOptions": {
     "target": "ES2022",
     "experimentalDecorators": true,

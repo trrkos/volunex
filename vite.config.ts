@@ -95,15 +95,44 @@ export default defineConfig(() => ({
         exclude: ['**/node_modules/**', '**/dist/**', '**/backend/**', '**/e2e/**'],
       },
       build: {
+        chunkSizeWarningLimit: 1100,
         rollupOptions: {
           output: {
-            manualChunks: {
-              'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-              'vendor-ui': ['framer-motion', 'lucide-react'],
-              'vendor-map': ['maplibre-gl', 'supercluster'],
-              'vendor-i18n': ['i18next', 'react-i18next'],
-              'vendor-zustand': ['zustand'],
-              charts: ['recharts'],
+            manualChunks(id) {
+              if (!id.includes('node_modules')) return undefined;
+              const normalizedId = id.replace(/\\/g, '/');
+
+              if (normalizedId.includes('/node_modules/maplibre-gl/')) return 'vendor-maplibre';
+              if (normalizedId.includes('/node_modules/react-map-gl/')) return 'vendor-react-map-gl';
+              if (normalizedId.includes('/node_modules/supercluster/')) return 'vendor-supercluster';
+              if (normalizedId.includes('/node_modules/html2canvas/')) return 'vendor-html2canvas';
+              if (
+                normalizedId.includes('/node_modules/recharts/') ||
+                normalizedId.includes('/node_modules/victory-vendor/') ||
+                normalizedId.includes('/node_modules/d3-') ||
+                normalizedId.includes('/node_modules/decimal.js-light/')
+              ) {
+                return 'vendor-charts';
+              }
+              if (normalizedId.includes('/node_modules/framer-motion/')) return 'vendor-motion';
+              if (normalizedId.includes('/node_modules/lucide-react/')) return 'vendor-icons';
+              if (
+                normalizedId.includes('/node_modules/i18next/') ||
+                normalizedId.includes('/node_modules/react-i18next/') ||
+                normalizedId.includes('/node_modules/i18next-browser-languagedetector/')
+              ) {
+                return 'vendor-i18n';
+              }
+              if (normalizedId.includes('/node_modules/zustand/')) return 'vendor-zustand';
+              if (
+                normalizedId.includes('/node_modules/react/') ||
+                normalizedId.includes('/node_modules/react-dom/') ||
+                normalizedId.includes('/node_modules/react-router-dom/') ||
+                normalizedId.includes('/node_modules/scheduler/')
+              ) {
+                return 'vendor-react';
+              }
+              return undefined;
             },
           },
         },

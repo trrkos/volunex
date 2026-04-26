@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { useRealtimeAdminAnalytics } from '../../hooks/useRealtimeAdminAnalytics';
 import { Activity, CheckCircle2, XCircle, Database, Server, Cpu, Clock } from 'lucide-react';
+import type { RealtimeSystemHealth } from '../../../store/types';
 
 const ConnectionBadge = ({ status }: { status: string }) => {
   const isLive = status === 'LIVE';
@@ -72,7 +73,7 @@ const LiveMetricCard = ({ title, value, redPulse = false }: { title: string; val
   </div>
 );
 
-const SystemHealthCard = ({ health }: { health: any }) => {
+const SystemHealthCard = ({ health }: { health?: RealtimeSystemHealth | null }) => {
   if (!health) return null;
 
   const dbColor = health.dbResponseMs < 100 ? 'text-emerald-500' : health.dbResponseMs < 300 ? 'text-amber-500' : 'text-red-500';
@@ -116,7 +117,7 @@ const SystemHealthCard = ({ health }: { health: any }) => {
 export const RealtimeAnalyticsPage = () => {
   const { metrics, history, activityFeed, connectionStatus, lastUpdated } = useRealtimeAdminAnalytics();
 
-  const chartData = history.map((h: any) => ({
+  const chartData = history.map((h) => ({
     time: new Date(h.timestamp).toLocaleTimeString([], { hour12: false }),
     Registrations: h.newRegistrationsLastHour,
     Applications: h.newApplicationsLastHour,
@@ -190,36 +191,33 @@ export const RealtimeAnalyticsPage = () => {
             {activityFeed.length === 0 ? (
               <div className="text-center text-stone-500 py-8">Waiting for activity...</div>
             ) : (
-              activityFeed.map((activity: any, index: number) => {
-                const isNew = index === 0;
-                return (
-                  <motion.div
-                    key={`${activity.timestamp}-${index}`}
-                    layout
-                    initial={{ opacity: 0, y: -20, backgroundColor: '#FEF3C7' }}
-                    animate={{ opacity: 1, y: 0, backgroundColor: '#FFFFFF' }}
-                    transition={{ duration: 0.5 }}
-                    className="flex items-center gap-4 p-3 rounded-xl border border-stone-100 hover:bg-stone-50"
-                  >
-                    {activity.actorAvatar ? (
-                      <img src={activity.actorAvatar} alt={activity.actorName} className="w-10 h-10 rounded-full object-cover" />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-stone-200 flex items-center justify-center text-stone-500 font-bold">
-                        {activity.actorName?.charAt(0) || '?'}
-                      </div>
-                    )}
-                    <div className="flex-1">
-                      <div className="text-sm font-medium text-stone-900">
-                        <span className="font-bold">{activity.actorName}</span> triggered {activity.type.replace('new_', '')}
-                      </div>
-                      <div className="text-xs text-stone-500">Target: {activity.targetName}</div>
+              activityFeed.map((activity, index) => (
+                <motion.div
+                  key={`${activity.timestamp}-${index}`}
+                  layout
+                  initial={{ opacity: 0, y: -20, backgroundColor: '#FEF3C7' }}
+                  animate={{ opacity: 1, y: 0, backgroundColor: '#FFFFFF' }}
+                  transition={{ duration: 0.5 }}
+                  className="flex items-center gap-4 p-3 rounded-xl border border-stone-100 hover:bg-stone-50"
+                >
+                  {activity.actorAvatar ? (
+                    <img src={activity.actorAvatar} alt={activity.actorName ?? 'User'} className="w-10 h-10 rounded-full object-cover" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-stone-200 flex items-center justify-center text-stone-500 font-bold">
+                      {activity.actorName?.charAt(0) || '?'}
                     </div>
-                    <div className="text-xs text-stone-400 whitespace-nowrap">
-                      {new Date(activity.timestamp).toLocaleTimeString()}
+                  )}
+                  <div className="flex-1">
+                    <div className="text-sm font-medium text-stone-900">
+                      <span className="font-bold">{activity.actorName ?? 'Unknown user'}</span> triggered {activity.type.replace('new_', '')}
                     </div>
-                  </motion.div>
-                );
-              })
+                    <div className="text-xs text-stone-500">Target: {activity.targetName ?? 'Unknown target'}</div>
+                  </div>
+                  <div className="text-xs text-stone-400 whitespace-nowrap">
+                    {new Date(activity.timestamp).toLocaleTimeString()}
+                  </div>
+                </motion.div>
+              ))
             )}
           </AnimatePresence>
         </div>
