@@ -76,7 +76,7 @@ export const createOpportunitiesSlice: StateCreator<AppState, [], [], Opportunit
           platformSettings: snapshot.platformSettings,
         },
         me,
-        { organizerId: me.id, page: { limit: 200 } }
+        { organizerId: me.id, page: { limit: 100 } }
       );
       const incoming = page.items;
       set((state) => {

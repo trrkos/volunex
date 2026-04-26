@@ -54,7 +54,10 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
       } catch (e) {
         const err = asApiError(e);
         set({
-          authError: getApiErrorMessage(i18n.t, err, { UNKNOWN: 'errors.serverOrNetwork' }),
+          authError: getApiErrorMessage(i18n.t, err, {
+            UNAUTHORIZED: 'auth.invalidCredentials',
+            UNKNOWN: 'errors.serverOrNetwork',
+          }),
           isLoading: false,
         });
       }

@@ -67,16 +67,25 @@ const OpportunityCard: React.FC<{
             [ApplicationStatus.COMPLETED]: t('opportunities.status.completed'),
         }[applicationStatus]
         : null;
+    const openCard = () => {
+        onABClick?.(opp.id, index);
+        onClick();
+    };
 
     return (
         <motion.div 
             role="listitem"
+            tabIndex={0}
+            aria-label={`${t('common.more')}: ${opp.title}`}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1, duration: 0.5 }}
-            onClick={() => {
-                onABClick?.(opp.id, index);
-                onClick();
+            onClick={openCard}
+            onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openCard();
+                }
             }}
             className="group bg-white dark:bg-gray-800 rounded-[2rem] border border-stone-200 dark:border-gray-700 overflow-hidden flex flex-col h-full hover:shadow-xl hover:shadow-stone-200/50 hover:border-stone-300 dark:hover:border-gray-600 transition-all duration-300 cursor-pointer relative"
         >

@@ -524,6 +524,7 @@
     "resetAction": "Save password",
     "resetSuccess": "Password updated. Please sign in again.",
     "resetMissingToken": "This link is invalid or expired.",
+    "invalidCredentials": "Invalid email or password.",
     "suspendedTitle": "Access restricted",
     "suspendedDesc": "Your account has been suspended or deleted. Please contact support if you have questions.",
     "toHome": "Home",
@@ -1752,4 +1753,3 @@
     "inTopThree": "Top three"
   }
 }
-

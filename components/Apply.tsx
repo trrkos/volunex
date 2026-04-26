@@ -29,7 +29,10 @@ export const ApplyPage: React.FC = () => {
   const [experience, setExperience] = useState('');
   const [touched, setTouched] = useState({ motivation: false });
 
-  const dynamicFields: FormField[] = opportunity?.formSchema?.fields ?? [];
+  const dynamicFields = useMemo<FormField[]>(
+    () => opportunity?.formSchema?.fields ?? [],
+    [opportunity?.formSchema?.fields],
+  );
   const [dynamicValues, setDynamicValues] = useState<Record<string, string | boolean>>(() =>
     Object.fromEntries(
       (opportunity?.formSchema?.fields ?? []).map((f) => [f.id, f.type === 'checkbox' ? false : '']),
@@ -527,4 +530,3 @@ export const ApplyPage: React.FC = () => {
     </PageContainer>
   );
 };
-

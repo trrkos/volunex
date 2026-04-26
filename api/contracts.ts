@@ -93,10 +93,10 @@ export type ResetPasswordRequest = { token: string; newPassword: string };
 export type ResetPasswordResult = { ok: true };
 
 export type LoginRequest = { email: string; password: string };
-export type LoginResult = { user: User; accessToken: string; refreshToken: string; expiresIn: string };
+export type LoginResult = { user: User; expiresIn: string };
 
 export type RegisterRequest = { name: string; email: string; password: string; role: UserRole };
-export type RegisterResult = { user: User; accessToken: string; refreshToken: string; expiresIn: string };
+export type RegisterResult = { user: User; expiresIn: string };
 
 export type CancelApplicationRequest = { applicationId: Id };
 export type CancelApplicationResult = { applicationId: Id };
@@ -377,4 +377,3 @@ export type GetAbComparisonResult = {
   totalOpportunities: number;
   generatedAt: string;
 };
-

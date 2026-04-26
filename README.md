@@ -156,7 +156,10 @@ curl http://localhost:3001/opportunities
 
 | Роль | Email | Пароль |
 |------|-------|--------|
-| Администратор | admin@volunex.local | `Admin1234!` |
+| Администратор | admin@volunex.local | `AdminVolunex2026!` |
+| Модератор | moderator@volunex.local | `VolunexMod2026!` |
+| Организатор | organizer@volunex.local | `VolunexOrg2026!` |
+| Волонтёр | volunteer@volunex.local | `VolunexVol2026!` |
 
 ---
 

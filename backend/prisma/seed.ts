@@ -34,15 +34,49 @@ const DEFAULT_MODERATION_SETTINGS = {
   noteTemplates: ['default_resolve', 'default_reject', 'warning'],
 };
 
+const DEMO_ONBOARDING_SETTINGS = {
+  onboarding: {
+    completed: true,
+    completedAt: '2026-01-01T00:00:00.000Z',
+  },
+};
+
 /** Учётки whitelist по ролям */
-const SEED_USERS: { email: string; password: string; name: string; role: UserRole }[] = [
+const SEED_USERS: {
+  email: string;
+  password: string;
+  name: string;
+  role: UserRole;
+  city?: string;
+  skills?: string[];
+  bio?: string;
+  settings?: Prisma.InputJsonValue;
+}[] = [
   { email: 'admin@volunex.local', password: 'AdminVolunex2026!', name: 'Test Admin', role: UserRole.ADMIN },
   { email: 'moderator@volunex.local', password: 'VolunexMod2026!', name: 'Test Moderator', role: UserRole.MODERATOR },
-  { email: 'organizer@volunex.local', password: 'VolunexOrg2026!', name: 'Test Organizer', role: UserRole.ORGANIZER },
-  { email: 'volunteer@volunex.local', password: 'VolunexVol2026!', name: 'Test Volunteer', role: UserRole.VOLUNTEER },
+  {
+    email: 'organizer@volunex.local',
+    password: 'VolunexOrg2026!',
+    name: 'Test Organizer',
+    role: UserRole.ORGANIZER,
+    city: 'Москва',
+    skills: ['координация', 'управление проектами', 'работа с волонтёрами'],
+    bio: 'Демо-организатор VOLUNEX для локальной проверки.',
+    settings: DEMO_ONBOARDING_SETTINGS,
+  },
+  {
+    email: 'volunteer@volunex.local',
+    password: 'VolunexVol2026!',
+    name: 'Test Volunteer',
+    role: UserRole.VOLUNTEER,
+    city: 'Москва',
+    skills: ['экология', 'логистика', 'работа с детьми'],
+    bio: 'Демо-волонтёр VOLUNEX для локальной проверки.',
+    settings: DEMO_ONBOARDING_SETTINGS,
+  },
 ];
 
-const SALT_ROUNDS = 10;
+const SALT_ROUNDS = 12;
 const SEED_VOL_PASSWORD = 'Seed2026Volunteer!';
 
 /** 10 волонтёров: целевые часы для лидерборда (разброс 5–120) */
@@ -628,19 +662,39 @@ async function main(): Promise<void> {
     console.log('Updated PlatformSettings.categories');
   }
 
-  for (const { email, password, name, role } of SEED_USERS) {
+  for (const { email, password, name, role, city, skills, bio, settings } of SEED_USERS) {
     const existing = await prisma.user.findUnique({ where: { email } });
     const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name.replace(/\s+/, '+'))}&background=random&size=128`;
     if (!existing) {
       const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
       await prisma.user.create({
-        data: { email, passwordHash, name, role, status: UserStatus.ACTIVE, avatar: avatarUrl },
+        data: {
+          email,
+          passwordHash,
+          name,
+          role,
+          status: UserStatus.ACTIVE,
+          avatar: avatarUrl,
+          city,
+          skills: skills ?? [],
+          bio,
+          settings,
+        },
       });
       console.log(`Created ${role}: ${email} / ${password}`);
     } else {
       await prisma.user.update({
         where: { email },
-        data: { role, status: UserStatus.ACTIVE, name, avatar: avatarUrl },
+        data: {
+          role,
+          status: UserStatus.ACTIVE,
+          name,
+          avatar: avatarUrl,
+          city,
+          skills: skills ?? [],
+          bio,
+          settings,
+        },
       });
       console.log(`Updated existing ${email} to role ${role}`);
     }

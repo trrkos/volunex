@@ -6,6 +6,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { IsObject, IsOptional, IsString } from 'class-validator';
 import {
   CurrentUser,
   type JwtPayloadUser,
@@ -14,9 +15,17 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ABTestService } from './ab-test.service';
 
 class TrackEventBody {
+  @IsString()
   eventType!: string;
+
+  @IsString()
   opportunityId!: string;
+
+  @IsString()
   sessionId!: string;
+
+  @IsOptional()
+  @IsObject()
   metadata?: Record<string, unknown>;
 }
 

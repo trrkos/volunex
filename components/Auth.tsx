@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Mail, Lock, User, Loader2, Github, Globe, Heart, Briefcase, Zap, ShieldCheck, UserCircle, Briefcase as OrgIcon } from 'lucide-react';
+import { ArrowRight, Mail, Lock, User, Loader2, Github, Globe, Heart, Briefcase, ShieldCheck, UserCircle, Briefcase as OrgIcon } from 'lucide-react';
 import { useAppStore } from '../store';
 import { UserRole } from '../types';
 import { Button, TextField, FormError, BrandMark } from './ui';
@@ -147,11 +147,18 @@ export const LoginPage: React.FC = () => {
         }
     };
 
-    const QUICK_PASSWORD = '123456';
+    const QUICK_LOGIN_CREDENTIALS: Record<string, string> = {
+        'admin@volunex.local': 'AdminVolunex2026!',
+        'volunteer@volunex.local': 'VolunexVol2026!',
+        'organizer@volunex.local': 'VolunexOrg2026!',
+    };
     const quickLogin = async (emailValue: string) => {
+        const passwordValue = QUICK_LOGIN_CREDENTIALS[emailValue];
+        if (!passwordValue) return;
+        clearError();
         setEmail(emailValue);
-        setPassword(QUICK_PASSWORD);
-        await login(emailValue, QUICK_PASSWORD);
+        setPassword(passwordValue);
+        await login(emailValue, passwordValue);
         const store = useAppStore.getState();
         if (store.currentUser) {
             let pending: string | null = null;
@@ -181,12 +188,10 @@ export const LoginPage: React.FC = () => {
             quote={t('auth.loginQuote')}
             author={t('auth.loginQuoteAuthor')}
         >
-            {/* Быстрый вход для проверки ссылок — только логин, пароль 123456 */}
+            {/* Быстрый вход для локальной проверки seed-аккаунтов */}
             <div className="mb-6 p-4 rounded-2xl border border-amber-200 bg-amber-50/80">
-                <div className="flex items-center gap-2 text-amber-800 text-sm font-semibold mb-3">
-                    <Zap size={16} /> Быстрый вход (для проверки)
-                </div>
-                <p className="text-xs text-amber-700/90 mb-3">Один клик — пароль 123456 не нужен</p>
+                <div className="text-amber-800 text-sm font-semibold mb-3">Быстрый вход для проверки</div>
+                <p className="text-xs text-amber-700/90 mb-3">Один клик по тестовому аккаунту</p>
                 <div className="flex flex-wrap gap-2">
                     <button
                         type="button"

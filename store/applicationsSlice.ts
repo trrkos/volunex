@@ -4,7 +4,7 @@ import type { Application } from '../types';
 import { APPLICATIONS, ORG_VERIFICATION_REQUESTS } from '../constants';
 import { ApiError, asApiError, getApiClient } from '../api';
 import i18n from '../i18n';
-import { createNotification } from './_utils';
+import { createNotification, getStatusLabel } from './_utils';
 import type { AppState } from './types';
 
 export type ApplicationsSlice = Pick<
@@ -178,7 +178,6 @@ export const createApplicationsSlice: StateCreator<AppState, [], [], Application
       }));
       const opp = snapshot.opportunities.find((o) => o.id === application.opportunityId);
       if (opp) {
-        const { getStatusLabel } = await import('./_utils');
         get().addNotification(
           createNotification({
             userId: application.volunteerId,
