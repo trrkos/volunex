@@ -9,6 +9,7 @@
     "start": "node dist/main.js",
     "seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force",
+    "db:demo:cleanup": "tsx prisma/cleanup-demo-artifacts.ts",
     "db:migrate": "prisma migrate deploy",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",

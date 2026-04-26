@@ -1,9 +1,18 @@
 import { test, expect } from '@playwright/test';
+import { cleanupDemoArtifacts } from './helpers/demo-cleanup';
 
 const ORGANIZER_EMAIL = 'organizer@volunex.local';
 const ORGANIZER_PASSWORD = 'VolunexOrg2026!';
 
 test.describe('Organizer: create opportunity', () => {
+  test.beforeEach(() => {
+    cleanupDemoArtifacts();
+  });
+
+  test.afterEach(() => {
+    cleanupDemoArtifacts();
+  });
+
   test('login as organizer, go to create-event, fill form, submit, verify in list', async ({ page }) => {
     const title = `E2E Test Opportunity ${Date.now()}`;
 

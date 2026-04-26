@@ -66,6 +66,16 @@ Seed выполняется автоматически при запуске bac
 | Организатор | organizer@volunex.local | `VolunexOrg2026!` |
 | Волонтёр | volunteer@volunex.local | `VolunexVol2026!` |
 
+### Safe cleanup перед демонстрацией
+
+E2E-тесты очищают созданные ими данные автоматически. Если перед защитой нужно вручную убрать только тестовые артефакты без удаления Docker volumes и seed-данных:
+
+```bash
+npm run db:demo:cleanup
+```
+
+Скрипт удаляет только явно помеченные E2E-артефакты, например инициативы с префиксом `E2E Test Opportunity`. Не используйте `docker compose down -v` для такой очистки.
+
 ### 4. Проверить статус
 
 ```bash
@@ -145,10 +155,12 @@ curl http://localhost:8000/health
 curl http://localhost:3001/opportunities
 ```
 
-Ожидаемый ответ `/health` backend:
+Ожидаемый ответ `/health` backend для full Docker stack:
 ```json
-{"status":"ok","services":{"database":"ok","redis":"disabled","ml":"ok"}}
+{"status":"ok","services":{"database":"ok","redis":"ok","ml":"ok"}}
 ```
+
+При локальном запуске backend без Redis значение `redis` может быть `disabled`.
 
 ---
 

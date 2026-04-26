@@ -681,7 +681,7 @@ async function main(): Promise<void> {
           settings,
         },
       });
-      console.log(`Created ${role}: ${email} / ${password}`);
+      console.log(`Created ${role}: ${email}`);
     } else {
       await prisma.user.update({
         where: { email },
@@ -799,7 +799,7 @@ async function main(): Promise<void> {
     });
     volunteerUsers.push({ id: user.id, email: user.email });
   }
-  console.log(`Upserted ${volunteerUsers.length} seed volunteers (password: ${SEED_VOL_PASSWORD})`);
+  console.log(`Upserted ${volunteerUsers.length} seed volunteers`);
 
   for (let i = 0; i < OPPORTUNITIES.length; i++) {
     const o = OPPORTUNITIES[i];
