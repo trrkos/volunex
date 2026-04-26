@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { Target } from 'lucide-react';
 import type { SkillGraphResponse, SkillNode } from '../../api/contracts';
 import { getApiClient } from '../../api';
 
@@ -17,14 +18,6 @@ const LEVEL_LABELS: Record<number, string> = {
   3: 'Опытный',
   4: 'Эксперт',
   5: 'Мастер',
-};
-
-const LEVEL_STARS: Record<number, string> = {
-  1: '⭐',
-  2: '⭐⭐',
-  3: '⭐⭐⭐',
-  4: '⭐⭐⭐⭐',
-  5: '⭐⭐⭐⭐⭐',
 };
 
 const XP_THRESHOLDS = [0, 100, 300, 700, 1500];
@@ -169,7 +162,7 @@ const SkillTooltip: React.FC<{
           <div>
             <p className="text-sm font-bold text-stone-800">{node.name}</p>
             <p className="text-xs text-stone-500">
-              {LEVEL_LABELS[node.level]} {LEVEL_STARS[node.level]}
+              {LEVEL_LABELS[node.level]} • Уровень {node.level}
             </p>
           </div>
         </div>
@@ -255,7 +248,7 @@ export const SkillGraph: React.FC<{ data: SkillGraphResponse }> = ({ data }) => 
           Граф навыков
         </h3>
         <div className="flex flex-col items-center justify-center py-12 text-stone-400">
-          <span className="text-4xl mb-3">🎯</span>
+          <Target size={36} className="mb-3 text-stone-300" />
           <p className="text-sm">Пока нет навыков. Начните волонтёрить!</p>
         </div>
       </div>

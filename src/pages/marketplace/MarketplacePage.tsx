@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
+  HandHelping,
   Briefcase,
   Clock,
   MapPin,
@@ -515,7 +516,7 @@ export const MarketplacePage: React.FC = () => {
               <motion.div key="requests" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 {requests.length === 0 ? (
                   <EmptyState
-                    icon="📋"
+                    icon={Briefcase}
                     title="Запросов пока нет"
                     subtitle={isOrganizer ? 'Станьте первыми — опубликуйте запрос на навык' : 'Организации ещё не разместили запросы'}
                   />
@@ -536,7 +537,7 @@ export const MarketplacePage: React.FC = () => {
               <motion.div key="offers" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 {offers.length === 0 ? (
                   <EmptyState
-                    icon="🙋"
+                    icon={HandHelping}
                     title="Предложений пока нет"
                     subtitle={isVolunteer ? 'Предложите свои навыки НКО' : 'Волонтёры ещё не разместили предложения'}
                   />
@@ -584,16 +585,21 @@ export const MarketplacePage: React.FC = () => {
   );
 };
 
-const EmptyState: React.FC<{ icon: string; title: string; subtitle: string }> = ({
+const EmptyState: React.FC<{ icon: React.ElementType; title: string; subtitle: string }> = ({
   icon,
   title,
   subtitle,
-}) => (
+}) => {
+  const Icon = icon;
+  return (
   <div className="flex flex-col items-center justify-center py-20 text-center">
-    <span className="text-5xl mb-4">{icon}</span>
+    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-500 dark:bg-gray-800 dark:text-gray-300">
+      <Icon size={28} />
+    </div>
     <p className="text-lg font-semibold text-stone-700 dark:text-gray-200 mb-1">{title}</p>
     <p className="text-sm text-stone-400 dark:text-gray-500 max-w-xs">{subtitle}</p>
   </div>
-);
+  );
+};
 
 export default MarketplacePage;

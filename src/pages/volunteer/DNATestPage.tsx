@@ -17,11 +17,11 @@ import { DNAType, useDNATest } from '../../hooks/useDNATest';
 type Screen = 'intro' | 'test' | 'loading' | 'result';
 
 const TYPE_META: Record<DNAType, { emoji: string; name: string; subtitle: string }> = {
-  LEADER: { emoji: '👑', name: 'Leader', subtitle: 'Natural Commander' },
-  EXECUTOR: { emoji: '⚡', name: 'Executor', subtitle: 'Reliable Force' },
-  CREATOR: { emoji: '🎨', name: 'Creator', subtitle: 'Innovation Engine' },
-  ORGANIZER: { emoji: '📋', name: 'Organizer', subtitle: 'System Builder' },
-  MEDIATOR: { emoji: '🤝', name: 'Mediator', subtitle: 'Team Glue' },
+  LEADER: { emoji: '', name: 'Leader', subtitle: 'Natural Commander' },
+  EXECUTOR: { emoji: '', name: 'Executor', subtitle: 'Reliable Force' },
+  CREATOR: { emoji: '', name: 'Creator', subtitle: 'Innovation Engine' },
+  ORGANIZER: { emoji: '', name: 'Organizer', subtitle: 'System Builder' },
+  MEDIATOR: { emoji: '', name: 'Mediator', subtitle: 'Team Glue' },
 };
 
 const ORDER: DNAType[] = ['LEADER', 'EXECUTOR', 'CREATOR', 'ORGANIZER', 'MEDIATOR'];
@@ -132,7 +132,7 @@ export default function DNATestPage() {
   const handleShare = useCallback(async () => {
     if (!result) return;
     const shareUrl = `${window.location.origin}/volunteer/dna`;
-    const text = `I am ${TYPE_META[result.dnaType].emoji} ${TYPE_META[result.dnaType].name} on Dobro.`;
+    const text = `I am ${TYPE_META[result.dnaType].name} on Dobro.`;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'My Volunteer DNA', text, url: shareUrl });
@@ -175,7 +175,7 @@ export default function DNATestPage() {
                 className="w-full max-w-6xl mx-auto text-center"
               >
                 <h1 className="text-4xl md:text-6xl font-serif text-stone-900 tracking-tight">
-                  Discover Your Volunteer DNA 🧬
+                  Discover Your Volunteer DNA
                 </h1>
                 <p className="mt-4 text-lg text-stone-500">
                   15 questions · 5 minutes · Discover your volunteer superpower
@@ -184,7 +184,6 @@ export default function DNATestPage() {
                 <div className="mt-10 grid grid-cols-1 sm:grid-cols-5 gap-3">
                   {ORDER.map((type) => (
                     <div key={type} className="rounded-2xl border border-stone-200 bg-white px-3 py-4">
-                      <div className="text-2xl">{TYPE_META[type].emoji}</div>
                       <div className="mt-2 text-sm font-semibold text-stone-800">{TYPE_META[type].name}</div>
                     </div>
                   ))}
@@ -302,10 +301,10 @@ export default function DNATestPage() {
                     transition={{ repeat: Infinity, duration: 1.8 }}
                     className="text-[5rem] leading-none"
                   >
-                    {TYPE_META[result.dnaType].emoji}
+                    {TYPE_META[result.dnaType].name.charAt(0)}
                   </motion.div>
                   <h1 className="mt-3 text-4xl md:text-5xl font-serif text-stone-900">
-                    You are a {result.dnaType} {TYPE_META[result.dnaType].emoji}
+                    You are a {result.dnaType}
                   </h1>
                   <p className="mt-2 text-xl text-stone-500">
                     {result.profile.title || TYPE_META[result.dnaType].subtitle}
@@ -339,7 +338,7 @@ export default function DNATestPage() {
 
                 <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                    <h3 className="font-semibold text-stone-900">💪 Strengths</h3>
+                    <h3 className="font-semibold text-stone-900">Strengths</h3>
                     <ul className="mt-3 space-y-2 text-sm text-stone-600">
                       {(result.profile.strengths ?? []).slice(0, 4).map((item) => (
                         <li key={item}>• {item}</li>
@@ -348,7 +347,7 @@ export default function DNATestPage() {
                   </div>
 
                   <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                    <h3 className="font-semibold text-stone-900">🎯 Best Roles</h3>
+                    <h3 className="font-semibold text-stone-900">Best Roles</h3>
                     <ul className="mt-3 space-y-2 text-sm text-stone-600">
                       {(result.profile.bestRoles ?? []).slice(0, 4).map((item) => (
                         <li key={item}>• {item}</li>
@@ -357,14 +356,14 @@ export default function DNATestPage() {
                   </div>
 
                   <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                    <h3 className="font-semibold text-stone-900">⚡ Compatible With</h3>
+                    <h3 className="font-semibold text-stone-900">Compatible With</h3>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {(result.profile.compatibleWith ?? []).slice(0, 2).map((type) => (
                         <span
                           key={type}
                           className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
                         >
-                          {TYPE_META[type].emoji} {TYPE_META[type].name}
+                          {TYPE_META[type].name}
                         </span>
                       ))}
                     </div>

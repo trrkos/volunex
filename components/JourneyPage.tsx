@@ -294,13 +294,6 @@ const EVENT_ICON: Record<string, { icon: React.ComponentType<{ size?: number; cl
   badge: { icon: Medal, color: 'bg-amber-100 text-amber-700' },
   certificate: { icon: ScrollText, color: 'bg-violet-100 text-violet-700' },
 };
-const EVENT_EMOJI: Record<string, string> = {
-  application: '📋',
-  hours: '⏱️',
-  badge: '🏅',
-  certificate: '📜',
-};
-
 const TimelineCard: React.FC<{ event: JourneyTimelineEvent; index: number }> = ({ event, index }) => {
   const isLeft = index % 2 === 0;
   const { icon: Icon, color } = EVENT_ICON[event.type] ?? EVENT_ICON.hours;
@@ -314,7 +307,6 @@ const TimelineCard: React.FC<{ event: JourneyTimelineEvent; index: number }> = (
       className={`flex items-start gap-4 ${isLeft ? 'md:flex-row' : 'md:flex-row-reverse'} flex-row`}
     >
       <div className={`w-10 h-10 rounded-full ${color} flex items-center justify-center shrink-0 z-10`}>
-        <span className="mr-1 text-sm">{EVENT_EMOJI[event.type] ?? '•'}</span>
         <Icon size={16} />
       </div>
       <div className="bg-white border border-stone-200 rounded-2xl p-4 flex-1 max-w-sm">
@@ -688,7 +680,7 @@ export const JourneyPage: React.FC = () => {
           scores: data.scores ?? {},
           profile: {
             title: data.profile?.title ?? data.dnaType,
-            emoji: data.profile?.emoji ?? '🧬',
+            emoji: data.profile?.emoji ?? '',
             description: data.profile?.description,
           },
         });
@@ -845,7 +837,7 @@ export const JourneyPage: React.FC = () => {
         )}
         {hasDNA === false && (
           <div className="bg-gradient-to-br from-violet-50 to-emerald-50 rounded-2xl border border-stone-200 p-8 text-center">
-            <h3 className="text-2xl font-serif text-stone-900 mb-2">🧬 Discover Your Volunteer DNA</h3>
+            <h3 className="text-2xl font-serif text-stone-900 mb-2">Discover Your Volunteer DNA</h3>
             <p className="text-sm text-stone-500 mb-5">
               Find out if you're a Leader, Creator, or Organizer
             </p>

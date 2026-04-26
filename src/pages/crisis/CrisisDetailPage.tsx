@@ -8,16 +8,6 @@ import { useCrisisSocket, type Crisis, type CrisisSeverity, type CrisisVolunteer
 import { useAppStore } from '../../../store';
 import { MAP_STYLES, DEFAULT_MAP_STYLE } from '../../../config/mapStyle';
 import { getAuthHeaders } from '../../../api';
-
-// ─── Severity label map ───────────────────────────────────────────────────────
-
-const SEVERITY_EMOJI: Record<CrisisSeverity, string> = {
-  CRITICAL: '🚨',
-  HIGH: '🔴',
-  MEDIUM: '🟠',
-  LOW: '🟡',
-};
-
 const SEVERITY_COLORS: Record<CrisisSeverity, string> = {
   CRITICAL: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30',
   HIGH: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/30',
@@ -291,7 +281,7 @@ export default function CrisisDetailPage() {
                 <div className="relative cursor-pointer" title={crisis.title}>
                   <span className="absolute inset-0 -m-2 rounded-full bg-red-500 opacity-20 animate-ping" />
                   <div className="w-8 h-8 rounded-full bg-red-600 border-3 border-white shadow-lg flex items-center justify-center text-white text-sm">
-                    🚨
+                    <AlertTriangle size={16} />
                   </div>
                 </div>
               </Marker>
@@ -343,7 +333,7 @@ export default function CrisisDetailPage() {
             <span
               className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${SEVERITY_COLORS[crisis.severity]}`}
             >
-              {SEVERITY_EMOJI[crisis.severity]} {crisis.severity}
+              {crisis.severity}
             </span>
             {isCritical && (
               <motion.span

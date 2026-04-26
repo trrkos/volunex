@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll } from 'framer-motion';
-import { Menu, X, LogOut, LayoutDashboard, User as UserIcon, Settings, Search, PlusCircle, FolderHeart, MessageCircle, ShieldCheck, Flag, Clock, Users, Inbox, ListChecks, ChevronDown, LayoutGrid, Sparkles, BarChart2, Trophy, Sun, Moon, Briefcase, CalendarDays } from 'lucide-react';
+import { Menu, X, LogOut, LayoutDashboard, User as UserIcon, Settings, Search, PlusCircle, FolderHeart, MessageCircle, ShieldCheck, Flag, Clock, Users, Inbox, ListChecks, ChevronDown, LayoutGrid, Sparkles, BarChart2, Trophy, Sun, Moon, Briefcase, CalendarDays, Dna } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { OrgMemberRole, UserRole } from '../../types';
 import { getHomePath, getMyAreaPath, getMyAreaLabelKey } from '../../config/roleAccess';
@@ -53,10 +53,7 @@ const CrisisBanner: React.FC = () => {
       role="alert"
       aria-live="assertive"
     >
-      <span className="flex items-center gap-2">
-        <span className="text-base">🚨</span>
-        Critical crisis nearby — volunteers needed
-      </span>
+      <span>Critical crisis nearby — volunteers needed</span>
       <div className="flex items-center gap-3 shrink-0">
         <Link
           to="/crisis"
@@ -254,7 +251,7 @@ export const Navbar: React.FC = () => {
               aria-current={location.pathname === '/stories' ? 'page' : undefined}
               className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${isScrolled || location.pathname !== '/' ? 'hover:bg-stone-100 text-stone-600' : 'hover:bg-white/10 text-stone-200'}`}
             >
-              📖 Stories
+              Stories
             </Link>
 
             <Link
@@ -387,7 +384,7 @@ export const Navbar: React.FC = () => {
                                 {t('nav.skillMarket', 'Skill Market')}
                               </Link>
                               <Link to="/crisis" onClick={() => setIsOrgWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
-                                <span className="shrink-0">🚨</span>
+                                <Flag size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
                                 {t('mission.title', 'Mission Control')}
                               </Link>
                             </motion.div>
@@ -447,11 +444,11 @@ export const Navbar: React.FC = () => {
                                 )}
                               </Link>
                               <Link to="/challenges" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
-                                <span className="shrink-0">🏆</span>
+                                <Trophy size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
                                 {t('nav.challenges', 'Challenges')}
                               </Link>
                               <Link to="/volunteer/dna" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
-                                <span className="shrink-0">🧬</span>
+                                <Dna size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
                                 {t('dna.title', 'My DNA')}
                               </Link>
                               <Link to="/marketplace" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
@@ -459,11 +456,11 @@ export const Navbar: React.FC = () => {
                                 {t('nav.skillMarket', 'Skill Market')}
                               </Link>
                               <Link to="/crisis" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
-                                <span className="shrink-0">🚨</span>
+                                <Flag size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
                                 {t('crisis.title', 'Crisis Response')}
                               </Link>
                               <Link to="/mentorship" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
-                                <span className="shrink-0">🤝</span>
+                                <Users size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
                                 {t('mentorship.title', 'Mentorship')}
                               </Link>
                               <Link to="/volunteer/calendar" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
@@ -591,7 +588,7 @@ export const Navbar: React.FC = () => {
               </Link>
 
               <Link to="/stories" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-between px-6 py-4 rounded-2xl hover:bg-stone-50 transition-colors">
-                <span className="text-lg font-serif text-stone-900">📖 Stories</span>
+                <span className="text-lg font-serif text-stone-900">Stories</span>
                 <span className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-400">→</span>
               </Link>
 
@@ -671,7 +668,7 @@ export const Navbar: React.FC = () => {
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (
                        <Link to="/challenges" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">
-                         <span>🏆</span> {t('nav.challenges', 'Challenges')}
+                         <Trophy size={18} /> {t('nav.challenges', 'Challenges')}
                        </Link>
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (
@@ -686,7 +683,7 @@ export const Navbar: React.FC = () => {
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (
                        <Link to="/mentorship" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">
-                         <span>🤝</span> {t('mentorship.title', 'Mentorship')}
+                         <Users size={18} /> {t('mentorship.title', 'Mentorship')}
                        </Link>
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, Users, Clock, ChevronDown, ChevronUp, Share2, CheckCircle2, Loader2 } from 'lucide-react';
+import { Trophy, Users, Clock, ChevronDown, ChevronUp, Share2, CheckCircle2, Loader2, Flame, Flag } from 'lucide-react';
 import { PageContainer } from '../../../components/ui/Layouts';
 import { Button } from '../../../components/ui';
 import { getAuthHeaders } from '../../../api';
@@ -163,9 +163,9 @@ const ChallengeCard: React.FC<{
       <div className="p-5">
         {/* Header row */}
         <div className="flex items-start gap-4">
-          <div className={`text-4xl shrink-0 w-14 h-14 flex items-center justify-center rounded-xl
+          <div className={`shrink-0 w-14 h-14 flex items-center justify-center rounded-xl
             ${critical ? 'bg-amber-50 dark:bg-amber-900/20' : 'bg-stone-50 dark:bg-gray-700'}`}>
-            {c.emoji}
+            <Trophy size={26} className={critical ? 'text-amber-600 dark:text-amber-400' : 'text-stone-500 dark:text-gray-300'} />
           </div>
 
           <div className="flex-1 min-w-0">
@@ -173,7 +173,7 @@ const ChallengeCard: React.FC<{
               <h3 className="font-serif text-lg text-stone-900 dark:text-gray-100 leading-tight">{c.title}</h3>
               {critical && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wider">
-                  🔥 Горящий
+                  <Flame size={12} /> Срочно
                 </span>
               )}
               {c.userCompleted && (
@@ -281,7 +281,7 @@ const ChallengeCard: React.FC<{
                   <button
                     type="button"
                     onClick={() => {
-                      const text = `Участвую в челлендже «${c.title}» и уже выполнил на ${Math.round(pct)}%! 🏆`;
+                      const text = `Участвую в челлендже «${c.title}» и уже выполнил на ${Math.round(pct)}%!`;
                       if (navigator.share) {
                         navigator.share({ text }).catch(() => {});
                       } else {
@@ -308,7 +308,7 @@ const ChallengeCard: React.FC<{
                   <div className="space-y-2">
                     {detail.leaderboard.slice(0, 10).map((entry) => {
                       const epct = c.goalValue > 0 ? Math.min(100, (entry.progress / c.goalValue) * 100) : 0;
-                      const medal = entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : null;
+                      const medal = entry.rank <= 3 ? `Топ ${entry.rank}` : null;
                       return (
                         <div key={entry.userId} className="flex items-center gap-3">
                           <span className="w-7 text-center text-xs font-bold text-stone-400 dark:text-gray-500 shrink-0">
@@ -417,7 +417,7 @@ export default function ChallengesPage() {
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="mb-10">
         <p className="text-xs font-bold uppercase tracking-widest text-stone-400 dark:text-gray-500 mb-2">Gamification</p>
         <h1 className="text-5xl font-serif text-stone-900 dark:text-gray-100 leading-none tracking-tight mb-3">
-          Volunteer Challenges 🏆
+          Volunteer Challenges
         </h1>
         <p className="text-stone-500 dark:text-gray-400 font-light text-lg max-w-lg leading-relaxed">
           Участвуйте в вызовах, зарабатывайте бейджи и соревнуйтесь с другими волонтёрами.
@@ -459,8 +459,8 @@ export default function ChallengesPage() {
           animate={{ opacity: 1 }}
           className="flex flex-col items-center justify-center py-24 text-center"
         >
-          <div className="text-6xl mb-4">
-            {tab === 'active' ? '🏁' : tab === 'completed' ? '🏆' : '⏳'}
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-stone-100 text-stone-500 dark:bg-gray-800 dark:text-gray-300">
+            {tab === 'active' ? <Flag size={30} /> : tab === 'completed' ? <Trophy size={30} /> : <Clock size={30} />}
           </div>
           <h3 className="text-xl font-serif text-stone-700 dark:text-gray-200 mb-2">
             {tab === 'active' ? 'Нет активных вызовов' : tab === 'completed' ? 'Вы ещё не завершили ни одного вызова' : 'Нет предстоящих вызовов'}

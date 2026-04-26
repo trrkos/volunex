@@ -92,11 +92,11 @@ interface MyMentorship {
 // ─── DNA badge label ─────────────────────────────────────────────────────────
 
 const DNA_LABELS: Record<string, string> = {
-  LEADER: '👑 Лидер',
-  EXECUTOR: '⚡ Исполнитель',
-  CREATOR: '🎨 Создатель',
-  ORGANIZER: '📋 Организатор',
-  MEDIATOR: '🤝 Медиатор',
+  LEADER: 'Лидер',
+  EXECUTOR: 'Исполнитель',
+  CREATOR: 'Создатель',
+  ORGANIZER: 'Организатор',
+  MEDIATOR: 'Медиатор',
 };
 
 function DnaBadge({ type }: { type: string }) {
@@ -330,7 +330,7 @@ function BecomeMentorCard({ onSubmit, submitting }: { onSubmit: (bio: string) =>
   return (
     <div className="bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl p-6 space-y-4">
       <div className="flex items-start gap-4">
-        <span className="text-3xl">🌟</span>
+        <Star size={28} className="text-amber-500 shrink-0" />
         <div>
           <h3 className="font-semibold text-stone-900 dark:text-white">Станьте ментором</h3>
           <p className="text-sm text-stone-600 dark:text-gray-300 mt-1">
@@ -483,7 +483,7 @@ export function MentorshipPage() {
         className="mb-10"
       >
         <h1 className="text-3xl font-serif font-semibold text-stone-900 dark:text-white">
-          Найдите наставника 🤝
+          Найдите наставника
         </h1>
         <p className="mt-2 text-stone-500 dark:text-gray-400 max-w-xl">
           Опытные волонтёры помогут вам расти и находить смысл в каждом деле.

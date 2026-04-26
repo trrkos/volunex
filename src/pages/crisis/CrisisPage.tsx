@@ -13,7 +13,7 @@ const SEVERITY_CONFIG: Record<
 > = {
   CRITICAL: {
     label: 'CRITICAL',
-    emoji: '🚨',
+    emoji: '',
     bg: 'bg-red-100 dark:bg-red-900/30',
     text: 'text-red-700 dark:text-red-400',
     border: 'border-red-300 dark:border-red-700',
@@ -21,7 +21,7 @@ const SEVERITY_CONFIG: Record<
   },
   HIGH: {
     label: 'HIGH',
-    emoji: '🔴',
+    emoji: '',
     bg: 'bg-orange-100 dark:bg-orange-900/30',
     text: 'text-orange-700 dark:text-orange-400',
     border: 'border-orange-300 dark:border-orange-700',
@@ -29,7 +29,7 @@ const SEVERITY_CONFIG: Record<
   },
   MEDIUM: {
     label: 'MEDIUM',
-    emoji: '🟠',
+    emoji: '',
     bg: 'bg-yellow-100 dark:bg-yellow-900/30',
     text: 'text-yellow-700 dark:text-yellow-500',
     border: 'border-yellow-300 dark:border-yellow-700',
@@ -37,7 +37,7 @@ const SEVERITY_CONFIG: Record<
   },
   LOW: {
     label: 'LOW',
-    emoji: '🟡',
+    emoji: '',
     bg: 'bg-green-100 dark:bg-green-900/30',
     text: 'text-green-700 dark:text-green-400',
     border: 'border-green-300 dark:border-green-700',
@@ -183,7 +183,6 @@ const CrisisCard: React.FC<CrisisCardProps> = ({ crisis, userLocation }) => {
         <span
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${cfg.bg} ${cfg.text}`}
         >
-          <span>{cfg.emoji}</span>
           {cfg.label}
         </span>
         <span className="text-xs text-stone-400 dark:text-gray-500 flex items-center gap-1 shrink-0">
@@ -315,7 +314,7 @@ export default function CrisisPage() {
         <div className="mb-6">
           <div className="flex items-center gap-3 mb-1 flex-wrap">
             <h1 className="text-3xl font-serif font-bold text-stone-900 dark:text-gray-100">
-              Crisis Response 🚨
+              Crisis Response
             </h1>
             {hasCritical && (
               <motion.span
@@ -352,7 +351,7 @@ export default function CrisisPage() {
                   : 'bg-white dark:bg-gray-800 text-stone-600 dark:text-gray-300 border border-stone-200 dark:border-gray-700 hover:border-stone-300 dark:hover:border-gray-600'
               }`}
             >
-              {t === 'all' ? 'All Crises' : '📍 Near Me'}
+              {t === 'all' ? 'All Crises' : 'Near Me'}
             </button>
           ))}
         </div>
@@ -373,8 +372,8 @@ export default function CrisisPage() {
                 className="text-center py-20 text-stone-400 dark:text-gray-500"
               >
                 {tab === 'near'
-                  ? '🌍 No active crises within 50 km of your location'
-                  : '✅ No active crises right now'}
+                  ? 'No active crises within 50 km of your location'
+                  : 'No active crises right now'}
               </motion.div>
             )}
           </AnimatePresence>
