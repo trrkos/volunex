@@ -5,11 +5,10 @@ import { PageContainer } from './ui/Layouts';
 import { Calendar, MapPin, Image as ImageIcon, Sparkles, ArrowRight, Layers, Users, AlignLeft, ChevronDown, ChevronUp, Plus, GripVertical, Trash2, Eye, EyeOff, Lock, AlertTriangle, Info, ExternalLink, X as XIcon, Clock, BarChart3, Lightbulb, Star, Loader2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../store';
-import { FormField, FormSchema, Opportunity, OpportunityType } from '../types';
+import { FormField, Opportunity, OpportunityType } from '../types';
 import { Button, FormError, SelectField, TextAreaField, TextField, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { parseFormError } from '../hooks/useFormError';
-import { getAuthToken } from '../api/client';
 import {
   TagSuggestionPanel,
   fetchTagSuggestions,
@@ -35,13 +34,12 @@ interface DuplicateCheckResult {
 
 async function checkDuplicate(title: string, description: string): Promise<DuplicateCheckResult> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
   const res = await fetch(`${baseUrl}/opportunities/check-duplicate`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    credentials: 'include',
     body: JSON.stringify({ title, description }),
     signal: AbortSignal.timeout(6000),
   });
@@ -237,13 +235,12 @@ async function fetchTimingSuggestions(
   targetVolunteers: number,
 ): Promise<TimingSuggestResult> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
   const res = await fetch(`${baseUrl}/scheduling/suggest-timing`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    credentials: 'include',
     body: JSON.stringify({
       category,
       city: city || undefined,
@@ -762,7 +759,7 @@ export const CreateEventPage = () => {
     const [lat, setLat] = useState(existing?.geo ? String(existing.geo.lat) : '');
     const [lng, setLng] = useState(existing?.geo ? String(existing.geo.lng) : '');
     const [formErrors, setFormErrors] = useState<{ field?: string; message: string }[]>([]);
-    const [targetVolunteers, setTargetVolunteers] = useState(20);
+    const [targetVolunteers] = useState(20);
 
     // --- Application Form Builder ---
     const [customFields, setCustomFields] = useState<FormField[]>(

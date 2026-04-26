@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertTriangle, X } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
-import { getAuthToken } from '../../../api/client';
 
 // ─── Types (mirrored from useCrisisSocket to avoid circular deps) ─────────────
 
@@ -175,15 +174,11 @@ export const CrisisAlert: React.FC = () => {
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    const token = getAuthToken();
-    if (!token) return; // Only connect for authenticated users
-
     const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
     const uri = base || 'http://localhost:3000';
 
     const socket = io(`${uri}/crisis`, {
-      auth: { token },
-      extraHeaders: { Authorization: `Bearer ${token}` },
+      withCredentials: true,
       reconnection: true,
       reconnectionDelay: 2000,
       reconnectionDelayMax: 30000,

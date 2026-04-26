@@ -7,13 +7,16 @@ import { EventBusService } from '../../common/event-bus/event-bus.service';
 import { MlService } from '../ml/ml.service';
 import { BadgesService } from '../badges/badges.service';
 import { StreakService } from '../../streak/streak.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CalendarService } from '../calendar/calendar.service';
+import { ChallengesService } from '../challenges/challenges.service';
 import { ApplicationMethod } from '@prisma/client';
 
 describe('ApplicationsService', () => {
   let service: ApplicationsService;
   let prisma: {
     opportunity: { findUnique: jest.Mock };
-    application: { findUnique: jest.Mock; create: jest.Mock; update: jest.Mock };
+    application: { findUnique: jest.Mock; create: jest.Mock; update: jest.Mock; count: jest.Mock };
     conversation: { create: jest.Mock; findUnique: jest.Mock };
     orgMember: { findUnique: jest.Mock };
     $transaction: jest.Mock;
@@ -63,6 +66,7 @@ describe('ApplicationsService', () => {
     const applicationFindUnique = jest.fn();
     const applicationCreate = jest.fn();
     const applicationUpdate = jest.fn();
+    const applicationCount = jest.fn().mockResolvedValue(0);
     const conversationCreate = jest.fn();
     const conversationFindUnique = jest.fn();
     const orgMemberFindUnique = jest.fn();
@@ -92,6 +96,7 @@ describe('ApplicationsService', () => {
               findUnique: applicationFindUnique,
               create: applicationCreate,
               update: applicationUpdate,
+              count: applicationCount,
             },
             conversation: {
               create: conversationCreate,
@@ -116,6 +121,25 @@ describe('ApplicationsService', () => {
         {
           provide: StreakService,
           useValue: { recordActivity: jest.fn().mockResolvedValue(undefined) },
+        },
+        {
+          provide: NotificationsService,
+          useValue: {
+            sendWaitlistConfirmation: jest.fn().mockResolvedValue(undefined),
+            sendWaitlistPromotion: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: CalendarService,
+          useValue: {
+            checkConflict: jest.fn().mockResolvedValue({ hasConflict: false }),
+          },
+        },
+        {
+          provide: ChallengesService,
+          useValue: {
+            updateProgress: jest.fn().mockResolvedValue(undefined),
+          },
         },
       ],
     }).compile();

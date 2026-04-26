@@ -1,12 +1,12 @@
 import { Controller, Post, Body, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { AssistantService } from './assistant.service';
 import { AssistantChatDto } from './dto/chat.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser, JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 
 @ApiTags('assistant')
-@ApiBearerAuth('access-token')
+@ApiCookieAuth('access-token')
 @UseGuards(JwtAuthGuard)
 @Controller('assistant')
 export class AssistantController {

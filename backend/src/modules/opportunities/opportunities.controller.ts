@@ -12,7 +12,7 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { IsString, MaxLength } from 'class-validator';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
@@ -49,7 +49,7 @@ export class OpportunitiesController {
   @UseGuards(OptionalJwtGuard)
   @ApiOperation({ summary: 'List opportunities (optional auth)' })
   @ApiResponse({ status: 200, description: 'Success' })
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   list(
     @Query() query: ListOpportunitiesQueryDto,
     @CurrentUser() user: JwtPayloadUser | null,
@@ -77,7 +77,7 @@ export class OpportunitiesController {
       'Falls back to PostgreSQL ILIKE when ML service is unavailable.',
   })
   @ApiResponse({ status: 200, description: 'Search results sorted by score desc' })
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   async semanticSearch(
     @Body() dto: SemanticSearchDto,
     @CurrentUser() user: JwtPayloadUser | null,
@@ -131,7 +131,7 @@ export class OpportunitiesController {
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @ApiOperation({ summary: 'Natural language search (alias for /search/semantic)' })
   @ApiResponse({ status: 200, description: 'Search results sorted by score desc' })
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   async naturalSearch(
     @Body() dto: SemanticSearchDto,
     @CurrentUser() user: JwtPayloadUser | null,
@@ -149,7 +149,7 @@ export class OpportunitiesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'AI tag suggestions for opportunity (organizer/admin)' })
   @ApiResponse({ status: 200, description: 'Tag suggestions from ML service' })
   @ApiResponse({ status: 503, description: 'ML service unavailable' })
@@ -189,7 +189,7 @@ export class OpportunitiesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Check for duplicate opportunities (organizer/admin)' })
   @ApiResponse({ status: 200, description: 'Similarity results' })
   @ApiResponse({ status: 503, description: 'ML service unavailable' })
@@ -215,7 +215,7 @@ export class OpportunitiesController {
   @ApiOperation({ summary: 'Get opportunity by ID' })
   @ApiResponse({ status: 200, description: 'Success' })
   @ApiResponse({ status: 404, description: 'Not found' })
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   getById(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayloadUser | null,
@@ -227,7 +227,7 @@ export class OpportunitiesController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ORGANIZER)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Create opportunity (organizer only)' })
   @ApiResponse({ status: 201, description: 'Success' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -237,7 +237,7 @@ export class OpportunitiesController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Update opportunity' })
   @ApiResponse({ status: 200, description: 'Success' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })

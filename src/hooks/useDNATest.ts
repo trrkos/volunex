@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getAuthHeaders } from '../../api';
 
 export type DNAType = 'LEADER' | 'EXECUTOR' | 'CREATOR' | 'ORGANIZER' | 'MEDIATOR';
 
@@ -108,10 +109,10 @@ function mergeProfile(type: DNAType, profile: Partial<DNAProfile> | undefined): 
 
 async function apiGet<T>(path: string): Promise<T> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').toString().replace(/\/+$/, '');
-  const token = localStorage.getItem('volunex_access_token') ?? '';
 
   const response = await fetch(`${baseUrl}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    headers: getAuthHeaders(),
+    credentials: 'include',
   });
 
   if (!response.ok) {
@@ -123,14 +124,11 @@ async function apiGet<T>(path: string): Promise<T> {
 
 async function apiPost<T>(path: string, body: unknown): Promise<T> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').toString().replace(/\/+$/, '');
-  const token = localStorage.getItem('volunex_access_token') ?? '';
 
   const response = await fetch(`${baseUrl}${path}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    credentials: 'include',
     body: JSON.stringify(body),
   });
 

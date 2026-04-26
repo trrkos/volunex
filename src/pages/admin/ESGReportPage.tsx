@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button, TextField, toast } from '../../../components/ui';
-import { getAuthToken } from '../../../api/client';
 
 type CompanyOption = { id: string; name: string; slug: string };
 
@@ -127,13 +126,12 @@ export const ESGReportPage: React.FC = () => {
     () => (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, ''),
     [],
   );
-  const token = useMemo(() => getAuthToken(), []);
 
   useEffect(() => {
-    if (!ESG_ENABLED || !baseUrl || !token) return;
+    if (!ESG_ENABLED || !baseUrl) return;
     const controller = new AbortController();
     fetch(`${baseUrl}/admin/companies`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
       signal: controller.signal,
     })
       .then((res) => (res.ok ? res.json() : []))
@@ -145,14 +143,14 @@ export const ESGReportPage: React.FC = () => {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [baseUrl, token]);
+  }, [baseUrl]);
 
   useEffect(() => {
-    if (!ESG_ENABLED || !companyId || !baseUrl || !token) return;
+    if (!ESG_ENABLED || !companyId || !baseUrl) return;
     const controller = new AbortController();
     setLoadingPreview(true);
     fetch(`${baseUrl}/admin/esg/data?companyId=${encodeURIComponent(companyId)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
       signal: controller.signal,
     })
       .then(async (res) => {
@@ -170,18 +168,18 @@ export const ESGReportPage: React.FC = () => {
         if (!controller.signal.aborted) setLoadingPreview(false);
       });
     return () => controller.abort();
-  }, [baseUrl, companyId, from, to, token]);
+  }, [baseUrl, companyId, from, to]);
 
   const downloadPdf = async () => {
-    if (!baseUrl || !token || !companyId) return;
+    if (!baseUrl || !companyId) return;
     setLoadingPdf(true);
     try {
       const res = await fetch(`${baseUrl}/admin/esg/report/pdf`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
+        credentials: 'include',
         body: JSON.stringify({
           companyId,
           from,
@@ -210,15 +208,15 @@ export const ESGReportPage: React.FC = () => {
   };
 
   const sendByEmail = async () => {
-    if (!baseUrl || !token || !companyId || !recipientEmail.trim()) return;
+    if (!baseUrl || !companyId || !recipientEmail.trim()) return;
     setSendingEmail(true);
     try {
       const res = await fetch(`${baseUrl}/admin/esg/report/email`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
+        credentials: 'include',
         body: JSON.stringify({
           companyId,
           from,
@@ -242,12 +240,12 @@ export const ESGReportPage: React.FC = () => {
   };
 
   const exportCsv = async () => {
-    if (!baseUrl || !token) return;
+    if (!baseUrl) return;
     try {
       const params = new URLSearchParams({ from, to });
       if (companyId) params.set('companyId', companyId);
       const res = await fetch(`${baseUrl}/admin/export/hours?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
       });
       if (!res.ok) {
         const payload = await res.json().catch(() => ({}));

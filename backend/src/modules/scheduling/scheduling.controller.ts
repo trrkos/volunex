@@ -1,5 +1,5 @@
 import { Body, Controller, Post, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -11,7 +11,7 @@ import { SuggestTimingDto } from './dto/suggest-timing.dto';
 @ApiTags('scheduling')
 @Controller('scheduling')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@ApiBearerAuth('access-token')
+@ApiCookieAuth('access-token')
 export class SchedulingController {
   constructor(private readonly scheduling: SchedulingService) {}
 

@@ -96,6 +96,9 @@ describe('AuthService', () => {
       (prisma.user.create as jest.Mock).mockResolvedValue(createdUser);
       (prisma.refreshToken.create as jest.Mock).mockResolvedValue({ id: 'rt-1' });
       (prisma.user.update as jest.Mock).mockResolvedValue(createdUser);
+      (bcrypt.hash as jest.Mock)
+        .mockResolvedValueOnce('hashed_password')
+        .mockResolvedValueOnce('hashed_refresh_token');
 
       const result = await service.register({
         email: 'new@test.local',
@@ -104,7 +107,10 @@ describe('AuthService', () => {
         role: UserRole.VOLUNTEER,
       });
 
-      expect(bcrypt.hash).toHaveBeenCalledWith('password123', 10);
+      expect(bcrypt.hash).toHaveBeenCalledTimes(2);
+      expect(bcrypt.hash).toHaveBeenNthCalledWith(1, 'password123', 12);
+      expect(result.refreshToken).toMatch(/^[a-f0-9]{64}$/);
+      expect(bcrypt.hash).toHaveBeenNthCalledWith(2, result.refreshToken, 12);
       expect(prisma.user.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -114,6 +120,12 @@ describe('AuthService', () => {
             status: UserStatus.ACTIVE,
             passwordHash: 'hashed_password',
           }),
+        }),
+      );
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: createdUser.id },
+          data: { refreshTokenHash: 'hashed_refresh_token' },
         }),
       );
       expect(result.accessToken).toBe('mock_token');

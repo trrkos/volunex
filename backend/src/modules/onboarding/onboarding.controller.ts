@@ -1,5 +1,5 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OnboardingService } from './onboarding.service';
@@ -12,7 +12,7 @@ export class OnboardingController {
 
   @Post('complete')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Mark user as onboarded and save preferences' })
   async complete(
     @CurrentUser() user: JwtPayloadUser,

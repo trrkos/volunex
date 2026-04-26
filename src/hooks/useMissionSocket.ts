@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { getAuthToken } from '../../api/client';
 
 export type DNAType = 'LEADER' | 'EXECUTOR' | 'CREATOR' | 'ORGANIZER' | 'MEDIATOR';
 export type TaskStatus = 'PENDING' | 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED';
@@ -80,12 +79,11 @@ export function useMissionSocket(missionId: string | undefined): UseMissionSocke
   useEffect(() => {
     if (!missionId) return;
 
-    const token = getAuthToken();
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
     const uri = baseUrl || 'http://localhost:3000';
 
     const socket = io(`${uri}/mission`, {
-      auth: { token },
+      withCredentials: true,
       transports: ['websocket'],
       reconnection: true,
       reconnectionAttempts: 10,

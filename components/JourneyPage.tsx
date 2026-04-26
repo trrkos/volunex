@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { PageContainer } from './ui/Layouts';
 import { Button } from './ui';
 import { useAppStore } from '../store';
-import { getApiClient } from '../api';
+import { getApiClient, getAuthHeaders } from '../api';
 import { SkillGraph, useSkillGraph } from './skills/SkillGraph';
 import type {
   ActivityForecast,
@@ -672,7 +672,8 @@ export const JourneyPage: React.FC = () => {
     if (!userId) return;
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').toString().replace(/\/+$/, '');
     fetch(`${baseUrl}/dna/my-profile`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('volunex_access_token') ?? ''}` },
+      headers: getAuthHeaders(),
+      credentials: 'include',
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {

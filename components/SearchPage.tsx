@@ -4,7 +4,6 @@ import { Search, Sparkles, ArrowRight, MapPin, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PageContainer } from './ui/Layouts';
 import { Button } from './ui';
-import { getAuthToken } from '../api/client';
 
 interface SearchResult {
   opportunityId: string;
@@ -36,13 +35,12 @@ export const SearchPage: React.FC = () => {
     setError(null);
     try {
       const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-      const token = getAuthToken();
       const res = await fetch(`${baseUrl}/opportunities/search`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        credentials: 'include',
         body: JSON.stringify({ query: q, topN: 12 }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { getAuthHeaders } from '../../../api';
 
 interface DNABadge {
   type: string;
@@ -33,9 +34,8 @@ export const DNAResult: React.FC<DNAResultProps> = ({ userId, size = 'md' }) => 
     let cancelled = false;
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').toString().replace(/\/+$/, '');
     fetch(`${baseUrl}/dna/profile/${userId}`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('volunex_access_token') ?? ''}`,
-      },
+      headers: getAuthHeaders(),
+      credentials: 'include',
     })
       .then((r) => {
         if (!r.ok) return null;

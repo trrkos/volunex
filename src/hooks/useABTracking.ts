@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from 'react';
-import { getAuthToken } from '../../api/client';
 
 function getSessionId(): string {
   const KEY = 'ab_session_id';
@@ -18,15 +17,13 @@ function fireAndForget(
   metadata?: Record<string, unknown>,
 ): void {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
-  if (!token) return;
 
   fetch(`${baseUrl}/ab-test/track`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
     },
+    credentials: 'include',
     body: JSON.stringify({ eventType, opportunityId, sessionId, metadata }),
   }).catch(() => {});
 }

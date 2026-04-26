@@ -38,11 +38,8 @@ export class RealtimeAnalyticsGateway
   }
 
   handleConnection(client: Socket) {
-    // Note: Since this is a simple setup, JWT auth guard handles the HTTP upgrade,
-    // but for websockets it's safer to check token manually or trust the middleware.
-    // In many NestJS apps, guards are applied to handlers. To reject unauthorized on connect,
-    // we could parse client.handshake.auth.token. For simplicity and following prompt,
-    // we assume the namespace handles authorized admins.
+    // Note: Socket auth should rely on the same cookie-only session as HTTP routes.
+    // This namespace currently trusts upstream middleware/request user when present.
     const user = client.data?.user || (client.request as any).user;
     if (user && user.role !== 'ADMIN') {
        client.disconnect();

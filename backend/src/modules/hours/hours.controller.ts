@@ -1,5 +1,5 @@
 import { Body, Controller, Get, NotFoundException, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -21,7 +21,7 @@ export class HoursController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Add hour entry' })
   @ApiResponse({ status: 201, description: 'Success' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -31,7 +31,7 @@ export class HoursController {
 
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Set hour entry status (approve/reject)' })
   @ApiResponse({ status: 200, description: 'Success' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -45,7 +45,7 @@ export class HoursController {
 
   @Get()
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'List hour entries' })
   @ApiResponse({ status: 200, description: 'Success' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -64,7 +64,7 @@ export class CertificatesController {
 
   @Post('generate')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Generate certificate' })
   @ApiResponse({ status: 201, description: 'Success' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -74,7 +74,7 @@ export class CertificatesController {
 
   @Get()
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'List certificates for current user' })
   @ApiResponse({ status: 200, description: 'Success' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -94,7 +94,7 @@ export class CertificatesController {
 
   @Get(':id/pdf')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Download certificate as PDF' })
   @ApiResponse({ status: 200, description: 'PDF file' })
   @ApiResponse({ status: 404, description: 'Not found' })

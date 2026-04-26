@@ -6,7 +6,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -32,7 +32,7 @@ export class MarketplaceController {
   @Post('offers')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('VOLUNTEER')
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Create a skill offer (VOLUNTEER only)' })
   createOffer(
     @CurrentUser() user: JwtPayloadUser,
@@ -50,7 +50,7 @@ export class MarketplaceController {
   @Post('requests')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ORGANIZER')
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Create a skill request (ORGANIZER only)' })
   createRequest(
     @CurrentUser() user: JwtPayloadUser,
@@ -61,7 +61,7 @@ export class MarketplaceController {
 
   @Post('match')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Match a volunteer offer to an NGO request' })
   match(@Body() dto: MatchDto) {
     return this.marketplace.matchOfferToRequest(dto.offerId, dto.requestId);

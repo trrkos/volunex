@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAppStore } from '../../store';
-import { getAuthToken } from '../../api/client';
 
 export const useRealtimeAdminAnalytics = () => {
   const [connectionStatus, setConnectionStatus] = useState<'LIVE' | 'Reconnecting...' | 'Offline'>('Offline');
@@ -20,13 +19,11 @@ export const useRealtimeAdminAnalytics = () => {
     let attempt = 0;
     
     const connect = () => {
-      const token = getAuthToken();
       const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
       const uri = baseUrl || 'http://localhost:3000';
       
       const socket = io(`${uri}/admin-analytics`, {
-        auth: { token },
-        extraHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+        withCredentials: true,
         reconnection: false, // We handle exponential backoff manually
       });
 

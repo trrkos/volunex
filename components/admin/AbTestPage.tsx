@@ -25,7 +25,6 @@ import {
   Target,
 } from 'lucide-react';
 import { Button } from '../ui';
-import { getAuthToken } from '../../api/client';
 
 interface VariantStats {
   users: number;
@@ -65,9 +64,8 @@ interface ABStats {
 
 async function fetchABStats(from: string, to: string): Promise<ABStats> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
   const res = await fetch(`${baseUrl}/ab-test/stats?from=${from}&to=${to}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: 'include',
   });
   if (!res.ok) throw new Error(`Error ${res.status}`);
   return res.json();
@@ -75,20 +73,18 @@ async function fetchABStats(from: string, to: string): Promise<ABStats> {
 
 async function declareWinner(algorithm: string): Promise<void> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
   const res = await fetch(`${baseUrl}/admin/settings`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    credentials: 'include',
     body: JSON.stringify({ recommendationAlgorithm: algorithm }),
   });
   if (!res.ok) throw new Error(`Error ${res.status}`);
 }
 
 const fmt = (v: number) => `${(v * 100).toFixed(1)}%`;
-const fmtInt = (v: number) => String(Math.round(v));
 
 function formatDateInput(d: Date): string {
   return d.toISOString().slice(0, 10);

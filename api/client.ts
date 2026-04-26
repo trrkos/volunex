@@ -203,86 +203,63 @@ export interface ApiClient {
   getSkillGraph: (userId?: string) => Promise<SkillGraphResponse>;
 }
 
-// Текущая схема: JWT в localStorage + Authorization header — CSRF не требуется. При переходе на httpOnly cookie см. deploy/SECURITY-CHECKLIST.md (п. CSRF).
-const AUTH_TOKEN_KEY = 'volunex_access_token';
-const REFRESH_TOKEN_KEY = 'volunex_refresh_token';
-let authToken: string | null = null;
+// Cookie-only auth: JWT lives in HttpOnly cookies; legacy browser token keys are only cleared below.
+export const AUTH_TOKEN_KEY = 'volunex_access_token';
+export const REFRESH_TOKEN_KEY = 'volunex_refresh_token';
 let onUnauthorizedCb: (() => void) | null = null;
 
-function getStoredToken(): string | null {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
-  } catch {
-    return null;
-  }
-}
-
-function setStoredToken(t: string | null): void {
+function removeLegacyStoredTokens(): void {
   try {
     if (typeof localStorage !== 'undefined') {
-      if (t) localStorage.setItem(AUTH_TOKEN_KEY, t);
-      else localStorage.removeItem(AUTH_TOKEN_KEY);
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('refresh_token');
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(AUTH_TOKEN_KEY);
+      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+      sessionStorage.removeItem('auth_token');
+      sessionStorage.removeItem('refresh_token');
     }
   } catch {
-    // ignore
-  }
-}
-
-function setStoredRefreshToken(t: string | null): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      if (t) localStorage.setItem(REFRESH_TOKEN_KEY, t);
-      else localStorage.removeItem(REFRESH_TOKEN_KEY);
-    }
-  } catch {
-    // ignore
+    // ignore storage access errors
   }
 }
 
 export function getStoredRefreshToken(): string | null {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage.getItem(REFRESH_TOKEN_KEY) : null;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
-export function setAuthToken(t: string | null): void {
-  authToken = t;
-  setStoredToken(t);
+export function setAuthToken(_token: string | null): void {
+  removeLegacyStoredTokens();
 }
 
-export function setRefreshToken(t: string | null): void {
-  setStoredRefreshToken(t);
+export function setRefreshToken(_token: string | null): void {
+  removeLegacyStoredTokens();
 }
 
 export function clearAuthToken(): void {
-  setAuthToken(null);
-  setStoredRefreshToken(null);
+  removeLegacyStoredTokens();
 }
 
 /** Returns current access token for authenticated API calls (e.g. export download). */
 export function getAuthToken(): string | null {
-  return authToken !== null ? authToken : getStoredToken();
+  return null;
+}
+
+export function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
+  return { ...extraHeaders };
 }
 
 /** Вызывает POST /auth/logout для инвалидации refresh-токена на сервере, затем очищает токены локально. Не бросает ошибку при падении запроса. */
 export async function logoutFromServer(): Promise<void> {
-  const refreshToken = getStoredRefreshToken();
-  const accessToken =
-    typeof localStorage !== 'undefined' ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
   try {
-    if (refreshToken && accessToken) {
-      const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-      await fetch(`${baseUrl}/auth/logout`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({ refreshToken }),
-      });
-    }
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    await fetch(`${baseUrl}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    });
   } catch (e) {
     console.warn('Logout API call failed:', e);
   }
@@ -304,11 +281,9 @@ export async function fetchOrganizerStats(): Promise<{
   }>;
 }> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
-  if (!token) return { opportunities: [] };
   const res = await fetch(`${baseUrl}/analytics/organizer`, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
   });
   if (res.status === 401) onUnauthorizedCb?.();
   if (!res.ok) throw new ApiError('Failed to load stats', 'NETWORK', { status: res.status });
@@ -340,12 +315,10 @@ export async function fetchOrganizerFunnel(
   opportunityId?: string
 ): Promise<{ opportunities: OrganizerFunnelOpportunity[] }> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
-  if (!token) return { opportunities: [] };
   const qs = opportunityId ? `?opportunityId=${encodeURIComponent(opportunityId)}` : '';
   const res = await fetch(`${baseUrl}/analytics/organizer/funnel${qs}`, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
   });
   if (res.status === 401) onUnauthorizedCb?.();
   if (!res.ok) throw new ApiError('Failed to load funnel', 'NETWORK', { status: res.status });
@@ -361,11 +334,9 @@ export interface MlSettings {
 /** HTTP only: GET /admin/ml-settings. Returns ML recommender weights (defaults if not set). */
 export async function fetchMlSettings(): Promise<MlSettings> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
-  if (!token) return { bertWeight: 0.4, cfWeight: 0.4, rulesWeight: 0.2 };
   const res = await fetch(`${baseUrl}/admin/ml-settings`, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
   });
   if (res.status === 401) onUnauthorizedCb?.();
   if (!res.ok) throw new ApiError('Failed to load ML settings', 'NETWORK', { status: res.status });
@@ -375,11 +346,10 @@ export async function fetchMlSettings(): Promise<MlSettings> {
 /** HTTP only: POST /admin/ml-settings. Weights must sum to 1.0. */
 export async function updateMlSettings(settings: MlSettings): Promise<void> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
-  if (!token) throw new ApiError('Unauthorized', 'UNAUTHORIZED', { status: 401 });
   const res = await fetch(`${baseUrl}/admin/ml-settings`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify(settings),
   });
   if (res.status === 401) onUnauthorizedCb?.();
@@ -397,11 +367,9 @@ export async function updateMlSettings(settings: MlSettings): Promise<void> {
 /** HTTP only: GET /organizations/my/members. Returns org members and user stubs for the current user's organization. */
 export async function fetchMyOrgMembers(): Promise<{ members: import('../types').OrgMember[]; users: User[] }> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
-  if (!token) return { members: [], users: [] };
   const res = await fetch(`${baseUrl}/organizations/my/members`, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
   });
   if (res.status === 401) {
     onUnauthorizedCb?.();
@@ -516,10 +484,15 @@ function mapBackendUser(u: unknown): User {
   return { ...user, avatar: user.avatar ?? '' };
 }
 
+function normalizeOpportunityResult(value: unknown): CreateOpportunityResult {
+  if (value && typeof value === 'object' && 'opportunity' in value) {
+    return value as CreateOpportunityResult;
+  }
+  return { opportunity: value as CreateOpportunityResult['opportunity'] };
+}
+
 function createHttpClient(): ApiClient {
-  if (authToken === null) authToken = getStoredToken();
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const apiPrefix = '';
 
   const statusToCode = (status: number): ApiError['code'] => {
     if (status === 400) return 'VALIDATION';
@@ -528,6 +501,31 @@ function createHttpClient(): ApiClient {
     if (status === 404) return 'NOT_FOUND';
     if (status === 409) return 'CONFLICT';
     return 'UNKNOWN';
+  };
+
+  let refreshPromise: Promise<boolean> | null = null;
+  const refreshSession = async (): Promise<boolean> => {
+    refreshPromise ??= fetch(`${baseUrl}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({}),
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
+    return refreshPromise;
+  };
+
+  const retryAfterRefresh = async (
+    res: Response,
+    retry: () => Promise<Response>,
+  ): Promise<Response> => {
+    if (res.status !== 401) return res;
+    const refreshed = await refreshSession();
+    return refreshed ? retry() : res;
   };
 
   const parseError = async (res: Response): Promise<never> => {
@@ -558,35 +556,36 @@ function createHttpClient(): ApiClient {
     }
     const qs = search.toString();
     const url = `${baseUrl}${path}${qs ? `?${qs}` : ''}`;
-    const headers: Record<string, string> = {};
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-    const res = await fetch(url, { method: 'GET', headers });
+    let res = await fetch(url, { method: 'GET', credentials: 'include' });
+    res = await retryAfterRefresh(res, () => fetch(url, { method: 'GET', credentials: 'include' }));
     if (res.status === 401) onUnauthorizedCb?.();
     if (!res.ok) await parseError(res);
     return (await res.json()) as T;
   };
 
   const restPost = async <T>(path: string, body: unknown): Promise<T> => {
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-    const res = await fetch(`${baseUrl}${path}`, {
+    const request = () => fetch(`${baseUrl}${path}`, {
       method: 'POST',
-      headers,
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify(body ?? {}),
     });
+    let res = await request();
+    res = await retryAfterRefresh(res, request);
     if (res.status === 401) onUnauthorizedCb?.();
     if (!res.ok) await parseError(res);
     return (await res.json()) as T;
   };
 
   const restPatch = async <T>(path: string, body: unknown): Promise<T> => {
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-    const res = await fetch(`${baseUrl}${path}`, {
+    const request = () => fetch(`${baseUrl}${path}`, {
       method: 'PATCH',
-      headers,
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify(body ?? {}),
     });
+    let res = await request();
+    res = await retryAfterRefresh(res, request);
     if (res.status === 401) onUnauthorizedCb?.();
     if (!res.ok) await parseError(res);
     return (await res.json()) as T;
@@ -598,6 +597,7 @@ function createHttpClient(): ApiClient {
       res = await fetch(`${baseUrl}${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(body ?? {}),
       });
     } catch (e) {
@@ -652,10 +652,13 @@ function createHttpClient(): ApiClient {
         isDraft: req.isDraft,
         formSchema: req.formSchema,
       };
-      return restPost<CreateOpportunityResult>('/opportunities', body);
+      const created = await restPost<unknown>('/opportunities', body);
+      return normalizeOpportunityResult(created);
     },
-    updateOpportunity: async (_snapshot, _currentUser, req) =>
-      restPatch<UpdateOpportunityResult>(`/opportunities/${req.id}`, req.patch),
+    updateOpportunity: async (_snapshot, _currentUser, req) => {
+      const updated = await restPatch<unknown>(`/opportunities/${req.id}`, req.patch);
+      return normalizeOpportunityResult(updated);
+    },
     sendMessage: async (_snapshot, req) =>
       restPost<SendMessageResult>(`/conversations/${req.conversationId}/messages`, { text: req.text, attachments: req.attachments }),
     updateMe: async (_snapshot, _currentUser, patch) =>
@@ -671,15 +674,13 @@ function createHttpClient(): ApiClient {
         throw new ApiError('Network error', 'NETWORK', { details: e });
       }
       if (!res?.user) throw new ApiError('Invalid login response (no user)', 'UNKNOWN', { details: res });
-      setAuthToken(res.accessToken);
-      setRefreshToken(res.refreshToken ?? null);
+      clearAuthToken();
       return { ...res, user: mapBackendUser(res.user) };
     },
     register: async (req) => {
       const res = await authFetch<RegisterResult>('/auth/register', req);
       if (!res?.user) throw new ApiError('Invalid register response (no user)', 'UNKNOWN', { details: res });
-      setAuthToken(res.accessToken);
-      setRefreshToken(res.refreshToken ?? null);
+      clearAuthToken();
       return { ...res, user: mapBackendUser(res.user) };
     },
     submitOrgVerification: async (_snapshot, _currentUser, req) =>
@@ -832,22 +833,18 @@ export interface ConflictResult {
 export const calendarApi = {
   getMyCalendar: (month: number, year: number): Promise<CalendarDay[]> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/calendar/my?month=${month}&year=${year}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   exportICS: (): void => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
-    const url = `${baseUrl}/calendar/export.ics${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    window.open(url, '_blank');
+    window.open(`${baseUrl}/calendar/export.ics`, '_blank');
   },
   downloadICS: async (): Promise<void> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     const res = await fetch(`${baseUrl}/calendar/export.ics`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     });
     if (!res.ok) return;
     const blob = await res.blob();
@@ -859,9 +856,8 @@ export const calendarApi = {
   },
   checkConflict: (opportunityId: string): Promise<ConflictResult> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/calendar/check-conflict?opportunityId=${encodeURIComponent(opportunityId)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
 };
@@ -871,32 +867,29 @@ export const calendarApi = {
 export const dnaApi = {
   getTest: () => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/dna/test`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   submit: (answers: Record<string, string>) => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/dna/submit`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ answers }),
     }).then((r) => r.json());
   },
   getMyProfile: () => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/dna/my-profile`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   getProfile: (userId: string) => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/dna/profile/${userId}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
 };
@@ -906,40 +899,37 @@ export const dnaApi = {
 export const crisisApi = {
   getAll: () => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/crisis`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   getNearby: (lat: number, lng: number) => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/crisis/nearby?lat=${lat}&lng=${lng}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   getById: (id: string) => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/crisis/${id}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   respond: (id: string, accept: boolean) => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/crisis/${id}/respond`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ accept }),
     }).then((r) => r.json());
   },
   create: (dto: Record<string, unknown>) => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/crisis`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify(dto),
     }).then((r) => r.json());
   },
@@ -950,26 +940,25 @@ export const crisisApi = {
 export const missionApi = {
   getById: (id: string) => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/mission/${id}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   updateTask: (missionId: string, taskId: string, status: string) => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/mission/${missionId}/tasks/${taskId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ status }),
     }).then((r) => r.json());
   },
   generateDebrief: (id: string) => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/mission/${id}/debrief`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({}),
     }).then((r) => r.json());
   },
@@ -1000,57 +989,53 @@ export interface VolunteerGroupInfo {
 export const groupsApi = {
   getMyGroups: (): Promise<VolunteerGroupInfo[]> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/groups/mine`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   getGroupById: (id: string): Promise<VolunteerGroupInfo> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/groups/${id}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   createGroup: (dto: { name: string; description?: string; isPublic?: boolean }): Promise<{ id: string; inviteCode: string }> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/groups`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify(dto),
     }).then((r) => r.json());
   },
   joinByInviteCode: (code: string): Promise<{ groupId: string; groupName: string }> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/groups/join/${encodeURIComponent(code)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
   applyAsGroup: (groupId: string, opportunityId: string): Promise<{ id: string; status: string }> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/groups/${groupId}/apply`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ opportunityId }),
     }).then((r) => r.json());
   },
   leaveGroup: (groupId: string): Promise<{ ok: boolean }> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/groups/${groupId}/leave`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({}),
     }).then((r) => r.json());
   },
   getInviteLink: (groupId: string): Promise<{ inviteCode: string }> => {
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     return fetch(`${baseUrl}/groups/${groupId}/invite-link`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     }).then((r) => r.json());
   },
 };
@@ -1063,4 +1048,3 @@ export function getApiClient(): ApiClient {
   cached = mode === 'http' ? createHttpClient() : createMockClient();
   return cached;
 }
-

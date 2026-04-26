@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { getAuthToken } from '../../api/client';
 
 export type CrisisSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
@@ -59,12 +58,10 @@ export const useCrisisSocket = (crisisId?: string): UseCrisisSocketResult => {
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    const token = getAuthToken();
     const uri = getSocketBaseUrl();
 
     const socket = io(`${uri}/crisis`, {
-      auth: { token },
-      extraHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+      withCredentials: true,
       reconnection: true,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 30000,

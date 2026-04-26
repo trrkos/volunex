@@ -1,5 +1,5 @@
 import { Controller, ForbiddenException, Get, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -8,7 +8,7 @@ import { JourneyService } from './journey.service';
 @ApiTags('journey')
 @Controller('journey')
 @UseGuards(JwtAuthGuard)
-@ApiBearerAuth('access-token')
+@ApiCookieAuth('access-token')
 export class JourneyController {
   constructor(private readonly journey: JourneyService) {}
 

@@ -1,7 +1,9 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import { Strategy } from 'passport-jwt';
+import type { Request } from 'express';
+import { ACCESS_TOKEN_COOKIE } from '../../../common/auth/auth-cookies';
 import type { JwtPayloadUser } from '../../../common/decorators/current-user.decorator';
 
 interface JwtPayload {
@@ -17,7 +19,19 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     const secret = config?.get<string>('JWT_ACCESS_SECRET') ?? process.env.JWT_ACCESS_SECRET;
     if (!secret) throw new Error('JWT_ACCESS_SECRET is required');
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      jwtFromRequest: (req: Request) => {
+        const raw = req?.headers?.cookie;
+        if (!raw) return null;
+        const cookies = Object.fromEntries(
+          raw.split(';').map((part) => {
+            const trimmed = part.trim();
+            const index = trimmed.indexOf('=');
+            if (index < 0) return [trimmed, ''];
+            return [trimmed.slice(0, index), decodeURIComponent(trimmed.slice(index + 1))];
+          }),
+        );
+        return cookies[ACCESS_TOKEN_COOKIE] || null;
+      },
       ignoreExpiration: false,
       secretOrKey: secret,
     });

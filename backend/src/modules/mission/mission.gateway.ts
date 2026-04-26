@@ -13,6 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
 import { UserStatus, TaskStatus } from '@prisma/client';
+import { ACCESS_TOKEN_COOKIE, readCookie } from '../../common/auth/auth-cookies';
 import { PrismaService } from '../prisma/prisma.service';
 import { MissionService } from './mission.service';
 
@@ -36,10 +37,7 @@ export class MissionGateway implements OnGatewayConnection, OnGatewayDisconnect,
   }
 
   async handleConnection(client: Socket): Promise<void> {
-    const token =
-      (client.handshake.auth?.token as string) ||
-      (client.handshake.query?.token as string) ||
-      '';
+    const token = readCookie(client.handshake.headers.cookie, ACCESS_TOKEN_COOKIE);
     if (!token) {
       client.disconnect();
       return;

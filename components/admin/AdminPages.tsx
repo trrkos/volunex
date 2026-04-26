@@ -12,7 +12,7 @@ import { ApplicationStatus, ModerationReportStatus, OrgVerificationStatus, UserR
 import { Button, EmptyState, Input, PillTabs, SelectField, TextAreaField, TextField, toast } from '../ui';
 import { cn } from '../../utils/cn';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { getAuthToken, getApiClient, fetchMlSettings, updateMlSettings } from '../../api/client';
+import { getApiClient, fetchMlSettings, updateMlSettings } from '../../api/client';
 import { ApiError } from '../../api';
 import { DEFAULT_MODERATION_SETTINGS, PLATFORM_SETTINGS } from '../../constants';
 import { ModerationPanel } from '../Moderation';
@@ -77,9 +77,8 @@ export const AdminPerformancePage: React.FC = () => {
     setError(null);
     try {
       const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-      const token = localStorage.getItem('volunex_access_token');
       const res = await fetch(`${baseUrl}/metrics`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setMetrics((await res.json()) as MetricsData);
@@ -2200,22 +2199,21 @@ export const AdminExportPage: React.FC = () => {
   const [companyId, setCompanyId] = useState<string>('');
 
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
 
   useEffect(() => {
-    if (!ESG_COMPANIES_ENABLED || !baseUrl || !token) return;
+    if (!ESG_COMPANIES_ENABLED || !baseUrl) return;
     const abort = new AbortController();
-    fetch(`${baseUrl}/admin/companies`, { headers: { Authorization: `Bearer ${token}` }, signal: abort.signal })
+    fetch(`${baseUrl}/admin/companies`, { credentials: 'include', signal: abort.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: CompanyOption[] | null) => {
         if (Array.isArray(data)) setCompanies(data);
       })
       .catch(() => {});
     return () => abort.abort();
-  }, [baseUrl, token]);
+  }, [baseUrl]);
 
   const download = async (type: 'applications' | 'hours') => {
-    if (!token || !baseUrl) {
+    if (!baseUrl) {
       toast.error(t('admin.export.needApi'));
       return;
     }
@@ -2224,7 +2222,7 @@ export const AdminExportPage: React.FC = () => {
       const params = new URLSearchParams({ from, to });
       if (companyId) params.set('companyId', companyId);
       const url = `${baseUrl}/admin/export/${type}?${params.toString()}`;
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(url, { credentials: 'include' });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         toast.error((err as { message?: string }).message || t('errors.unknown'));

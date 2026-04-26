@@ -1,7 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, X, CheckCheck, Loader2 } from 'lucide-react';
-import { getAuthToken } from '../api/client';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -27,13 +26,12 @@ export async function fetchTagSuggestions(
   description: string,
 ): Promise<TagSuggestions> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  const token = getAuthToken();
   const res = await fetch(`${baseUrl}/opportunities/suggest-tags`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    credentials: 'include',
     body: JSON.stringify({ title, description }),
     signal: AbortSignal.timeout(6000),
   });

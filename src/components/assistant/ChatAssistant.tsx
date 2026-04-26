@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../../store';
-import { getAuthToken } from '../../../api/client';
 
 /* ─── Types ─────────────────────────────────── */
 
@@ -61,13 +60,12 @@ async function sendToAssistant(
   history: ChatMessage[],
 ): Promise<AssistantResponse> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').toString().trim().replace(/\/+$/, '');
-  const token = getAuthToken();
   const res = await fetch(`${baseUrl}/assistant/chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    credentials: 'include',
     body: JSON.stringify({
       message,
       history: history.slice(-10).map((m) => ({

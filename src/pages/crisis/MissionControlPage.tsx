@@ -24,7 +24,6 @@ import {
   Radio,
 } from 'lucide-react';
 import { useAppStore } from '../../../store';
-import { getAuthToken } from '../../../api/client';
 import {
   useMissionSocket,
   type MissionData,
@@ -104,9 +103,8 @@ export default function MissionControlPage() {
   const fetchMission = useCallback(async () => {
     if (!missionId) return;
     try {
-      const token = getAuthToken();
       const res = await fetch(`${baseUrl}/mission/${missionId}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
       });
       if (!res.ok) throw new Error('Failed to load mission');
       const data = (await res.json()) as MissionData;
@@ -133,13 +131,12 @@ export default function MissionControlPage() {
       });
 
       try {
-        const token = getAuthToken();
         const res = await fetch(`${baseUrl}/mission/${missionId}/tasks/${taskId}`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
+          credentials: 'include',
           body: JSON.stringify({ status: newStatus }),
         });
         if (!res.ok) throw new Error('Failed to update task');
@@ -156,13 +153,12 @@ export default function MissionControlPage() {
     async (title: string, priority: number, requiredDNA: DNAType | null) => {
       if (!missionId) return;
       try {
-        const token = getAuthToken();
         const res = await fetch(`${baseUrl}/mission/${missionId}/tasks`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
+          credentials: 'include',
           body: JSON.stringify({ title, priority, requiredDNA }),
         });
         if (res.ok) fetchMission();
@@ -177,10 +173,9 @@ export default function MissionControlPage() {
     if (!missionId) return;
     setAiLoading(true);
     try {
-      const token = getAuthToken();
       const res = await fetch(`${baseUrl}/mission/${missionId}/generate-tasks`, {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
       });
       if (res.ok) fetchMission();
     } catch (err) {
@@ -194,10 +189,9 @@ export default function MissionControlPage() {
     if (!missionId) return;
     setDebriefLoading(true);
     try {
-      const token = getAuthToken();
       await fetch(`${baseUrl}/mission/${missionId}/debrief`, {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
       });
     } catch (err) {
       console.error('Failed to generate debrief:', err);
@@ -210,13 +204,12 @@ export default function MissionControlPage() {
     async (status: MissionStatusType) => {
       if (!missionId) return;
       try {
-        const token = getAuthToken();
         await fetch(`${baseUrl}/mission/${missionId}`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
+          credentials: 'include',
           body: JSON.stringify({ status }),
         });
         setMission((prev) => (prev ? { ...prev, status } : prev));

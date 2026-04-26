@@ -1,40 +1,57 @@
-# Чеклист безопасности перед продакшеном
+# Security Checklist Before Production
 
-Проверь перед тем, как считать деплой «готовым».
+Use this checklist before considering a deploy ready.
 
-## Обязательно
+## Required
 
-- [ ] **Секреты в .env, не в коде**  
-  `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `POSTGRES_PASSWORD` — длинные случайные строки (минимум 32 символа). Не коммитить `.env` в Git.
+- [ ] **Secrets live in environment variables, not code**
+  `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `POSTGRES_PASSWORD` must be long random values, at least 32 characters. Do not commit `.env` files.
 
-- [ ] **CORS и FRONTEND_URL**  
-  В production в `.env`: `CORS_ORIGIN` и `FRONTEND_URL` указать реальный домен (например `https://добро.tech`), не `*` и не `http://...`.
+- [ ] **CORS and frontend origin are explicit**
+  In production, `CORS_ORIGIN` and `FRONTEND_URL` must point to the real HTTPS frontend origin. Do not use `*`.
 
-- [ ] **Пароль админа из seed**  
-  Если запускался `prisma db seed`, смени пароль учётки admin (и других тестовых пользователей) или отключи seed на проде.
+- [ ] **HTTPS is enabled**
+  The app must be served over HTTPS with a valid certificate. Auth cookies are marked `Secure` automatically when `NODE_ENV=production`.
 
-- [ ] **HTTPS**  
-  Сайт отдаётся по HTTPS, сертификат валидный (как у тебя с Let's Encrypt).
+- [ ] **Seed users are not production credentials**
+  If `prisma db seed` was run, rotate or disable seeded admin, moderator, organizer, and volunteer credentials before production use.
 
-## Рекомендуется
+## Cookie-Only Auth
 
-- [ ] **Rate limit**  
-  На auth уже стоит ThrottlerGuard. При необходимости усилить лимиты или добавить ограничения на другие эндпоинты.
+- [x] **Access token is HttpOnly cookie**
+  `/auth/login`, `/auth/register`, and `/auth/refresh` set `volunex_access_token` as an HttpOnly cookie. Default TTL: `JWT_ACCESS_TTL=15m`.
 
-- [ ] **Токен в cookie (опционально)**  
-  Сейчас JWT хранится в `localStorage` (удобно для SPA). При желании усилить защиту от XSS — выдавать access token в httpOnly cookie (потребует правок на бэке и фронте). **Важно:** при переходе на httpOnly cookie необходимо добавить CSRF-защиту (например csurf или double-submit cookie). Текущая схема (localStorage + заголовок Authorization) от CSRF не зависит.
+- [x] **Refresh token is HttpOnly cookie**
+  `/auth/login`, `/auth/register`, and `/auth/refresh` set `volunex_refresh_token` as an HttpOnly cookie. Default TTL: `JWT_REFRESH_TTL=7d`.
 
-- [ ] **Логи и мониторинг**  
-  Не логировать пароли и токены. Следить за ошибками 401/403 и подозрительной активностью.
+- [x] **Frontend does not store JWTs**
+  The frontend must not read or write JWT access/refresh tokens in `localStorage` or `sessionStorage`. Legacy token keys are only removed during cleanup.
 
-## Что уже сделано в коде
+- [x] **Requests include cookies**
+  HTTP calls that need authentication must use `credentials: "include"` or go through `api/client.ts`, which uses `credentials: "include"`.
 
-- **SQL-инъекции:** Prisma параметризует запросы — защита из коробки.
-- **XSS:** Helmet выставляет безопасные заголовки; React по умолчанию экранирует вывод в JSX.
-- **Брутфорс паролей:** Throttler ограничивает число запросов (в т.ч. на auth).
-- **Утечка .env:** `.env` и `.env.*` в `.gitignore` (и `backend/.env`); nginx явно запрещает отдачу любых путей, содержащих `.env` (`location ~ /\.env { deny all; return 404; }`). Проверь, что на сервере .env не попал в каталог статики и не доступен по HTTP.
-- В production не отдаётся детальная ошибка из `/health` (только «Database unavailable»).
-- Тестовый эндпоинт `POST /health/validate-test` в production возвращает 404.
-- Не показываем пользователю технические сообщения вроде `VITE_API_BASE_URL`; запросы идут по относительным путям.
-- Авторизация: маршруты защищены JwtAuthGuard/RolesGuard; в сервисах проверяется владелец (например, отмена заявки — только автор заявки).
-- Профиль пользователя: полные данные только себе или при включённой «публичности», иначе — только id, name, avatar.
+- [x] **Logout clears cookies**
+  `/auth/logout` clears both auth cookies and invalidates the refresh token server-side when present.
+
+- [x] **Bearer auth is not accepted by JWT strategy**
+  JWT access token validation reads `volunex_access_token` from cookies only. `Authorization: Bearer ...` fallback is removed.
+
+## Recommended
+
+- [ ] **CSRF protection**
+  Because auth uses cookies, add CSRF protection before production writes are exposed cross-site. Recommended options: double-submit CSRF cookie/header or another framework-supported CSRF guard.
+
+- [ ] **Rate limits**
+  Auth routes already use throttling. Review limits for other write-heavy or sensitive endpoints before production.
+
+- [ ] **Logs and monitoring**
+  Do not log passwords, JWTs, refresh tokens, or cookie values. Monitor unusual 401/403 spikes and repeated auth failures.
+
+## Implemented In Code
+
+- Prisma parameterizes database access.
+- Helmet sets baseline security headers.
+- Production CORS rejects wildcard origins.
+- Production `/health` does not expose detailed database errors.
+- `POST /health/validate-test` returns 404 in production.
+- Route authorization uses `JwtAuthGuard` and `RolesGuard`; service-level ownership checks remain required for user-owned resources.

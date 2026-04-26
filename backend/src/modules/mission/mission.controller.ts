@@ -9,7 +9,7 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -29,7 +29,7 @@ export class MissionController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
   @UsePipes(new ValidationPipe({ whitelist: true }))
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Create a mission for a crisis' })
   create(
     @Param('crisisId') crisisId: string,
@@ -40,7 +40,7 @@ export class MissionController {
 
   @Get('my')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Get missions for current volunteer' })
   getMyMissions(@CurrentUser() user: JwtPayloadUser) {
     return this.missionService.getMissionsByVolunteer(user.id);
@@ -48,7 +48,7 @@ export class MissionController {
 
   @Get(':id')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Get mission by ID' })
   getById(@Param('id') id: string) {
     return this.missionService.getMissionById(id);
@@ -58,7 +58,7 @@ export class MissionController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
   @UsePipes(new ValidationPipe({ whitelist: true }))
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Assign a volunteer to a mission' })
   assignVolunteer(
     @Param('id') id: string,
@@ -70,7 +70,7 @@ export class MissionController {
   @Patch(':id/tasks/:taskId')
   @UseGuards(JwtAuthGuard)
   @UsePipes(new ValidationPipe({ whitelist: true }))
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Update task status' })
   updateTaskStatus(
     @Param('taskId') taskId: string,
@@ -82,7 +82,7 @@ export class MissionController {
   @Post(':id/debrief')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Generate AI debrief for a mission' })
   generateDebrief(@Param('id') id: string) {
     return this.missionService.generateAIDebrief(id);

@@ -6,7 +6,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CurrentUser,
   type JwtPayloadUser,
@@ -29,7 +29,7 @@ export class DNAController {
 
   @Get('test')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Get 15 DNA test questions' })
   getTest() {
     return this.dna.getDNATest();
@@ -37,7 +37,7 @@ export class DNAController {
 
   @Post('submit')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Submit DNA test answers' })
   submit(@CurrentUser() user: JwtPayloadUser, @Body() dto: SubmitDNADto) {
     return this.dna.submitDNA(user.id, dto.answers);
@@ -45,7 +45,7 @@ export class DNAController {
 
   @Get('my-profile')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Get current user DNA profile' })
   getMyProfile(@CurrentUser() user: JwtPayloadUser) {
     return this.dna.getDNAProfile(user.id);
@@ -59,7 +59,7 @@ export class DNAController {
 
   @Post('team-compatibility')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Get team DNA compatibility analysis' })
   getTeamCompatibility(@Body() dto: TeamCompatibilityDto) {
     return this.dna.getTeamCompatibility(dto.userIds);

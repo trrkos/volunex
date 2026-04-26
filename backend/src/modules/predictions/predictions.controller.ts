@@ -1,5 +1,5 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PredictionsService } from './predictions.service';
@@ -7,7 +7,7 @@ import { PredictionsService } from './predictions.service';
 @ApiTags('predictions')
 @Controller('predictions')
 @UseGuards(JwtAuthGuard)
-@ApiBearerAuth('access-token')
+@ApiCookieAuth('access-token')
 export class PredictionsController {
   constructor(private readonly predictions: PredictionsService) {}
 

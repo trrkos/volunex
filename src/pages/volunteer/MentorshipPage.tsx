@@ -4,6 +4,7 @@ import { MessageCircle, Star, Clock, Users, CheckCircle, ChevronRight, Loader2 }
 import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../../components/ui/Layouts';
 import { useAppStore } from '../../../store';
+import { getAuthHeaders } from '../../../api';
 
 // ─── API helpers ────────────────────────────────────────────────────────────
 
@@ -11,13 +12,12 @@ function getBase() {
   return (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
 }
 
-function authHeaders(): HeadersInit {
-  const token = localStorage.getItem('auth_token') ?? '';
-  return token ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+function authHeaders(): Record<string, string> {
+  return getAuthHeaders({ 'Content-Type': 'application/json' });
 }
 
 async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${getBase()}/api${path}`, { headers: authHeaders() });
+  const res = await fetch(`${getBase()}/api${path}`, { headers: authHeaders(), credentials: 'include' });
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
 }
@@ -26,6 +26,7 @@ async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${getBase()}/api${path}`, {
     method: 'POST',
     headers: authHeaders(),
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) throw new Error(await res.text());
@@ -36,6 +37,7 @@ async function apiPatch<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${getBase()}/api${path}`, {
     method: 'PATCH',
     headers: authHeaders(),
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) throw new Error(await res.text());

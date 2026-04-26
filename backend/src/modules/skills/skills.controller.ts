@@ -1,5 +1,5 @@
 import { Controller, Get, Param, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { SkillsService } from './skills.service';
@@ -7,7 +7,7 @@ import { SkillsService } from './skills.service';
 @ApiTags('skills')
 @Controller('skills')
 @UseGuards(JwtAuthGuard)
-@ApiBearerAuth('access-token')
+@ApiCookieAuth('access-token')
 export class SkillsController {
   constructor(private readonly skills: SkillsService) {}
 

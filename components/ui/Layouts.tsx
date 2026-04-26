@@ -9,6 +9,7 @@ import { IconButton, LinkButton, NotificationCenter, BrandMark } from './index';
 import { OfflineBanner } from './OfflineBanner';
 import { useTranslation } from 'react-i18next';
 import { useDarkMode } from '../../src/hooks/useDarkMode';
+import { getAuthHeaders } from '../../api';
 
 // ─── CrisisBanner ─────────────────────────────────────────────────────────────
 
@@ -23,9 +24,9 @@ const CrisisBanner: React.FC = () => {
     const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
     if (!base) return;
 
-    const token = localStorage.getItem('auth_token') ?? '';
     fetch(`${base}/api/crisis?severity=CRITICAL&status=ACTIVE`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: getAuthHeaders(),
+      credentials: 'include',
     })
       .then((r) => (r.ok ? r.json() : []))
       .then((data: unknown[]) => {

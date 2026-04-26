@@ -22,7 +22,7 @@ import { UserRole } from '@prisma/client';
 /**
  * RPC-style endpoints to match frontend `api/client.ts` HTTP mode:
  * POST /api/<methodName>
- * Uses OptionalJwtGuard so currentUser is set when Authorization: Bearer <token> is sent.
+ * Uses OptionalJwtGuard so currentUser is set when the access-token cookie is present.
  */
 @ApiExcludeController()
 @Controller('/api')
@@ -603,4 +603,3 @@ export class RpcApiController {
   // Other methods are intentionally not implemented yet.
   // We'll add them when we start real backend integration.
 }
-

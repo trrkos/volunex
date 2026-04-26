@@ -3,7 +3,6 @@ import { Flame, Snowflake, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { io, type Socket } from 'socket.io-client';
-import { getAuthToken } from '../../../api/client';
 
 type StreakStats = {
   currentStreak: number;
@@ -68,14 +67,13 @@ export const StreakWidget: React.FC = () => {
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
-    const token = getAuthToken();
     const apiBase = readApiBase();
-    if (!token || !apiBase) return;
+    if (!apiBase) return;
 
     const loadStats = async () => {
       try {
         const res = await fetch(`${apiBase}/streak/me`, {
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'include',
         });
         if (!res.ok) return;
         const payload = (await res.json()) as StreakStats;
@@ -89,12 +87,11 @@ export const StreakWidget: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const token = getAuthToken();
     const wsBase = readWsBase();
-    if (!token || !wsBase) return;
+    if (!wsBase) return;
 
     const socket: Socket = io(`${wsBase}/notifications`, {
-      auth: { token },
+      withCredentials: true,
       transports: ['websocket'],
     });
 
@@ -256,4 +253,3 @@ export const StreakWidget: React.FC = () => {
     </>
   );
 };
-

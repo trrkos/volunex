@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { getAuthToken } from '../../api';
 import { PageContainer } from '../../components/ui/Layouts';
 
 type StoryUser = {
@@ -71,7 +70,7 @@ export const StoriesPage: React.FC = () => {
         if (!res.ok) throw new Error(`Request failed: ${res.status}`);
         const data = (await res.json()) as StoryItem[];
         setStories(data);
-      } catch (e) {
+      } catch {
         setError('Failed to load stories feed.');
       } finally {
         setLoading(false);
@@ -104,11 +103,9 @@ export const StoriesPage: React.FC = () => {
     );
 
     if (!alreadyLiked) {
-      const token = getAuthToken();
-      if (!token) return;
       await fetch(`${baseUrl}/stories/${story.id}/like`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
       }).catch(() => {});
     }
   };
@@ -133,7 +130,7 @@ export const StoriesPage: React.FC = () => {
       <div className="mx-auto max-w-5xl space-y-8">
         <header className="space-y-3">
           <p className="text-sm uppercase tracking-[0.25em] text-stone-500">Community feed</p>
-          <h1 className="text-4xl font-serif text-stone-900 dark:text-gray-100">Impact Stories 🌟</h1>
+          <h1 className="text-4xl font-serif text-stone-900 dark:text-gray-100">Impact Stories</h1>
         </header>
 
         <div className="flex flex-wrap gap-2">
@@ -209,12 +206,12 @@ export const StoriesPage: React.FC = () => {
                         ))}
                         {taggedCount > 0 && taggedPreview.length === 0 && (
                           <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-stone-200 text-xs">
-                            👤
+                            +
                           </div>
                         )}
                       </div>
                       <span className="text-sm text-stone-500">
-                        👤👤👤 {taggedCount > 0 ? `+${taggedCount} volunteers` : '+0 volunteers'}
+                        {taggedCount > 0 ? `+${taggedCount} volunteers` : '+0 volunteers'}
                       </span>
                     </div>
                     {story.opportunity && (

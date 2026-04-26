@@ -1,5 +1,5 @@
 import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -8,7 +8,7 @@ import { CalendarService } from './calendar.service';
 @ApiTags('calendar')
 @Controller('calendar')
 @UseGuards(JwtAuthGuard)
-@ApiBearerAuth('access-token')
+@ApiCookieAuth('access-token')
 export class CalendarController {
   constructor(private readonly calendar: CalendarService) {}
 

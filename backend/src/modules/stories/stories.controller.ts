@@ -12,7 +12,7 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import {
   ArrayMaxSize,
@@ -91,7 +91,7 @@ export class StoriesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Create story (organizer/admin)' })
   @ApiResponse({ status: 201, description: 'Story created' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -101,7 +101,7 @@ export class StoriesController {
 
   @Post(':id/like')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Like story (auth)' })
   @ApiResponse({ status: 200, description: 'Story liked' })
   likeStory(@Param('id') storyId: string, @CurrentUser() user: JwtPayloadUser) {
@@ -110,7 +110,7 @@ export class StoriesController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Delete story (author or admin)' })
   @ApiResponse({ status: 200, description: 'Story deleted' })
   deleteStory(@Param('id') id: string, @CurrentUser() user: JwtPayloadUser) {

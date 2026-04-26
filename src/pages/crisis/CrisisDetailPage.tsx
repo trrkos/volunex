@@ -7,6 +7,7 @@ import { ArrowLeft, MapPin, Users, Zap, CheckCircle2, XCircle, AlertTriangle } f
 import { useCrisisSocket, type Crisis, type CrisisSeverity, type CrisisVolunteer } from '../../hooks/useCrisisSocket';
 import { useAppStore } from '../../../store';
 import { MAP_STYLES, DEFAULT_MAP_STYLE } from '../../../config/mapStyle';
+import { getAuthHeaders } from '../../../api';
 
 // ─── Severity label map ───────────────────────────────────────────────────────
 
@@ -171,7 +172,8 @@ export default function CrisisDetailPage() {
           return;
         }
         const res = await fetch(url, {
-          headers: currentUser ? { Authorization: `Bearer ${localStorage.getItem('auth_token') ?? ''}` } : {},
+          headers: currentUser ? getAuthHeaders() : {},
+          credentials: 'include',
         });
         if (res.ok) {
           setCrisis(await res.json());

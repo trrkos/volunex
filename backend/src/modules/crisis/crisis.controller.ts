@@ -10,7 +10,7 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { CurrentUser, type JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -30,7 +30,7 @@ export class CrisisController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
   @UsePipes(new ValidationPipe({ whitelist: true }))
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Create a new crisis alert' })
   create(
     @Body() dto: CreateCrisisDto,
@@ -41,7 +41,7 @@ export class CrisisController {
 
   @Get()
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'List active crises' })
   getActive() {
     return this.crisisService.getActiveCrises();
@@ -50,7 +50,7 @@ export class CrisisController {
   @Get('nearby')
   @UseGuards(JwtAuthGuard)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Find crises near a location' })
   getNearby(@Query() query: NearbyCrisisQueryDto) {
     return this.crisisService.getNearbyCrises(query.lat, query.lng, query.radius ?? 50);
@@ -58,7 +58,7 @@ export class CrisisController {
 
   @Get(':id')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Get crisis by ID' })
   getById(@Param('id') id: string) {
     return this.crisisService.getCrisisById(id);
@@ -67,7 +67,7 @@ export class CrisisController {
   @Post(':id/respond')
   @UseGuards(JwtAuthGuard)
   @UsePipes(new ValidationPipe({ whitelist: true }))
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Respond to a crisis (accept/decline)' })
   respond(
     @Param('id') id: string,
@@ -80,7 +80,7 @@ export class CrisisController {
   @Patch(':id/resolve')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'Resolve a crisis' })
   resolve(@Param('id') id: string) {
     return this.crisisService.resolveCrisis(id);
@@ -88,7 +88,7 @@ export class CrisisController {
 
   @Get(':id/volunteers')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
+  @ApiCookieAuth('access-token')
   @ApiOperation({ summary: 'List volunteers for a crisis' })
   getVolunteers(@Param('id') id: string) {
     return this.crisisService.getCrisisVolunteers(id);

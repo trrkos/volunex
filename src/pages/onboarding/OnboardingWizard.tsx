@@ -28,7 +28,6 @@ import {
   BookmarkPlus,
 } from 'lucide-react';
 import { useAppStore } from '../../../store';
-import { getAuthToken } from '../../../api/client';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -315,11 +314,10 @@ export const OnboardingWizard: React.FC = () => {
     setLoadingMatches(true);
 
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-    const token = getAuthToken();
     const params = new URLSearchParams({ limit: '3' });
 
     fetch(`${baseUrl}/recommendations?${params}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     })
       .then((r) => r.ok ? r.json() : Promise.reject(r))
       .then((data: any) => {
@@ -357,13 +355,12 @@ export const OnboardingWizard: React.FC = () => {
     try {
       // POST /onboarding/complete
       const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-      const token = getAuthToken();
       await fetch(`${baseUrl}/onboarding/complete`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        credentials: 'include',
         body: JSON.stringify({
           categories: state.interests,
           skills: state.skills,
@@ -627,7 +624,7 @@ export const OnboardingWizard: React.FC = () => {
                 <span className="text-sm font-semibold">Подобрано специально для вас</span>
                 <Sparkles size={20} />
               </div>
-              <h2 className="text-2xl font-serif text-stone-900">Ваш первый матч 🎯</h2>
+              <h2 className="text-2xl font-serif text-stone-900">Ваш первый матч</h2>
               <p className="mt-1 text-stone-500 text-sm">Эти возможности выбраны на основе ваших интересов</p>
             </div>
 

@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
 import { UserStatus } from '@prisma/client';
+import { ACCESS_TOKEN_COOKIE, readCookie } from '../../common/auth/auth-cookies';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../../common/event-bus/event-bus.service';
 import type { NotificationResponse } from './notifications.service';
@@ -94,12 +95,9 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   }
 
   async handleConnection(client: Socket) {
-    const token =
-      (client.handshake.auth?.token as string) ||
-      (client.handshake.query?.token as string) ||
-      '';
+    const token = readCookie(client.handshake.headers.cookie, ACCESS_TOKEN_COOKIE);
     if (!token) {
-      this.logger.warn('Notifications connection without token');
+      this.logger.warn('Notifications connection without auth cookie');
       client.disconnect();
       return;
     }
@@ -123,7 +121,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
       await client.join(room);
       this.logger.debug(`Notifications connected: ${payload.sub}`);
     } catch {
-      this.logger.warn('Notifications connection invalid token');
+      this.logger.warn('Notifications connection invalid auth cookie');
       client.disconnect();
     }
   }

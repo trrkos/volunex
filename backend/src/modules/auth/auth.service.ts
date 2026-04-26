@@ -12,7 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { UserRole, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import type { RegisterDto } from './dto/register.dto';
@@ -21,8 +21,12 @@ import type { PasswordResetMailer } from './password-reset-mailer.interface';
 import { PASSWORD_RESET_MAILER } from './password-reset-mailer.interface';
 
 const REFRESH_TOKEN_BYTES = 32;
-const SALT_ROUNDS = 10;
+const SALT_ROUNDS = 12;
 const ALLOWED_REGISTER_ROLES: UserRole[] = [UserRole.VOLUNTEER, UserRole.ORGANIZER];
+
+function hashRefreshTokenForLookup(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
 
 /** Сообщение при отказе по whitelist (вход/регистрация отключены). */
 export const WHITELIST_FORBIDDEN_MESSAGE = 'Вход и регистрация временно отключены.';
@@ -183,7 +187,8 @@ export class AuthService {
     let user: UserForTokens | null = null;
 
     if (this.redis.isEnabled) {
-      const userId = await this.redis.get(`refresh:${refreshToken}`);
+      const refreshTokenLookupHash = hashRefreshTokenForLookup(refreshToken);
+      const userId = await this.redis.get(`refresh:${refreshTokenLookupHash}`);
       if (userId) {
         user = await this.prisma.user.findUnique({
           where: { id: userId },
@@ -193,13 +198,14 @@ export class AuthService {
             phone: true, telegram: true, settings: true, createdAt: true, updatedAt: true,
           },
         });
-        await this.redis.del(`refresh:${refreshToken}`);
+        await this.redis.del(`refresh:${refreshTokenLookupHash}`);
       }
     }
 
     if (!user) {
+      const refreshTokenLookupHash = hashRefreshTokenForLookup(refreshToken);
       const row = await this.prisma.refreshToken.findUnique({
-        where: { token: refreshToken },
+        where: { token: refreshTokenLookupHash },
         include: { user: true },
       });
       if (!row || row.expiresAt < new Date()) {
@@ -261,12 +267,13 @@ export class AuthService {
     const refreshTtl = getEnv('JWT_REFRESH_TTL', '7d');
     const refreshExpires = this.parseTtlToDate(refreshTtl);
     const refreshToken = randomBytes(REFRESH_TOKEN_BYTES).toString('hex');
+    const refreshTokenLookupHash = hashRefreshTokenForLookup(refreshToken);
     const refreshTokenHash = await bcrypt.hash(refreshToken, SALT_ROUNDS);
     await this.prisma.$transaction([
       this.prisma.refreshToken.create({
         data: {
           userId: user.id,
-          token: refreshToken,
+          token: refreshTokenLookupHash,
           expiresAt: refreshExpires,
         },
       }),
@@ -277,7 +284,7 @@ export class AuthService {
     ]);
     const refreshTtlSeconds = Math.max(1, Math.floor((refreshExpires.getTime() - Date.now()) / 1000));
     if (this.redis.isEnabled) {
-      await this.redis.setex(`refresh:${refreshToken}`, refreshTtlSeconds, user.id);
+      await this.redis.setex(`refresh:${refreshTokenLookupHash}`, refreshTtlSeconds, user.id);
     }
     return {
       user: toAuthUser(user),
@@ -326,15 +333,16 @@ export class AuthService {
 
   /** Инвалидирует один refresh-токен (только если он принадлежит userId). Не бросает ошибку если токен не найден. */
   async logout(userId: string, refreshToken: string): Promise<void> {
+    const refreshTokenLookupHash = hashRefreshTokenForLookup(refreshToken);
     if (this.redis.isEnabled) {
-      const storedUserId = await this.redis.get(`refresh:${refreshToken}`);
+      const storedUserId = await this.redis.get(`refresh:${refreshTokenLookupHash}`);
       if (storedUserId === userId) {
-        await this.redis.del(`refresh:${refreshToken}`);
+        await this.redis.del(`refresh:${refreshTokenLookupHash}`);
       }
     }
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: userId }, data: { refreshTokenHash: null } }),
-      this.prisma.refreshToken.deleteMany({ where: { token: refreshToken, userId } }),
+      this.prisma.refreshToken.deleteMany({ where: { token: refreshTokenLookupHash, userId } }),
     ]);
   }
 

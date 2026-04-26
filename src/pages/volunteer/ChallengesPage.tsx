@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Users, Clock, ChevronDown, ChevronUp, Share2, CheckCircle2, Loader2 } from 'lucide-react';
 import { PageContainer } from '../../../components/ui/Layouts';
 import { Button } from '../../../components/ui';
+import { getAuthHeaders } from '../../../api';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -40,23 +41,22 @@ interface ChallengeDetail extends Challenge {
 // ─── API helpers ─────────────────────────────────────────────────────────────
 
 const getBase = () => (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-const getToken = () => localStorage.getItem('auth_token') ?? '';
-const authHeaders = () => ({ Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+const authHeaders = () => getAuthHeaders({ 'Content-Type': 'application/json' });
 
 async function fetchChallenges(): Promise<Challenge[]> {
-  const r = await fetch(`${getBase()}/challenges`, { headers: authHeaders() });
+  const r = await fetch(`${getBase()}/challenges`, { headers: authHeaders(), credentials: 'include' });
   if (!r.ok) return [];
   return r.json();
 }
 
 async function fetchChallengeDetail(id: string): Promise<ChallengeDetail | null> {
-  const r = await fetch(`${getBase()}/challenges/${id}`, { headers: authHeaders() });
+  const r = await fetch(`${getBase()}/challenges/${id}`, { headers: authHeaders(), credentials: 'include' });
   if (!r.ok) return null;
   return r.json();
 }
 
 async function joinChallenge(id: string): Promise<boolean> {
-  const r = await fetch(`${getBase()}/challenges/${id}/join`, { method: 'POST', headers: authHeaders() });
+  const r = await fetch(`${getBase()}/challenges/${id}/join`, { method: 'POST', headers: authHeaders(), credentials: 'include' });
   return r.ok;
 }
 

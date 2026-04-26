@@ -14,12 +14,12 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../../../store';
 import { UserRole } from '../../../types';
+import { getAuthHeaders } from '../../../api';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
 
 function authHeaders(): Record<string, string> {
-  const token = localStorage.getItem('auth_token') ?? '';
-  return token ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+  return getAuthHeaders({ 'Content-Type': 'application/json' });
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -198,6 +198,7 @@ const PostOfferModal: React.FC<{ onClose: () => void; onCreated: () => void }> =
       const res = await fetch(`${API_BASE}/api/marketplace/offers`, {
         method: 'POST',
         headers: authHeaders(),
+        credentials: 'include',
         body: JSON.stringify({
           ...form,
           hoursAvail: Number(form.hoursAvail),
@@ -347,14 +348,14 @@ export const MarketplacePage: React.FC = () => {
     if (filterCategory) params.set('category', filterCategory);
     if (filterRemote === 'remote') params.set('remote', 'true');
     if (filterRemote === 'onsite') params.set('remote', 'false');
-    const res = await fetch(`${API_BASE}/api/marketplace/offers?${params}`);
+    const res = await fetch(`${API_BASE}/api/marketplace/offers?${params}`, { credentials: 'include' });
     if (res.ok) setOffers(await res.json());
   }, [filterSkill, filterCategory, filterRemote]);
 
   const fetchRequests = useCallback(async () => {
     const params = new URLSearchParams();
     if (filterSkill) params.set('skillName', filterSkill);
-    const res = await fetch(`${API_BASE}/api/marketplace/requests?${params}`);
+    const res = await fetch(`${API_BASE}/api/marketplace/requests?${params}`, { credentials: 'include' });
     if (res.ok) setRequests(await res.json());
   }, [filterSkill]);
 
@@ -368,6 +369,7 @@ export const MarketplacePage: React.FC = () => {
       const res = await fetch(`${API_BASE}/api/marketplace/offers`, {
         method: 'POST',
         headers: authHeaders(),
+        credentials: 'include',
         body: JSON.stringify({
           skillName: req.skillName,
           description: `Отклик на запрос НКО: ${req.description}`,
@@ -380,6 +382,7 @@ export const MarketplacePage: React.FC = () => {
       await fetch(`${API_BASE}/api/marketplace/match`, {
         method: 'POST',
         headers: authHeaders(),
+        credentials: 'include',
         body: JSON.stringify({ offerId: offer.id, requestId: req.id }),
       });
       await fetchRequests();
@@ -393,6 +396,7 @@ export const MarketplacePage: React.FC = () => {
       const reqRes = await fetch(`${API_BASE}/api/marketplace/requests`, {
         method: 'POST',
         headers: authHeaders(),
+        credentials: 'include',
         body: JSON.stringify({
           skillName: offer.skillName,
           description: `Запрос к волонтёру: ${offer.description}`,
@@ -404,6 +408,7 @@ export const MarketplacePage: React.FC = () => {
       await fetch(`${API_BASE}/api/marketplace/match`, {
         method: 'POST',
         headers: authHeaders(),
+        credentials: 'include',
         body: JSON.stringify({ offerId: offer.id, requestId: reqData.id }),
       });
       await fetchOffers();

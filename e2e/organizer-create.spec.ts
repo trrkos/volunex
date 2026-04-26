@@ -5,6 +5,8 @@ const ORGANIZER_PASSWORD = 'VolunexOrg2026!';
 
 test.describe('Organizer: create opportunity', () => {
   test('login as organizer, go to create-event, fill form, submit, verify in list', async ({ page }) => {
+    const title = `E2E Test Opportunity ${Date.now()}`;
+
     await page.goto('/');
     await page.getByRole('link', { name: /войти|log in|login/i }).first().click();
     await expect(page).toHaveURL(/\/(#\/)?login/);
@@ -21,13 +23,14 @@ test.describe('Organizer: create opportunity', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/создать|create|редакт/i);
 
-    await page.getByLabel(/название|title|события/i).fill('E2E Test Opportunity');
+    await page.getByLabel(/название|title|события/i).fill(title);
     await page.getByLabel(/описание|description/i).fill('E2E test description for volunteer event.');
     await page.getByLabel(/дата|date/i).fill('2026-12-01');
+    await page.getByLabel(/место|location|адрес/i).fill('Москва, тестовая площадка');
 
     await page.getByRole('button', { name: /опубликовать|publish/i }).click();
 
     await expect(page).toHaveURL(/\/(#\/)?(my-initiatives|org)/, { timeout: 15000 });
-    await expect(page.getByText(/E2E Test Opportunity/i)).toBeVisible({ timeout: 8000 });
+    await expect(page.getByRole('heading', { name: title }).first()).toBeVisible({ timeout: 8000 });
   });
 });

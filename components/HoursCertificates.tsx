@@ -268,11 +268,9 @@ export const HoursCertificatesPage: React.FC = () => {
                   const cert = await generateCertificate(new Date().getFullYear().toString());
                   if (!cert) { toast.error(t('hoursFlow.errors.unknown')); return; }
                   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-                  const token = localStorage.getItem('volunex_access_token');
-                  if (!token) return;
                   try {
                     const res = await fetch(`${baseUrl}/certificates/${cert.id}/pdf`, {
-                      headers: { Authorization: `Bearer ${token}` },
+                      credentials: 'include',
                     });
                     if (!res.ok) throw new Error();
                     const blob = await res.blob();
@@ -319,11 +317,9 @@ export const HoursCertificatesPage: React.FC = () => {
                         variant="primary"
                         onClick={async () => {
                           const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-                          const token = localStorage.getItem('volunex_access_token');
-                          if (!token) return;
                           try {
                             const res = await fetch(`${baseUrl}/certificates/${c.id}/pdf`, {
-                              headers: { Authorization: `Bearer ${token}` },
+                              credentials: 'include',
                             });
                             if (!res.ok) throw new Error();
                             const blob = await res.blob();
@@ -352,4 +348,3 @@ export const HoursCertificatesPage: React.FC = () => {
     </PageContainer>
   );
 };
-

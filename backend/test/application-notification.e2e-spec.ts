@@ -51,16 +51,16 @@ describe('Application creates organizer notification (e2e)', () => {
       .post('/auth/login')
       .send({ email: organizerEmail, password: organizerPassword })
       .expect((res) => expect([200, 201]).toContain(res.status));
-    const orgToken = (loginOrg.body as { accessToken?: string }).accessToken;
+    const orgCookies = loginOrg.headers['set-cookie'] as string[] | undefined;
     const orgUser = (loginOrg.body as { user?: { id: string } }).user;
-    expect(orgToken).toBeDefined();
+    expect(orgCookies?.length).toBeGreaterThan(0);
     expect(orgUser?.id).toBeDefined();
 
     const orgMember = await prisma.orgMember.findFirst({ where: { userId: orgUser!.id } });
     if (!orgMember) throw new Error('Organizer has no organization in seed');
     const oppRes = await request(app.getHttpServer())
       .post('/opportunities')
-      .set('Authorization', `Bearer ${orgToken}`)
+      .set('Cookie', orgCookies!)
       .send({
         title: 'E2E Test Opportunity',
         organizationId: orgMember.organizationId,
@@ -79,8 +79,8 @@ describe('Application creates organizer notification (e2e)', () => {
       .post('/auth/login')
       .send({ email: volunteerEmail, password: volunteerPassword })
       .expect((res) => expect([200, 201]).toContain(res.status));
-    const volToken = (loginVol.body as { accessToken?: string }).accessToken;
-    expect(volToken).toBeDefined();
+    const volCookies = loginVol.headers['set-cookie'] as string[] | undefined;
+    expect(volCookies?.length).toBeGreaterThan(0);
 
     const beforeCount = await prisma.notification.count({
       where: { userId: orgUser!.id, type: NotificationType.NEW_APPLICATION },
@@ -88,7 +88,7 @@ describe('Application creates organizer notification (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/opportunities/${opportunityId}/apply`)
-      .set('Authorization', `Bearer ${volToken}`)
+      .set('Cookie', volCookies!)
       .send({ method: 'ONE_CLICK' })
       .expect((res) => expect([200, 201]).toContain(res.status));
 

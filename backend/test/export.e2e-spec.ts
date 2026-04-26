@@ -10,7 +10,7 @@ import { PrismaService } from '../src/modules/prisma/prisma.service';
 
 describe('Admin Export (e2e)', () => {
   let app: INestApplication;
-  let adminToken: string;
+  let adminCookies: string[] | undefined;
   const originalFeatureEsg = process.env.FEATURE_ESG;
 
   beforeAll(async () => {
@@ -42,14 +42,14 @@ describe('Admin Export (e2e)', () => {
     if (admin) {
       await prisma.user.update({
         where: { id: admin.id },
-        data: { passwordHash: await bcrypt.hash('admin123', 10) },
+        data: { passwordHash: await bcrypt.hash('admin123', 12) },
       });
     }
 
     const loginRes = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email: 'admin@volunex.local', password: 'admin123' });
-    if (loginRes.body?.accessToken) adminToken = loginRes.body.accessToken;
+    adminCookies = loginRes.headers['set-cookie'] as string[] | undefined;
   });
 
   afterAll(async () => {
@@ -58,11 +58,11 @@ describe('Admin Export (e2e)', () => {
     await app.close();
   });
 
-  it('GET /admin/export/applications with admin JWT returns 200 and CSV when FEATURE_ESG=true', () => {
-    if (!adminToken) return;
+  it('GET /admin/export/applications with admin cookie returns 200 and CSV when FEATURE_ESG=true', () => {
+    if (!adminCookies) return;
     return request(app.getHttpServer())
       .get('/admin/export/applications?from=2024-01-01&to=2024-12-31')
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Cookie', adminCookies)
       .expect(200)
       .expect('Content-Type', /text\/csv/)
       .expect((res: { text: string }) => {
@@ -70,11 +70,11 @@ describe('Admin Export (e2e)', () => {
       });
   });
 
-  it('GET /admin/export/hours with admin JWT returns 200 and CSV when FEATURE_ESG=true', () => {
-    if (!adminToken) return;
+  it('GET /admin/export/hours with admin cookie returns 200 and CSV when FEATURE_ESG=true', () => {
+    if (!adminCookies) return;
     return request(app.getHttpServer())
       .get('/admin/export/hours?from=2024-01-01&to=2024-12-31')
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Cookie', adminCookies)
       .expect(200)
       .expect('Content-Type', /text\/csv/)
       .expect((res: { text: string }) => {

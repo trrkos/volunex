@@ -10,13 +10,14 @@ import { JwtService } from '@nestjs/jwt';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
 import { UserStatus } from '@prisma/client';
+import { ACCESS_TOKEN_COOKIE, readCookie } from '../../common/auth/auth-cookies';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../../common/event-bus/event-bus.service';
 
 /**
  * Chat WebSocket (Socket.IO).
  * URL: ws://<host>:<port>/chat (or same path with wss).
- * Auth: handshake.auth.token or handshake.query.token = JWT access token.
+ * Auth: JWT access token from HttpOnly cookie.
  * Events from client: join(conversationId), typing(conversationId).
  * Events to client: message:new(messagePayload), typing({ userId, conversationId }).
  */
@@ -56,12 +57,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   async handleConnection(client: Socket) {
-    const token =
-      (client.handshake.auth?.token as string) ||
-      (client.handshake.query?.token as string) ||
-      '';
+    const token = readCookie(client.handshake.headers.cookie, ACCESS_TOKEN_COOKIE);
     if (!token) {
-      this.logger.warn('Chat connection without token');
+      this.logger.warn('Chat connection without auth cookie');
       client.disconnect();
       return;
     }
@@ -83,7 +81,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       (client.data as { userId: string }).userId = payload.sub;
       this.logger.debug(`Chat connected: ${payload.sub}`);
     } catch {
-      this.logger.warn('Chat connection invalid token');
+      this.logger.warn('Chat connection invalid auth cookie');
       client.disconnect();
     }
   }
