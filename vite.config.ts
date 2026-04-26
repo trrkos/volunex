@@ -39,6 +39,15 @@ export default defineConfig(() => ({
                 options: { cacheName: 'google-fonts', expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 } },
               },
               {
+                urlPattern: /^https:\/\/(tiles\.openfreemap\.org|api\.maptiler\.com|tiles\.stadiamaps\.com|basemaps\.cartocdn\.com)\/.*/i,
+                handler: 'StaleWhileRevalidate',
+                options: {
+                  cacheName: 'map-assets-cache',
+                  cacheableResponse: { statuses: [0, 200] },
+                  expiration: { maxEntries: 700, maxAgeSeconds: 60 * 60 * 24 * 7 },
+                },
+              },
+              {
                 urlPattern: /\/api\/opportunities\//,
                 handler: 'NetworkFirst',
                 options: {

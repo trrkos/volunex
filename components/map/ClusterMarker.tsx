@@ -4,19 +4,6 @@ import { motion } from 'framer-motion';
 
 import { CATEGORY_COLORS } from '../../config/markerConfig';
 
-/** Эмодзи по ключам CATEGORY_COLORS (кроме default) — для крупных кластеров */
-const CATEGORY_EMOJI: Record<string, string> = {
-  экология: '🌿',
-  дети: '👶',
-  медицина: '🏥',
-  образование: '📚',
-  спорт: '⚽',
-  животные: '🐾',
-  пожилые: '👴',
-  искусство: '🎨',
-  социальное: '🤝',
-};
-
 interface ClusterMarkerProps {
   longitude: number;
   latitude: number;
@@ -56,11 +43,6 @@ export function ClusterMarker({
     [baseColor]
   );
 
-  const emoji =
-    count >= 50
-      ? CATEGORY_EMOJI[dominantCategory.toLowerCase().trim()] ?? '📍'
-      : null;
-
   const shadowRgb = useMemo(() => {
     const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(baseColor);
     if (!m) return '99, 102, 241';
@@ -87,18 +69,7 @@ export function ClusterMarker({
           boxShadow: `0 4px 16px rgba(${shadowRgb}, 0.45)`,
         }}
       >
-        {emoji ? (
-          <>
-            <span className="text-[1.1rem] leading-none" aria-hidden>
-              {emoji}
-            </span>
-            <span className="text-[0.65rem] font-semibold opacity-95 mt-0.5">
-              {count}
-            </span>
-          </>
-        ) : (
-          count
-        )}
+        {count}
       </motion.div>
     </Marker>
   );

@@ -10,6 +10,7 @@ import { OfflineBanner } from './OfflineBanner';
 import { useTranslation } from 'react-i18next';
 import { useDarkMode } from '../../src/hooks/useDarkMode';
 import { getAuthHeaders } from '../../api';
+import { preloadMapPage } from '../../utils/routePreload';
 
 // ─── CrisisBanner ─────────────────────────────────────────────────────────────
 
@@ -259,6 +260,8 @@ export const Navbar: React.FC = () => {
             <Link
               to="/map"
               aria-current={location.pathname === '/map' ? 'page' : undefined}
+              onFocus={preloadMapPage}
+              onPointerEnter={preloadMapPage}
               className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${isScrolled || location.pathname !== '/' ? 'hover:bg-stone-100 text-stone-600' : 'hover:bg-white/10 text-stone-200'}`}
             >
               {t('nav.map')}
@@ -582,7 +585,7 @@ export const Navbar: React.FC = () => {
                 <span className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-400">→</span>
               </Link>
 
-              <Link to="/map" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-between px-6 py-4 rounded-2xl hover:bg-stone-50 transition-colors">
+              <Link to="/map" onClick={() => setIsMenuOpen(false)} onFocus={preloadMapPage} onPointerEnter={preloadMapPage} className="flex items-center justify-between px-6 py-4 rounded-2xl hover:bg-stone-50 transition-colors">
                 <span className="text-lg font-serif text-stone-900">{t('nav.map')}</span>
                 <span className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-400">→</span>
               </Link>

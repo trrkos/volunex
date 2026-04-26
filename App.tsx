@@ -3,6 +3,7 @@ import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-d
 import { Navbar, Footer } from './components/ui/Layouts';
 import { setOnUnauthorized } from './api';
 import { useAppStore } from './store';
+import { loadMapPage, preloadMapPage } from './utils/routePreload';
 
 /** Только для отладки: true отключает приложение и показывает «APP WORKING». В продакшене всегда false. */
 const DEBUG_MINIMAL_APP = false;
@@ -110,9 +111,7 @@ const RecommendationsPage = React.lazy(() =>
 const AchievementsPage = React.lazy(() =>
   import('./components/AchievementsPage').then((m) => ({ default: m.AchievementsPage }))
 );
-const MapPage = React.lazy(() =>
-  import('./components/MapPage').then((m) => ({ default: m.MapPage }))
-);
+const MapPage = React.lazy(loadMapPage);
 const TermsPage = React.lazy(() =>
   import('./components/TermsPage').then((m) => ({ default: m.TermsPage }))
 );
@@ -233,6 +232,29 @@ const App: React.FC = () => {
   useEffect(() => {
     setOnUnauthorized(() => useAppStore.getState().logout());
   }, []);
+
+  useEffect(() => {
+    if (location.pathname === '/map') return;
+
+    const win = window as Window & {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout?: number }
+      ) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const handle = win.requestIdleCallback
+      ? win.requestIdleCallback(() => preloadMapPage(), { timeout: 3000 })
+      : window.setTimeout(preloadMapPage, 1600);
+
+    return () => {
+      if (win.cancelIdleCallback && win.requestIdleCallback) {
+        win.cancelIdleCallback(handle);
+      } else {
+        window.clearTimeout(handle);
+      }
+    };
+  }, [location.pathname]);
 
   // Pages where the marketing footer should NOT be visible
   const hideFooterRoutes = ['/app', '/volunteer', '/org', '/admin', '/moderator', '/moderation', '/hours', '/recommendations', '/achievements', '/org/verification', '/settings', '/create-event', '/my-projects', '/my-applications', '/my-initiatives', '/messages', '/me', '/profile', '/forgot-password', '/reset-password', '/suspended', '/volunteer/dna', '/volunteer/calendar', '/volunteer/groups', '/crisis', '/mentorship', '/challenges'];

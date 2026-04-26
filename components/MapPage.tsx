@@ -6,12 +6,12 @@ import React, {
   useEffect,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Map, { MapRef } from 'react-map-gl/maplibre';
+import MapView, { MapRef } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { motion, AnimatePresence } from 'framer-motion';
 import Supercluster from 'supercluster';
 import { useTranslation } from 'react-i18next';
-import { MapPin, Loader2, ArrowRight } from 'lucide-react';
+import { MapPin, Loader2, ArrowRight, Search } from 'lucide-react';
 
 import { useAppStore } from '../store';
 import type { GeocodingResult } from '../services/geocodingService';
@@ -48,6 +48,8 @@ interface ClusterFeature {
   geometry: { type: 'Point'; coordinates: [number, number] };
 }
 type MapClusterItem = ClusterPoint | ClusterFeature;
+
+const MAP_LOADING_FALLBACK_MS = 4500;
 
 function isClusterFeature(
   item: MapClusterItem
@@ -86,11 +88,47 @@ const categoriesFromOpportunities = (items: Opportunity[]): string[] => {
   return ['all', ...Array.from(set).sort()];
 };
 
+const MapLoadingOverlay: React.FC<{ visible: boolean; label: string }> = ({
+  visible,
+  label,
+}) => (
+  <AnimatePresence>
+    {visible && (
+      <motion.div
+        key="map-loading-overlay"
+        className="pointer-events-none absolute inset-0 z-[8] overflow-hidden"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.18 }}
+        aria-hidden="true"
+      >
+        <div className="absolute inset-0 bg-stone-100/35 backdrop-blur-[1px]" />
+        <div
+          className="absolute inset-0 opacity-25"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(120, 113, 108, 0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(120, 113, 108, 0.16) 1px, transparent 1px)',
+            backgroundSize: '72px 72px',
+          }}
+        />
+        <div className="absolute left-1/2 top-5 -translate-x-1/2 rounded-full border border-white/80 bg-white/90 px-4 py-2 text-sm font-medium text-stone-700 shadow-lg shadow-stone-900/10 backdrop-blur">
+          <span className="inline-flex items-center gap-2">
+            <Loader2 size={14} className="animate-spin text-stone-500" />
+            {label}
+          </span>
+        </div>
+      </motion.div>
+    )}
+  </AnimatePresence>
+);
+
 export const MapPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { listOpportunities } = useAppStore();
   const mapRef = useRef<MapRef>(null);
+  const mapLoadingFallbackRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   /** После клика в сайдбаре — показываем попап только когда карта долетит (moveend). */
   const pendingSelectionIdRef = useRef<string | null>(null);
   const clearSearchInAreaBtnAfterLoadRef = useRef(false);
@@ -105,6 +143,7 @@ export const MapPage: React.FC = () => {
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [filterType, setFilterType] = useState<string>('all');
   const [mapStyle, setMapStyle] = useState<MapStyleKey>(DEFAULT_MAP_STYLE);
+  const [mapVisualLoading, setMapVisualLoading] = useState(true);
   const [viewState, setViewState] = useState({
     longitude: MAP_CONFIG.defaultCenter.lng,
     latitude: MAP_CONFIG.defaultCenter.lat,
@@ -130,12 +169,35 @@ export const MapPage: React.FC = () => {
   } | null>(null);
   const [showSearchInAreaButton, setShowSearchInAreaButton] = useState(false);
 
+  const clearMapLoadingFallback = useCallback(() => {
+    if (mapLoadingFallbackRef.current) {
+      window.clearTimeout(mapLoadingFallbackRef.current);
+      mapLoadingFallbackRef.current = null;
+    }
+  }, []);
+
+  const startMapVisualLoading = useCallback(() => {
+    clearMapLoadingFallback();
+    setMapVisualLoading(true);
+    mapLoadingFallbackRef.current = window.setTimeout(() => {
+      setMapVisualLoading(false);
+      mapLoadingFallbackRef.current = null;
+    }, MAP_LOADING_FALLBACK_MS);
+  }, [clearMapLoadingFallback]);
+
+  const finishMapVisualLoading = useCallback(() => {
+    clearMapLoadingFallback();
+    setMapVisualLoading(false);
+  }, [clearMapLoadingFallback]);
+
+  useEffect(() => clearMapLoadingFallback, [clearMapLoadingFallback]);
+
   const loadOpportunities = useCallback(async () => {
     setLoading(true);
     const res = await listOpportunities({
       category: filterCategory || undefined,
       type: filterType === 'all' ? undefined : (filterType as OpportunityType),
-      page: { limit: 200, cursor: null },
+      page: { limit: 100, cursor: null },
       ...(mapBbox
         ? {
             bboxNorth: mapBbox.bboxNorth,
@@ -249,17 +311,16 @@ export const MapPage: React.FC = () => {
   const handleMoveStart = useCallback(
     (e: { originalEvent?: unknown }) => {
       if (e.originalEvent) userMapPanRef.current = true;
+      if (!e.originalEvent || programmaticCameraRef.current) {
+        startMapVisualLoading();
+      }
     },
-    []
+    [startMapVisualLoading]
   );
 
   /** По завершении перелёта (moveend) показываем попап, если выбор был из сайдбара. */
   const handleMoveEnd = useCallback(() => {
     updateClusters();
-    if (pendingSelectionIdRef.current !== null) {
-      setShowPopupAfterFly(true);
-      pendingSelectionIdRef.current = null;
-    }
     if (programmaticCameraRef.current) {
       programmaticCameraRef.current = false;
       return;
@@ -267,8 +328,18 @@ export const MapPage: React.FC = () => {
     if (userMapPanRef.current) {
       setShowSearchInAreaButton(true);
       userMapPanRef.current = false;
+      startMapVisualLoading();
     }
-  }, [updateClusters]);
+  }, [startMapVisualLoading, updateClusters]);
+
+  const handleMapIdle = useCallback(() => {
+    updateClusters();
+    finishMapVisualLoading();
+    if (pendingSelectionIdRef.current !== null) {
+      setShowPopupAfterFly(true);
+      pendingSelectionIdRef.current = null;
+    }
+  }, [finishMapVisualLoading, updateClusters]);
 
   const handleSearchInArea = useCallback(() => {
     const map = mapRef.current?.getMap();
@@ -297,13 +368,14 @@ export const MapPage: React.FC = () => {
       setRadiusCenter({ lat: loc.lat, lng: loc.lng });
 
       programmaticCameraRef.current = true;
+      startMapVisualLoading();
       mapRef.current?.flyTo({
         center: [loc.lng, loc.lat],
         zoom: 12,
         duration: 800,
       });
     },
-    []
+    [startMapVisualLoading]
   );
 
   const handleUseRealLocation = useCallback(() => {
@@ -332,6 +404,7 @@ export const MapPage: React.FC = () => {
     const map = mapRef.current?.getMap();
     if (!map || displayedWithGeo.length === 0) return;
     programmaticCameraRef.current = true;
+    startMapVisualLoading();
     if (displayedWithGeo.length === 1) {
       const o = displayedWithGeo[0];
       map.flyTo({
@@ -354,7 +427,7 @@ export const MapPage: React.FC = () => {
       ],
       { padding: 48, duration: 1000, maxZoom: 14 }
     );
-  }, [displayedWithGeo]);
+  }, [displayedWithGeo, startMapVisualLoading]);
 
   const mapCenter = useMemo(
     () => ({ lat: viewState.latitude, lng: viewState.longitude }),
@@ -372,13 +445,14 @@ export const MapPage: React.FC = () => {
   const handleAddressSelect = useCallback(
     (result: GeocodingResult) => {
       programmaticCameraRef.current = true;
+      startMapVisualLoading();
       mapRef.current?.flyTo({
         center: [result.lng, result.lat],
         zoom: 14,
         duration: 1000,
       });
     },
-    []
+    [startMapVisualLoading]
   );
 
   useEffect(() => {
@@ -396,13 +470,22 @@ export const MapPage: React.FC = () => {
         MAP_CONFIG.maxZoom
       );
       programmaticCameraRef.current = true;
+      startMapVisualLoading();
       mapRef.current?.flyTo({
         center: [lng, lat],
         zoom: expansionZoom,
         duration: 800,
       });
     },
-    [supercluster]
+    [startMapVisualLoading, supercluster]
+  );
+
+  const handleMapStyleChange = useCallback(
+    (style: MapStyleKey) => {
+      startMapVisualLoading();
+      setMapStyle(style);
+    },
+    [startMapVisualLoading]
   );
 
   const toMarkerData = (opp: Opportunity) => ({
@@ -517,6 +600,7 @@ export const MapPage: React.FC = () => {
                         setShowPopupAfterFly(false);
                         pendingSelectionIdRef.current = opp.id;
                         programmaticCameraRef.current = true;
+                        startMapVisualLoading();
                         mapRef.current?.flyTo({
                           center: [opp.geo!.lng, opp.geo!.lat],
                           zoom: 14,
@@ -621,13 +705,14 @@ export const MapPage: React.FC = () => {
             </div>
           ) : (
             <>
-            <Map
+            <MapView
               ref={mapRef}
               {...viewState}
               onMove={(e) => setViewState(e.viewState)}
               onMoveStart={handleMoveStart}
               onMoveEnd={handleMoveEnd}
               onLoad={updateClusters}
+              onIdle={handleMapIdle}
               mapStyle={MAP_STYLES[mapStyle]}
               style={{ width: '100%', height: '100%' }}
               minZoom={MAP_CONFIG.minZoom}
@@ -708,11 +793,16 @@ export const MapPage: React.FC = () => {
 
               <MapControls
                 currentStyle={mapStyle}
-                onStyleChange={setMapStyle}
+                onStyleChange={handleMapStyleChange}
                 onFitAll={displayedWithGeo.length > 0 ? handleFitAll : undefined}
                 onLocateClick={() => setShowLocationPicker(true)}
               />
-            </Map>
+            </MapView>
+
+            <MapLoadingOverlay
+              visible={mapVisualLoading}
+              label={t('map.loadingTiles', 'Карта догружается')}
+            />
 
             <AnimatePresence>
               {showSearchInAreaButton && (
@@ -730,7 +820,8 @@ export const MapPage: React.FC = () => {
                     onClick={() => void handleSearchInArea()}
                     className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-800 shadow-lg border border-gray-200 hover:bg-gray-50 hover:border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   >
-                    🔍 {t('map.searchInArea', 'Искать в этой области')}
+                    <Search size={14} />
+                    {t('map.searchInArea', 'Искать в этой области')}
                   </button>
                 </motion.div>
               )}
