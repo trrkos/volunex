@@ -113,6 +113,7 @@ export interface AppState {
 
   // Data Actions
   addOpportunity: (opp: Opportunity) => void;
+  loadOpportunity: (id: string) => Promise<{ ok: true; opportunity: Opportunity } | { ok: false; error: ApiError }>;
   listOpportunities: (req: ListOpportunitiesRequest) => Promise<{ ok: true; page: ListOpportunitiesResult } | { ok: false; error: ApiError }>;
   loadOrganizerOpportunities: () => Promise<void>;
   loadOrgMembers: () => Promise<void>;

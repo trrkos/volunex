@@ -1,22 +1,32 @@
 /* eslint-disable react-hooks/rules-of-hooks -- conditional useEffects by design; see LINT-WARNINGS.md */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, FileText, Paperclip, Send, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { Attachment, FormField } from '../types';
+import type { Opportunity } from '../types';
 import { DEFAULT_FILE_CONSTRAINTS, formatBytes, validateFiles } from '../utils/files';
 import { parseFormError } from '../hooks/useFormError';
 import { PageContainer } from './ui/Layouts';
 import { Button, FormError, TextAreaField, TextField, toast } from './ui';
+import { getApiErrorMessage } from '../utils/apiError';
+import type { ApiError } from '../api';
 
 export const ApplyPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { opportunities, currentUser, applications, applyToOpportunityWithForm } = useAppStore();
+  const { opportunities, currentUser, applications, loadOpportunity, applyToOpportunityWithForm } = useAppStore();
+  const [isLoadingOpportunity, setIsLoadingOpportunity] = useState(false);
+  const [loadOpportunityError, setLoadOpportunityError] = useState<ApiError | null>(null);
+  const [loadedOpportunity, setLoadedOpportunity] = useState<Opportunity | null>(null);
+  const loadOpportunityRequestRef = useRef(0);
 
-  const opportunity = useMemo(() => opportunities.find((o) => o.id === id), [opportunities, id]);
+  const opportunity = useMemo(
+    () => opportunities.find((o) => o.id === id) ?? (loadedOpportunity?.id === id ? loadedOpportunity : null),
+    [opportunities, id, loadedOpportunity],
+  );
   const myApplied = useMemo(() => {
     if (!currentUser || !opportunity) return false;
     return applications.some((a) => a.opportunityId === opportunity.id && a.volunteerId === currentUser.id);
@@ -52,6 +62,34 @@ export const ApplyPage: React.FC = () => {
   const hasFailed = attachments.some((a) => a.status === 'failed');
   const canSubmit = motivation.trim() && !hasUploading && !hasFailed && !isSubmitting;
 
+  useEffect(() => {
+    if (!id || opportunity) return;
+    const requestId = loadOpportunityRequestRef.current + 1;
+    loadOpportunityRequestRef.current = requestId;
+    setIsLoadingOpportunity(true);
+    setLoadOpportunityError(null);
+    loadOpportunity(id).then((res) => {
+      if (loadOpportunityRequestRef.current !== requestId) return;
+      setIsLoadingOpportunity(false);
+      if ('error' in res) setLoadOpportunityError(res.error);
+      else setLoadedOpportunity(res.opportunity);
+    });
+  }, [id, opportunity, loadOpportunity]);
+
+  if (!opportunity && isLoadingOpportunity) {
+    return (
+      <PageContainer>
+        <div className="max-w-2xl">
+          <Button variant="ghost" onClick={() => navigate('/opportunities')} className="px-0 rounded-none text-stone-500 hover:text-stone-900">
+            <ArrowLeft size={16} />
+            {t('details.backToCatalog')}
+          </Button>
+          <h1 className="mt-8 text-3xl font-serif text-stone-900">{t('common.loading')}</h1>
+        </div>
+      </PageContainer>
+    );
+  }
+
   if (!opportunity) {
     return (
       <PageContainer>
@@ -61,7 +99,9 @@ export const ApplyPage: React.FC = () => {
             {t('details.backToCatalog')}
           </Button>
           <h1 className="mt-8 text-3xl font-serif text-stone-900">{t('details.notFoundTitle')}</h1>
-          <p className="mt-3 text-stone-600">{t('details.notFoundDesc')}</p>
+          <p className="mt-3 text-stone-600">
+            {loadOpportunityError ? getApiErrorMessage(t, loadOpportunityError) : t('details.notFoundDesc')}
+          </p>
         </div>
       </PageContainer>
     );

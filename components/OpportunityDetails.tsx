@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { MapPin, Calendar, Users, ArrowLeft, ArrowRight, Star, CheckCircle2, ChevronRight, Flag } from 'lucide-react';
@@ -9,6 +9,7 @@ import { Button, EmptyState, SkeletonBox, SkeletonText, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 import type { ApiError } from '../api';
 import { ApplicationStatus, ModerationTargetType, ReviewTargetType, UserRole } from '../types';
+import type { Opportunity } from '../types';
 import { ReportModal } from './ReportModal';
 import { getVolunteerOpportunityMatch } from '../utils/matching';
 import { ReviewForm } from './reviews/ReviewForm';
@@ -22,8 +23,10 @@ export const OpportunityDetailsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { opportunities, currentUser, applications, applyToOpportunity, cancelApplication, reviews, loadOpportunitySentiment, isLoading } = useAppStore();
+  const { opportunities, currentUser, applications, applyToOpportunity, cancelApplication, reviews, loadOpportunity, loadOpportunitySentiment, isLoading } = useAppStore();
   const [reportOpen, setReportOpen] = useState(false);
+  const [isLoadingOpportunity, setIsLoadingOpportunity] = useState(false);
+  const [loadOpportunityError, setLoadOpportunityError] = useState<ApiError | null>(null);
   const [sentiment, setSentiment] = useState<OpportunitySentiment | null>(null);
   const [conflict, setConflict] = useState<ConflictResult | null>(null);
   const [conflictDismissed, setConflictDismissed] = useState(false);
@@ -32,8 +35,13 @@ export const OpportunityDetailsPage: React.FC = () => {
   const [selectedGroupId, setSelectedGroupId] = useState<string>('');
   const [groupApplying, setGroupApplying] = useState(false);
   const { trackApplication: abTrackApplication } = useABTracking();
+  const [loadedOpportunity, setLoadedOpportunity] = useState<Opportunity | null>(null);
+  const loadOpportunityRequestRef = useRef(0);
 
-  const opportunity = useMemo(() => opportunities.find((o) => o.id === id), [opportunities, id]);
+  const opportunity = useMemo(
+    () => opportunities.find((o) => o.id === id) ?? (loadedOpportunity?.id === id ? loadedOpportunity : null),
+    [opportunities, id, loadedOpportunity],
+  );
   const myApplication = useMemo(() => {
     if (!currentUser || !opportunity) return null;
     return applications.find((a) => a.opportunityId === opportunity.id && a.volunteerId === currentUser.id) ?? null;
@@ -54,6 +62,20 @@ export const OpportunityDetailsPage: React.FC = () => {
     [applications, opportunity],
   );
   const isFull = !!(opportunity && opportunity.spotsTotal > 0 && opportunity.spotsFilled >= opportunity.spotsTotal);
+
+  useEffect(() => {
+    if (!id || opportunity) return;
+    const requestId = loadOpportunityRequestRef.current + 1;
+    loadOpportunityRequestRef.current = requestId;
+    setIsLoadingOpportunity(true);
+    setLoadOpportunityError(null);
+    loadOpportunity(id).then((res) => {
+      if (loadOpportunityRequestRef.current !== requestId) return;
+      setIsLoadingOpportunity(false);
+      if ('error' in res) setLoadOpportunityError(res.error);
+      else setLoadedOpportunity(res.opportunity);
+    });
+  }, [id, opportunity, loadOpportunity]);
 
   const organizerReviews = useMemo(() => {
     if (!opportunity) return [];
@@ -108,7 +130,7 @@ export const OpportunityDetailsPage: React.FC = () => {
     </div>
   );
 
-  if (!opportunity && isLoading) {
+  if (!opportunity && (isLoading || isLoadingOpportunity)) {
     return (
       <PageContainer className="pb-20">
         <div className="mb-8">
@@ -128,7 +150,7 @@ export const OpportunityDetailsPage: React.FC = () => {
       <PageContainer>
         <EmptyState
           title={t('details.notFoundTitle')}
-          description={t('details.notFoundDesc')}
+          description={loadOpportunityError ? getApiErrorMessage(t, loadOpportunityError) : t('details.notFoundDesc')}
           action={
             <Button variant="secondary" onClick={() => navigate('/opportunities')}>
               <ArrowLeft size={18} />
@@ -638,4 +660,3 @@ export const OpportunityDetailsPage: React.FC = () => {
     </PageContainer>
   );
 };
-

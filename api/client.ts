@@ -80,7 +80,7 @@ import type {
   ListProductEventsRequest,
   ListProductEventsResult,
 } from './contracts';
-import type { Notification, User } from '../types';
+import type { Notification, Opportunity, User } from '../types';
 import { NOTIFICATIONS } from '../constants';
 import { ApiError } from './errors';
 import {
@@ -178,6 +178,7 @@ export interface ApiClient {
   ) => Promise<UpdateOrgConversationMetaResult>;
 
   // Lists (backend-ready)
+  getOpportunity: (snapshot: ApiSnapshot, currentUser: User | null, id: string) => Promise<Opportunity>;
   listOpportunities: (snapshot: ApiSnapshot, currentUser: User | null, req: ListOpportunitiesRequest) => Promise<ListOpportunitiesResult>;
   listRecommendations: (snapshot: ApiSnapshot, currentUser: User | null, req: ListRecommendationsRequest) => Promise<ListRecommendationsResult>;
   createReview: (snapshot: ApiSnapshot, currentUser: User | null, req: CreateReviewRequest) => Promise<CreateReviewResult>;
@@ -444,6 +445,11 @@ function createMockClient(): ApiClient {
     revokeOrgInvite: async (snapshot, currentUser, req) => mockRevokeOrgInvite(snapshot, currentUser, req),
     acceptOrgInvite: async (snapshot, currentUser, req) => mockAcceptOrgInvite(snapshot, currentUser, req),
     updateOrgConversationMeta: async (snapshot, currentUser, req) => mockUpdateOrgConversationMeta(snapshot, currentUser, req),
+    getOpportunity: async (snapshot, _currentUser, id) => {
+      const opportunity = snapshot.opportunities.find((opp) => opp.id === id);
+      if (!opportunity) throw new ApiError('Opportunity not found', 'NOT_FOUND', { status: 404 });
+      return opportunity;
+    },
     listOpportunities: async (snapshot, currentUser, req) => mockListOpportunities(snapshot, currentUser, req),
     listRecommendations: async (snapshot, currentUser, req) => mockListRecommendations(snapshot, currentUser, req),
     createReview: async (snapshot, currentUser, req) => mockCreateReview(snapshot, currentUser, req),
@@ -745,6 +751,8 @@ function createHttpClient(): ApiClient {
       restPost<AcceptOrgInviteResult>('/organizations/invites/accept', { token: req.token }),
     updateOrgConversationMeta: async (_snapshot, _currentUser, req) =>
       restPatch<UpdateOrgConversationMetaResult>(`/organizations/${req.organizationId}/conversations/${req.conversationId}/meta`, req.patch),
+    getOpportunity: async (_snapshot, _currentUser, id) =>
+      restGet<Opportunity>(`/opportunities/${id}`),
     listOpportunities: async (_snapshot, _currentUser, req) => {
       const params: Record<string, string | number | undefined | null> = {
         q: req.q,
