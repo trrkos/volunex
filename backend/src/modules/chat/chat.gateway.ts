@@ -13,6 +13,7 @@ import { UserStatus } from '@prisma/client';
 import { ACCESS_TOKEN_COOKIE, readCookie } from '../../common/auth/auth-cookies';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../../common/event-bus/event-bus.service';
+import { getSocketCorsOptions } from '../../common/websocket/socket-cors';
 
 /**
  * Chat WebSocket (Socket.IO).
@@ -34,7 +35,7 @@ export interface MessageNewPayload {
 
 @WebSocketGateway({
   namespace: CHAT_NAMESPACE,
-  cors: { origin: '*' },
+  cors: getSocketCorsOptions(),
 })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()

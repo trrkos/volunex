@@ -47,7 +47,7 @@ interface UseCrisisSocketResult {
 
 function getSocketBaseUrl(): string {
   const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
-  return base || 'http://localhost:3000';
+  return base || 'http://localhost:3001';
 }
 
 export const useCrisisSocket = (crisisId?: string): UseCrisisSocketResult => {

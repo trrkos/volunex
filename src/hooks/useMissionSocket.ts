@@ -80,7 +80,7 @@ export function useMissionSocket(missionId: string | undefined): UseMissionSocke
     if (!missionId) return;
 
     const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
-    const uri = baseUrl || 'http://localhost:3000';
+    const uri = baseUrl || 'http://localhost:3001';
 
     const socket = io(`${uri}/mission`, {
       withCredentials: true,

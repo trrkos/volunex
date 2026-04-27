@@ -16,10 +16,11 @@ import { UserStatus, TaskStatus } from '@prisma/client';
 import { ACCESS_TOKEN_COOKIE, readCookie } from '../../common/auth/auth-cookies';
 import { PrismaService } from '../prisma/prisma.service';
 import { MissionService } from './mission.service';
+import { getSocketCorsOptions } from '../../common/websocket/socket-cors';
 
 const USER_ROOM_PREFIX = 'user:';
 
-@WebSocketGateway({ namespace: '/mission', cors: { origin: '*' } })
+@WebSocketGateway({ namespace: '/mission', cors: getSocketCorsOptions() })
 export class MissionGateway implements OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit {
   @WebSocketServer()
   server!: Server;

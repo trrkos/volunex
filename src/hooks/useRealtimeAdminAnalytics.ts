@@ -20,7 +20,7 @@ export const useRealtimeAdminAnalytics = () => {
     
     const connect = () => {
       const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
-      const uri = baseUrl || 'http://localhost:3000';
+      const uri = baseUrl || 'http://localhost:3001';
       
       const socket = io(`${uri}/admin-analytics`, {
         withCredentials: true,

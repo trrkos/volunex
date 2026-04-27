@@ -9,10 +9,11 @@ import { Server, Socket } from 'socket.io';
 import { UseGuards, Logger } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RealtimeAnalyticsService } from './realtime-analytics.service';
+import { getSocketCorsOptions } from '../../common/websocket/socket-cors';
 
 @WebSocketGateway({
   namespace: '/admin-analytics',
-  cors: { origin: '*' },
+  cors: getSocketCorsOptions(),
 })
 export class RealtimeAnalyticsGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect

@@ -175,7 +175,7 @@ export const CrisisAlert: React.FC = () => {
 
   useEffect(() => {
     const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
-    const uri = base || 'http://localhost:3000';
+    const uri = base || 'http://localhost:3001';
 
     const socket = io(`${uri}/crisis`, {
       withCredentials: true,

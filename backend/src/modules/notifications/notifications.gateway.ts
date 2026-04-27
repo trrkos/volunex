@@ -13,13 +13,14 @@ import { ACCESS_TOKEN_COOKIE, readCookie } from '../../common/auth/auth-cookies'
 import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../../common/event-bus/event-bus.service';
 import type { NotificationResponse } from './notifications.service';
+import { getSocketCorsOptions } from '../../common/websocket/socket-cors';
 
 const NOTIFICATIONS_NAMESPACE = '/notifications';
 const USER_ROOM_PREFIX = 'user:';
 
 @WebSocketGateway({
   namespace: NOTIFICATIONS_NAMESPACE,
-  cors: { origin: '*' },
+  cors: getSocketCorsOptions(),
 })
 export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
