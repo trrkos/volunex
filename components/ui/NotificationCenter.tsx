@@ -21,7 +21,15 @@ const formatDateTime = (value: string, locale: string) => {
 export const NotificationCenter: React.FC = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { currentUser, notifications, markNotificationRead, markAllNotificationsRead } = useAppStore();
+  const {
+    currentUser,
+    notifications,
+    notificationsLoading,
+    notificationsError,
+    fetchNotifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+  } = useAppStore();
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'messages' | 'applications' | 'system'>('all');
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -52,6 +60,16 @@ export const NotificationCenter: React.FC = () => {
   const unreadCount = useMemo(() => items.filter((n) => !n.read).length, [items]);
 
   useEffect(() => {
+    if (!currentUser) return;
+    void fetchNotifications();
+  }, [currentUser, fetchNotifications]);
+
+  useEffect(() => {
+    if (!currentUser || !isOpen) return;
+    void fetchNotifications();
+  }, [currentUser, fetchNotifications, isOpen]);
+
+  useEffect(() => {
     const handleClick = (event: MouseEvent) => {
       const target = event.target as Node | null;
       if (containerRef.current && target && !containerRef.current.contains(target)) {
@@ -70,7 +88,9 @@ export const NotificationCenter: React.FC = () => {
         type="button"
         aria-label={t('notifications.open')}
         className="relative w-10 h-10 rounded-full flex items-center justify-center transition-colors text-stone-600 hover:bg-stone-100"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          setIsOpen((prev) => !prev);
+        }}
       >
         <Bell size={18} />
         {unreadCount > 0 && (
@@ -89,8 +109,8 @@ export const NotificationCenter: React.FC = () => {
             <button
               type="button"
               className="text-[10px] font-bold uppercase tracking-widest text-stone-500 hover:text-stone-900 flex items-center gap-1"
-              onClick={() => markAllNotificationsRead()}
-              disabled={unreadCount === 0}
+              onClick={() => void markAllNotificationsRead()}
+              disabled={unreadCount === 0 || notificationsLoading}
             >
               <CheckCheck size={14} />
               {t('notifications.markAll')}
@@ -136,7 +156,28 @@ export const NotificationCenter: React.FC = () => {
             </button>
           </div>
 
-          {filteredItems.length === 0 ? (
+          {notificationsError && items.length > 0 && (
+            <div className="px-4 py-2 text-xs text-red-700 bg-red-50 border-b border-red-100">
+              {notificationsError}
+            </div>
+          )}
+
+          {notificationsLoading ? (
+            <div className="px-4 py-6 text-center">
+              <div className="text-sm font-serif text-stone-900">{t('notifications.loading')}</div>
+            </div>
+          ) : notificationsError && items.length === 0 ? (
+            <div className="px-4 py-6 text-center">
+              <div className="text-sm font-serif text-stone-900">{t('notifications.errorTitle')}</div>
+              <button
+                type="button"
+                className="mt-3 text-[10px] font-bold uppercase tracking-widest text-stone-500 hover:text-stone-900"
+                onClick={() => void fetchNotifications()}
+              >
+                {t('notifications.retry')}
+              </button>
+            </div>
+          ) : filteredItems.length === 0 ? (
             <div className="px-4 py-6 text-center">
               <div className="text-sm font-serif text-stone-900">{t('notifications.emptyTitle')}</div>
               <div className="mt-1 text-xs text-stone-500">{t('notifications.emptyDesc')}</div>
@@ -148,7 +189,7 @@ export const NotificationCenter: React.FC = () => {
                   key={n.id}
                   type="button"
                   onClick={() => {
-                    markNotificationRead(n.id);
+                    void markNotificationRead(n.id);
                     if (n.link) navigate(n.link);
                     setIsOpen(false);
                   }}

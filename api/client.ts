@@ -73,12 +73,15 @@ import type {
   ListConversationsResult,
   ListAuditEventsRequest,
   ListAuditEventsResult,
+  ListNotificationsResult,
+  MarkAllNotificationsReadResult,
   TrackEventRequest,
   TrackEventResult,
   ListProductEventsRequest,
   ListProductEventsResult,
 } from './contracts';
-import type { User } from '../types';
+import type { Notification, User } from '../types';
+import { NOTIFICATIONS } from '../constants';
 import { ApiError } from './errors';
 import {
   mockAddHourEntry,
@@ -192,6 +195,9 @@ export interface ApiClient {
   getUserBadges: (userId: string) => Promise<GetUserBadgesResult>;
   markBadgesSeen: () => Promise<{ ok: boolean }>;
   getNewBadgeCount: () => Promise<GetNewBadgeCountResult>;
+  listNotifications: () => Promise<ListNotificationsResult>;
+  markNotificationRead: (id: string) => Promise<Notification>;
+  markAllNotificationsRead: () => Promise<MarkAllNotificationsReadResult>;
 
   getJourneyHeatmap: (userId: string) => Promise<JourneyHeatmapResult>;
   getJourneyStats: (userId: string) => Promise<JourneyStats>;
@@ -405,6 +411,8 @@ export async function fetchMyOrgMembers(): Promise<{ members: import('../types')
 }
 
 function createMockClient(): ApiClient {
+  let mockNotifications = NOTIFICATIONS.map((notification) => ({ ...notification }));
+
   return {
     mode: 'mock',
     applyToOpportunity: async (snapshot, currentUser, req) => mockApplyToOpportunity(snapshot, currentUser, req),
@@ -451,6 +459,27 @@ function createMockClient(): ApiClient {
     getUserBadges: async (userId) => mockGetUserBadges(userId),
     markBadgesSeen: async () => mockMarkBadgesSeen(),
     getNewBadgeCount: async () => mockGetNewBadgeCount(),
+    listNotifications: async () => ({ items: mockNotifications, nextCursor: null }),
+    markNotificationRead: async (id) => {
+      const found = mockNotifications.find((n) => n.id === id);
+      if (!found) {
+        return {
+          id,
+          userId: '',
+          type: 'SYSTEM' as Notification['type'],
+          title: '',
+          read: true,
+          createdAt: new Date().toISOString(),
+        };
+      }
+      const updated = { ...found, read: true };
+      mockNotifications = mockNotifications.map((n) => (n.id === id ? updated : n));
+      return updated;
+    },
+    markAllNotificationsRead: async () => {
+      mockNotifications = mockNotifications.map((notification) => ({ ...notification, read: true }));
+      return { ok: true };
+    },
     getJourneyHeatmap: async () => [],
     getJourneyStats: async () => ({
       totalHours: 0,
@@ -789,6 +818,9 @@ function createHttpClient(): ApiClient {
     getUserBadges: async (userId) => restGet<GetUserBadgesResult>(`/badges/user/${userId}`),
     markBadgesSeen: async () => restPost<{ ok: boolean }>('/badges/mark-seen', {}),
     getNewBadgeCount: async () => restGet<GetNewBadgeCountResult>('/badges/new-count'),
+    listNotifications: async () => restGet<ListNotificationsResult>('/notifications', { limit: 50 }),
+    markNotificationRead: async (id) => restPatch<Notification>(`/notifications/${id}/read`, {}),
+    markAllNotificationsRead: async () => restPatch<MarkAllNotificationsReadResult>('/notifications/read-all', {}),
     getJourneyHeatmap: async (userId) =>
       restGet<JourneyHeatmapResult>(`/journey/${userId}/heatmap`),
     getJourneyStats: async (userId) =>

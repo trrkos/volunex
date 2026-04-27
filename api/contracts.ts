@@ -11,6 +11,7 @@ import {
   Message,
   ModerationReport,
   ModerationReportStatus,
+  Notification,
   OrgInvite,
   OrgMember,
   OrgMemberRole,
@@ -43,6 +44,9 @@ export type PageResult<T> = {
   nextCursor?: string | null;
   total?: number; // optional (depends on backend)
 };
+
+export type ListNotificationsResult = PageResult<Notification>;
+export type MarkAllNotificationsReadResult = { ok: boolean };
 
 export type ApplyToOpportunityRequest = {
   opportunityId: Id;
@@ -183,6 +187,7 @@ export type ApiSnapshot = {
   certificates?: Certificate[];
   auditEvents?: AuditEvent[];
   platformSettings?: PlatformSettings;
+  notifications?: Notification[];
 };
 
 // --- Product analytics events ---

@@ -96,6 +96,9 @@
     "title": "Notifications",
     "open": "Open notifications",
     "markAll": "Mark all read",
+    "loading": "Loading notifications...",
+    "errorTitle": "Could not load notifications",
+    "retry": "Try again",
     "emptyTitle": "No notifications yet",
     "emptyDesc": "When events appear, they will show up here.",
     "filters": {

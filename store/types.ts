@@ -97,6 +97,8 @@ export interface AppState {
   productEvents: ProductEvent[];
   platformSettings: PlatformSettings;
   notifications: Notification[];
+  notificationsLoading: boolean;
+  notificationsError: string | null;
   reviews: Review[];
   newBadgeCount: number;
 
@@ -197,8 +199,9 @@ export interface AppState {
   ) => Promise<{ ok: true; meta: OrgConversationMeta } | { ok: false; error: ApiError }>;
 
   trackEvent: (name: string, props?: Record<string, unknown>) => Promise<{ ok: true; event: ProductEvent } | { ok: false; error: ApiError }>;
-  markNotificationRead: (id: string) => void;
-  markAllNotificationsRead: () => void;
+  fetchNotifications: () => Promise<{ ok: true } | { ok: false; error: ApiError }>;
+  markNotificationRead: (id: string) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
+  markAllNotificationsRead: () => Promise<{ ok: true } | { ok: false; error: ApiError }>;
   addNotification: (notification: Notification) => void;
   addReview: (review: Review) => void;
 
