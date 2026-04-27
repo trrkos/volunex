@@ -33,8 +33,12 @@ export class MailService {
     return Boolean(this.config.get<string>('SMTP_HOST')?.trim());
   }
 
-  async sendEmail(to: string, subject: string, html: string): Promise<void> {
-    await this.sendEmailWithAttachment(to, subject, html, []);
+  isEmailNotificationsEnabled(): boolean {
+    return this.config.get<string>('EMAIL_NOTIFICATIONS_ENABLED') === 'true' && this.isConfigured();
+  }
+
+  async sendEmail(to: string, subject: string, html: string): Promise<boolean> {
+    return this.sendEmailWithAttachment(to, subject, html, []);
   }
 
   async sendEmailWithAttachment(
@@ -43,6 +47,10 @@ export class MailService {
     html: string,
     attachments: MailAttachment[],
   ): Promise<boolean> {
+    if (this.config.get<string>('EMAIL_NOTIFICATIONS_ENABLED') !== 'true') {
+      this.logger.log(`Email notifications disabled; email skipped to=${to} subject="${subject}"`);
+      return false;
+    }
     if (!this.isConfigured()) {
       this.logger.warn(
         `SMTP not configured (SMTP_HOST missing); email NOT sent → to=${to} subject="${subject}"`,
@@ -87,7 +95,7 @@ export class MailService {
    */
   async sendDigestEmail(to: string, opportunities: any[], userName: string): Promise<boolean> {
     const base = (this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000').replace(/\/+$/, '');
-    const subject = 'Your weekly volunteer opportunities — Dobro';
+    const subject = 'Your weekly volunteer opportunities - VOLUNEX';
     const escape = (s: string) =>
       String(s)
         .replace(/&/g, '&amp;')
@@ -138,7 +146,7 @@ export class MailService {
         <tr><td style="padding:0;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:linear-gradient(135deg,#166534 0%,#15803d 100%);border-radius:12px 12px 0 0;">
             <tr><td style="padding:20px 24px;">
-              <div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:0.02em;">Dobro</div>
+              <div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:0.02em;">VOLUNEX</div>
               <div style="font-size:13px;color:#dcfce7;margin-top:4px;">Volunteer opportunities that matter</div>
             </td></tr>
           </table>
@@ -147,7 +155,7 @@ export class MailService {
           </table>
         </td></tr>
         <tr><td style="padding:24px 8px 8px 8px;font-size:12px;color:#9ca3af;text-align:center;line-height:1.6;">
-          <a href="${base}/settings" style="color:#15803d;text-decoration:underline;">Unsubscribe</a> · Powered by Dobro
+          <a href="${base}/settings" style="color:#15803d;text-decoration:underline;">Unsubscribe</a> · Powered by VOLUNEX
         </td></tr>
       </table>
     </td></tr>
@@ -214,7 +222,7 @@ export class MailService {
         </td></tr>
         ${footer}
         <tr><td style="padding:24px 8px 8px 8px;font-size:12px;color:#9ca3af;text-align:center;line-height:1.6;">
-          Powered by Dobro · <a href="${base}/settings" style="color:#15803d;text-decoration:underline;">Notification settings</a>
+          Powered by VOLUNEX · <a href="${base}/settings" style="color:#15803d;text-decoration:underline;">Notification settings</a>
         </td></tr>
       </table>
     </td></tr>

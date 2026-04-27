@@ -4,6 +4,8 @@ import { PrismaService } from '../prisma/prisma.service';
 
 /** Keys for `EmailLog.type` — transactional / digest emails. */
 export const EMAIL_LOG_TYPE = {
+  WEEKLY_DIGEST: 'WEEKLY_DIGEST',
+  NEW_APPLICATION: 'NEW_APPLICATION',
   EVENT_REMINDER: 'EVENT_REMINDER',
   THANK_YOU: 'THANK_YOU',
   REVIEW_REQUEST: 'REVIEW_REQUEST',

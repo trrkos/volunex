@@ -3,6 +3,7 @@ import { NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../../common/event-bus/event-bus.service';
 import { MailService } from '../mail/mail.service';
+import { EmailLogService, EMAIL_LOG_TYPE } from '../digest/email-log.service';
 import { TelegramService } from './telegram.service';
 import type { CreateNotificationDto } from './dto/create-notification.dto';
 import type { ListNotificationsQueryDto } from './dto/list-notifications.dto';
@@ -48,19 +49,21 @@ export class NotificationsService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly eventBus: EventBusService,
     private readonly mail: MailService,
+    private readonly emailLog: EmailLogService,
     private readonly telegram: TelegramService,
   ) {}
 
   onModuleInit(): void {
     this.eventBus.subscribe('application.created', (payload: unknown) => {
       void this.safeHandleApplicationCreated(
-        payload as { organizerId: string; opportunityId: string; opportunityTitle: string },
+        payload as { applicationId?: string; organizerId: string; opportunityId: string; opportunityTitle: string },
       );
     });
   }
 
   /** Wrapper that catches all errors so EventBus callback never produces an unhandled rejection. */
   private async safeHandleApplicationCreated(p: {
+    applicationId?: string;
     organizerId: string;
     opportunityId: string;
     opportunityTitle: string;
@@ -76,6 +79,7 @@ export class NotificationsService implements OnModuleInit {
   }
 
   private async handleApplicationCreated(p: {
+    applicationId?: string;
     organizerId: string;
     opportunityId: string;
     opportunityTitle: string;
@@ -97,12 +101,15 @@ export class NotificationsService implements OnModuleInit {
       email = organizer?.email;
     }
     if (email) {
-      void this.mail.sendEmail(
+      const ok = await this.mail.sendEmail(
         email,
         `Новый отклик на «${p.opportunityTitle}»`,
         `<p>На вашу возможность <b>${p.opportunityTitle}</b> подан новый отклик.</p>
          <p><a href="${link}">Просмотреть заявки</a></p>`,
       );
+      if (ok && p.applicationId) {
+        await this.emailLog.logEmail(p.organizerId, EMAIL_LOG_TYPE.NEW_APPLICATION, p.applicationId);
+      }
     }
 
     // 3. Telegram — optional; TelegramService is a no-op when TELEGRAM_BOT_TOKEN is not configured

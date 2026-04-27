@@ -275,7 +275,7 @@ Kanban-доска для координации волонтёров на мис
 
 | Интеграция | Статус и условия включения |
 |------------|----------------------------|
-| Email digest | NestJS scheduler и Nodemailer-код есть, но рассылка требует SMTP-настройки (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) |
+| Email digest | Опциональная SMTP-интеграция: по умолчанию в demo stack выключена, без SMTP backend работает в safe no-op; включается через `EMAIL_NOTIFICATIONS_ENABLED=true`, `DIGEST_ENABLED=true`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` |
 | ESG/reporting | Backend и UI feature-gated через `FEATURE_ESG` / `VITE_FEATURE_ESG`; по умолчанию выключено в demo stack |
 | BERT / heavy ML modes | Базовый ML работает в full Docker; BERT и тяжёлые модели включаются отдельно и требуют дополнительных ресурсов |
 | Sentiment analysis | Интеграция предусмотрена в ML/backend, но production-like режим зависит от отдельного включения модели |

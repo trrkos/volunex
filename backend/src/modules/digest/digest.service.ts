@@ -7,6 +7,10 @@ import { OpportunitiesService, type OpportunityResponse } from '../opportunities
 import { MailService, type MailOpportunityContext } from '../mail/mail.service';
 import { EmailLogService, EMAIL_LOG_TYPE } from './email-log.service';
 
+type EmailSkipReason = 'DIGEST_DISABLED' | 'EMAIL_DISABLED';
+type DigestSendResult = { sent: boolean; skipped?: boolean; reason?: EmailSkipReason };
+type DigestBulkResult = { targets: number; sent: number; skipped?: boolean; reason?: EmailSkipReason };
+
 /** Reads email digest preference from User.settings JSON (no dedicated column). */
 export function userWantsEmailNotifications(settings: Prisma.JsonValue | null): boolean {
   if (settings == null || typeof settings !== 'object' || Array.isArray(settings)) {
@@ -35,16 +39,30 @@ export class DigestService {
     private readonly emailLog: EmailLogService,
   ) {}
 
+  private isDigestEnabled(): boolean {
+    return this.mail.isEmailNotificationsEnabled() && process.env.DIGEST_ENABLED === 'true';
+  }
+
+  private digestDisabledReason(): EmailSkipReason | null {
+    if (process.env.DIGEST_ENABLED !== 'true') return 'DIGEST_DISABLED';
+    if (!this.mail.isEmailNotificationsEnabled()) return 'EMAIL_DISABLED';
+    return null;
+  }
+
   async getStats(): Promise<{
     totalSent: number;
     lastSentAt: string | null;
     subscribersCount: number;
+    emailEnabled: boolean;
+    digestEnabled: boolean;
   }> {
     const subscribersCount = await this.countSubscribers();
     return {
       totalSent: this.totalSent,
       lastSentAt: this.lastSentAt?.toISOString() ?? null,
       subscribersCount,
+      emailEnabled: this.mail.isEmailNotificationsEnabled(),
+      digestEnabled: this.isDigestEnabled(),
     };
   }
 
@@ -147,16 +165,23 @@ export class DigestService {
     return fallback.slice(0, 5);
   }
 
-  async sendDigestToUser(userId: string): Promise<{ sent: boolean }> {
+  async sendDigestToUser(userId: string): Promise<DigestSendResult> {
+    const disabledReason = this.digestDisabledReason();
+    if (disabledReason) {
+      return { sent: false, skipped: true, reason: disabledReason };
+    }
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, name: true, status: true, role: true },
+      select: { id: true, email: true, name: true, status: true, role: true, settings: true },
     });
     if (!user) {
       throw new NotFoundException({ message: 'User not found', code: 'NOT_FOUND' });
     }
     if (user.status !== UserStatus.ACTIVE) {
       return { sent: false };
+    }
+    if (!userWantsEmailNotifications(user.settings)) {
+      return { sent: false, skipped: true, reason: 'EMAIL_DISABLED' };
     }
 
     const opps = await this.getTopOpportunitiesForDigest(userId);
@@ -165,8 +190,13 @@ export class DigestService {
       return { sent: false };
     }
 
+    const ref = DigestService.weeklyDigestReference();
+    if (await this.emailLog.wasEmailSent(user.id, EMAIL_LOG_TYPE.WEEKLY_DIGEST, ref)) {
+      return { sent: false, skipped: true };
+    }
     const ok = await this.mail.sendDigestEmail(user.email, opps, user.name);
     if (ok) {
+      await this.emailLog.logEmail(user.id, EMAIL_LOG_TYPE.WEEKLY_DIGEST, ref);
       this.totalSent += 1;
       this.lastSentAt = new Date();
     }
@@ -175,11 +205,19 @@ export class DigestService {
 
   @Cron('0 9 * * 1')
   async sendWeeklyDigests(): Promise<void> {
-    const { targets, sent } = await this.runDigestForAllSubscribers();
-    this.logger.log(`Weekly digest finished: ${sent}/${targets} sent`);
+    const result = await this.runDigestForAllSubscribers();
+    if (result.skipped) {
+      this.logger.log(`Weekly digest skipped: ${result.reason}`);
+      return;
+    }
+    this.logger.log(`Weekly digest finished: ${result.sent}/${result.targets} sent`);
   }
 
-  private async runDigestForAllSubscribers(): Promise<{ targets: number; sent: number }> {
+  private async runDigestForAllSubscribers(): Promise<DigestBulkResult> {
+    const disabledReason = this.digestDisabledReason();
+    if (disabledReason) {
+      return { targets: 0, sent: 0, skipped: true, reason: disabledReason };
+    }
     const subscribers = await this.prisma.user.findMany({
       where: {
         status: UserStatus.ACTIVE,
@@ -190,12 +228,15 @@ export class DigestService {
     const list = subscribers.filter((u) => userWantsEmailNotifications(u.settings));
 
     let sent = 0;
+    const ref = DigestService.weeklyDigestReference();
     for (const u of list) {
       try {
+        if (await this.emailLog.wasEmailSent(u.id, EMAIL_LOG_TYPE.WEEKLY_DIGEST, ref)) continue;
         const opps = await this.getTopOpportunitiesForDigest(u.id);
         if (opps.length === 0) continue;
         const ok = await this.mail.sendDigestEmail(u.email, opps, u.name);
         if (ok) {
+          await this.emailLog.logEmail(u.id, EMAIL_LOG_TYPE.WEEKLY_DIGEST, ref);
           sent += 1;
           this.totalSent += 1;
         }
@@ -210,7 +251,11 @@ export class DigestService {
   }
 
   /** Admin test: ML profile from profileUserId, delivered to targetEmail. */
-  async sendTestDigest(targetEmail: string, profileUserId: string): Promise<{ sent: boolean }> {
+  async sendTestDigest(targetEmail: string, profileUserId: string): Promise<DigestSendResult> {
+    const disabledReason = this.digestDisabledReason();
+    if (disabledReason) {
+      return { sent: false, skipped: true, reason: disabledReason };
+    }
     const profile = await this.prisma.user.findUnique({
       where: { id: profileUserId },
       select: { email: true, name: true },
@@ -227,7 +272,7 @@ export class DigestService {
   }
 
   /** Manual run: send weekly digest to all subscribers (same as cron). */
-  async sendWeeklyDigestsNow(): Promise<{ targets: number; sent: number }> {
+  async sendWeeklyDigestsNow(): Promise<DigestBulkResult> {
     return this.runDigestForAllSubscribers();
   }
 
@@ -245,6 +290,16 @@ export class DigestService {
     const m = String(x.getMonth() + 1).padStart(2, '0');
     const day = String(x.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
+  }
+
+  private static weeklyDigestReference(d = new Date()): string {
+    const start = DigestService.startOfLocalDay(d);
+    const daysSinceMonday = (start.getDay() + 6) % 7;
+    start.setDate(start.getDate() - daysSinceMonday);
+    const y = start.getFullYear();
+    const m = String(start.getMonth() + 1).padStart(2, '0');
+    const day = String(start.getDate()).padStart(2, '0');
+    return `weekly:${y}-${m}-${day}`;
   }
 
   private toMailOpportunity(
@@ -274,6 +329,7 @@ export class DigestService {
 
   @Cron('0 18 * * *')
   async sendEventReminders(): Promise<void> {
+    if (!this.mail.isEmailNotificationsEnabled()) return;
     const tomorrowYmd = DigestService.localYmdOffset(1);
     const apps = await this.prisma.application.findMany({
       where: {
@@ -312,6 +368,7 @@ export class DigestService {
 
   @Cron('0 10 * * *')
   async sendThankYouEmails(): Promise<void> {
+    if (!this.mail.isEmailNotificationsEnabled()) return;
     const todayStart = DigestService.startOfLocalDay(new Date());
     const yesterdayStart = new Date(todayStart);
     yesterdayStart.setDate(yesterdayStart.getDate() - 1);
@@ -361,6 +418,7 @@ export class DigestService {
 
   @Cron('0 12 * * *')
   async sendReviewRequests(): Promise<void> {
+    if (!this.mail.isEmailNotificationsEnabled()) return;
     const todayStart = DigestService.startOfLocalDay(new Date());
     const threeDaysAgo = new Date(todayStart);
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);

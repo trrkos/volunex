@@ -8,6 +8,7 @@ import { TelegramService } from './telegram.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { EventBusModule } from '../../common/event-bus/event-bus.module';
 import { MailModule } from '../mail/mail.module';
+import { EmailLogService } from '../digest/email-log.service';
 
 @Module({
   imports: [
@@ -25,7 +26,7 @@ import { MailModule } from '../mail/mail.module';
     }),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, NotificationsGateway, TelegramService],
+  providers: [NotificationsService, NotificationsGateway, TelegramService, EmailLogService],
   exports: [NotificationsService, TelegramService],
 })
 export class NotificationsModule {}
