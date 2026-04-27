@@ -9,6 +9,7 @@ import { IconButton, LinkButton, NotificationCenter, BrandMark } from './index';
 import { OfflineBanner } from './OfflineBanner';
 import { useTranslation } from 'react-i18next';
 import { useDarkMode } from '../../src/hooks/useDarkMode';
+import { useNotificationSocket } from '../../src/hooks/useNotificationSocket';
 import { getAuthHeaders } from '../../api';
 import { preloadMapPage } from '../../utils/routePreload';
 
@@ -99,6 +100,8 @@ const DarkModeToggle: React.FC<{ className?: string }> = ({ className = '' }) =>
 };
 
 export const Navbar: React.FC = () => {
+  useNotificationSocket();
+
   const { currentUser, logout, conversations, orgMembers, newBadgeCount } = useAppStore();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isOrgWorkspaceOpen, setIsOrgWorkspaceOpen] = useState(false);

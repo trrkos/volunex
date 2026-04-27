@@ -12,6 +12,7 @@ type Handler = (payload: unknown) => void | Promise<void>;
 @Injectable()
 export class EventBusService implements OnModuleInit, OnModuleDestroy {
   private readonly handlers = new Map<string, Handler[]>();
+  private readonly activeConsumers = new Set<string>();
   private running = false;
 
   constructor(
@@ -45,6 +46,9 @@ export class EventBusService implements OnModuleInit, OnModuleDestroy {
     const list = this.handlers.get(topic) ?? [];
     list.push(handler);
     this.handlers.set(topic, list);
+    if (this.running && this.redis) {
+      void this.ensureConsumer(topic);
+    }
   }
 
   async onModuleInit(): Promise<void> {
@@ -55,19 +59,24 @@ export class EventBusService implements OnModuleInit, OnModuleDestroy {
     const topics = Array.from(this.handlers.keys());
     if (topics.length === 0) return;
     for (const topic of topics) {
-      const stream = `${STREAM_PREFIX}${topic}`;
-      try {
-        await this.redis.xgroup('CREATE', stream, CONSUMER_GROUP, '0', 'MKSTREAM').catch(() => {});
-      } catch {
-        // group may already exist
-      }
-      this.runConsumer(stream, topic);
+      await this.ensureConsumer(topic);
     }
+  }
+
+  private async ensureConsumer(topic: string): Promise<void> {
+    if (!this.redis || this.activeConsumers.has(topic)) return;
+    this.activeConsumers.add(topic);
+    const stream = `${STREAM_PREFIX}${topic}`;
+    try {
+      await this.redis.xgroup('CREATE', stream, CONSUMER_GROUP, '0', 'MKSTREAM').catch(() => {});
+    } catch {
+      // group may already exist
+    }
+    this.runConsumer(stream, topic);
   }
 
   private runConsumer(stream: string, topic: string): void {
     if (!this.redis) return;
-    const handlers = this.handlers.get(topic) ?? [];
     const loop = async () => {
       while (this.running && this.redis) {
         try {
@@ -97,6 +106,7 @@ export class EventBusService implements OnModuleInit, OnModuleDestroy {
                   break;
                 }
               }
+              const handlers = this.handlers.get(topic) ?? [];
               for (const h of handlers) {
                 try {
                   await h(payload);

@@ -85,7 +85,12 @@ export const createNotificationsSlice: StateCreator<AppState, [], [], Notificati
   },
 
   addNotification: (notification: Notification) => {
-    set((state) => ({ notifications: [notification, ...state.notifications] }));
+    set((state) => {
+      if (state.notifications.some((n) => n.id === notification.id)) {
+        return state;
+      }
+      return { notifications: [notification, ...state.notifications] };
+    });
   },
 
   setNewBadgeCount: (n) => set({ newBadgeCount: n }),
