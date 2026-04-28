@@ -17,13 +17,13 @@ function authHeaders(): Record<string, string> {
 }
 
 async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${getBase()}/api${path}`, { headers: authHeaders(), credentials: 'include' });
+  const res = await fetch(`${getBase()}${path}`, { headers: authHeaders(), credentials: 'include' });
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
 }
 
 async function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${getBase()}/api${path}`, {
+  const res = await fetch(`${getBase()}${path}`, {
     method: 'POST',
     headers: authHeaders(),
     credentials: 'include',
@@ -34,7 +34,7 @@ async function apiPost<T>(path: string, body?: unknown): Promise<T> {
 }
 
 async function apiPatch<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${getBase()}/api${path}`, {
+  const res = await fetch(`${getBase()}${path}`, {
     method: 'PATCH',
     headers: authHeaders(),
     credentials: 'include',
