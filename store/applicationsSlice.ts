@@ -14,6 +14,7 @@ export type ApplicationsSlice = Pick<
   | 'applyToOpportunity'
   | 'applyToOpportunityWithForm'
   | 'cancelApplication'
+  | 'loadApplications'
   | 'setApplicationStatus'
   | 'submitOrgVerification'
   | 'setOrgVerificationStatus'
@@ -146,6 +147,35 @@ export const createApplicationsSlice: StateCreator<AppState, [], [], Application
         );
       }
       return { ok: true } as const;
+    } catch (e) {
+      return { ok: false as const, error: asApiError(e) };
+    }
+  },
+
+  loadApplications: async (req) => {
+    const api = getApiClient();
+    const snapshot = get();
+    try {
+      const page = await api.listApplications(
+        {
+          users: snapshot.users,
+          opportunities: snapshot.opportunities,
+          applications: snapshot.applications,
+          conversations: snapshot.conversations,
+          orgVerifications: snapshot.orgVerifications,
+          moderationReports: snapshot.moderationReports,
+          hourEntries: snapshot.hourEntries,
+          certificates: snapshot.certificates,
+        },
+        snapshot.currentUser,
+        req,
+      );
+      set((state) => {
+        const byId = new Map(state.applications.map((app) => [app.id, app]));
+        page.items.forEach((app) => byId.set(app.id, app));
+        return { applications: [...byId.values()] };
+      });
+      return { ok: true as const, page };
     } catch (e) {
       return { ok: false as const, error: asApiError(e) };
     }

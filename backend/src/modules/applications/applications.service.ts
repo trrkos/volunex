@@ -356,9 +356,9 @@ export class ApplicationsService {
     };
     const systemText = statusText[to] ?? `Status changed to ${to}`;
 
-    const convId = application.conversation?.id;
+    const existingConversationId = application.conversation?.id ?? null;
 
-    const [updatedApp, systemMessage] = await this.prisma.$transaction(async (tx) => {
+    const [updatedApp, systemMessage, conversationId] = await this.prisma.$transaction(async (tx) => {
       const app = await tx.application.update({
         where: { id: applicationId },
         data: {
@@ -374,18 +374,25 @@ export class ApplicationsService {
           data: { spotsFilled: { increment: 1 } },
         });
       }
-      let msg: { id: string; senderId: string; text: string; isSystem: boolean; createdAt: Date } | null = null;
-      if (convId) {
-        msg = await tx.message.create({
-          data: {
-            conversationId: convId,
-            senderId: userId,
-            text: systemText,
-            isSystem: true,
-          },
-        });
-      }
-      return [app, msg] as const;
+      const conversation = existingConversationId
+        ? { id: existingConversationId }
+        : await tx.conversation.create({
+            data: {
+              applicationId,
+              volunteerId: application.volunteerId,
+              organizerId: application.opportunity.organizerId,
+              opportunityId: application.opportunityId,
+            },
+          });
+      const msg = await tx.message.create({
+        data: {
+          conversationId: conversation.id,
+          senderId: userId,
+          text: systemText,
+          isSystem: true,
+        },
+      });
+      return [app, msg, conversation.id] as const;
     });
 
     if (to === ApplicationStatus.APPROVED) {
@@ -400,29 +407,24 @@ export class ApplicationsService {
       void this.promoteFirstWaitlisted(application.opportunityId);
     }
 
-    let conversationResponse: ConversationResponse | null = null;
-    if (convId) {
-      const conv = await this.prisma.conversation.findUnique({
-        where: { id: convId },
-        include: {
-          application: true,
-          volunteer: { select: { name: true, avatar: true } },
-          organizer: { select: { name: true, avatar: true } },
-          opportunity: { select: { title: true } },
-          messages: { orderBy: { createdAt: 'asc' } },
-        },
-      });
-      if (conv) {
-        conversationResponse = toConversationResponse(conv, false);
-      }
+    const conv = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: {
+        application: true,
+        volunteer: { select: { name: true, avatar: true } },
+        organizer: { select: { name: true, avatar: true } },
+        opportunity: { select: { title: true } },
+        messages: { orderBy: { createdAt: 'asc' } },
+      },
+    });
+    if (!conv) {
+      throw new NotFoundException({ message: 'Conversation not found', code: 'NOT_FOUND' });
     }
 
     return {
       application: toApplicationResponse(updatedApp),
-      conversation: conversationResponse!,
-      systemMessage: systemMessage
-        ? toMessageResponse(systemMessage)
-        : { id: '', senderId: userId, text: systemText, timestamp: new Date().toISOString(), isSystem: true },
+      conversation: toConversationResponse(conv, false),
+      systemMessage: toMessageResponse(systemMessage),
     };
   }
 

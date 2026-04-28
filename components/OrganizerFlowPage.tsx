@@ -158,7 +158,13 @@ export const OrganizerFlowPage: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { t } = useTranslation();
-    const { currentUser, users, applications, opportunities, conversations, ensureConversationForApplication, setApplicationStatus } = useAppStore();
+    const { currentUser, users, applications, opportunities, conversations, ensureConversationForApplication, setApplicationStatus, loadOrganizerOpportunities, loadApplications } = useAppStore();
+
+    React.useEffect(() => {
+        if (currentUser?.role !== UserRole.ORGANIZER) return;
+        void loadOrganizerOpportunities();
+        void loadApplications({ organizerId: currentUser.id, page: { limit: 100 } });
+    }, [currentUser?.id, currentUser?.role, loadApplications, loadOrganizerOpportunities]);
 
     const myOpportunities = useMemo(() => {
         const uid = currentUser?.id;

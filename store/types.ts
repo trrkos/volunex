@@ -33,6 +33,8 @@ import type { ApiError } from '../api';
 import type {
   ListConversationsRequest,
   ListConversationsResult,
+  ListApplicationsRequest,
+  ListApplicationsResult,
   ListOpportunitiesRequest,
   ListOpportunitiesResult,
   ListRecommendationsRequest,
@@ -129,6 +131,7 @@ export interface AppState {
   applyToOpportunity: (oppId: string, opts?: { force?: boolean }) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
   applyToOpportunityWithForm: (oppId: string, form: ApplicationFormPayload) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
   cancelApplication: (appId: string) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
+  loadApplications: (req: ListApplicationsRequest) => Promise<{ ok: true; page: ListApplicationsResult } | { ok: false; error: ApiError }>;
   updateUserSkills: (skills: string[]) => void;
   updateCurrentUser: (patch: Partial<User>) => void;
   saveCurrentUser: (patch: Partial<User>) => Promise<{ ok: true } | { ok: false; error: ApiError }>;

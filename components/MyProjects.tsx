@@ -296,14 +296,16 @@ const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, funnel, onArchive, 
 // --- Main Page Component ---
 
 const MyProjectsPageInternal = () => {
-    const { currentUser, applications, opportunities, cancelApplication, conversations, updateOpportunity, reviews, addReview, loadOrganizerOpportunities } = useAppStore();
+    const { currentUser, applications, opportunities, cancelApplication, conversations, updateOpportunity, reviews, addReview, loadOrganizerOpportunities, loadApplications } = useAppStore();
     const [activeTab, setActiveTab] = useState('active');
     const [funnelByOpportunityId, setFunnelByOpportunityId] = useState<Record<string, { views: number; viewToApply: number }>>({});
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (currentUser?.role === UserRole.ORGANIZER) void loadOrganizerOpportunities();
-    }, [currentUser?.id, currentUser?.role, loadOrganizerOpportunities]);
+        if (currentUser?.role !== UserRole.ORGANIZER) return;
+        void loadOrganizerOpportunities();
+        void loadApplications({ organizerId: currentUser.id, page: { limit: 100 } });
+    }, [currentUser?.id, currentUser?.role, loadApplications, loadOrganizerOpportunities]);
 
     useEffect(() => {
         let cancelled = false;

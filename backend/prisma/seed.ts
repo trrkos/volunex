@@ -995,6 +995,60 @@ async function main(): Promise<void> {
     }
     fi++;
   }
+
+  const demoOpportunityId = 'seed-opp-017';
+  const demoVolunteer = volunteerUsers[7];
+  if (demoVolunteer) {
+    const demoApplication = await prisma.application.upsert({
+      where: {
+        opportunityId_volunteerId: {
+          opportunityId: demoOpportunityId,
+          volunteerId: demoVolunteer.id,
+        },
+      },
+      create: {
+        opportunityId: demoOpportunityId,
+        volunteerId: demoVolunteer.id,
+        status: ApplicationStatus.PENDING,
+        appliedDate: new Date('2026-04-20T10:00:00Z'),
+        method: 'FORM',
+        formPayload: {
+          phone: '+7 (900) 000-20-26',
+          telegram: '@demo_volunteer',
+          motivation: 'Хочу помочь провести эко-квест для школьников и умею работать с группами.',
+          availability: 'Готов(а) участвовать весь день мероприятия',
+        },
+        createdAt: new Date('2026-04-20T10:00:00Z'),
+      },
+      update: {
+        status: ApplicationStatus.PENDING,
+        appliedDate: new Date('2026-04-20T10:00:00Z'),
+        method: 'FORM',
+        formPayload: {
+          phone: '+7 (900) 000-20-26',
+          telegram: '@demo_volunteer',
+          motivation: 'Хочу помочь провести эко-квест для школьников и умею работать с группами.',
+          availability: 'Готов(а) участвовать весь день мероприятия',
+        },
+        waitlistPosition: null,
+      },
+    });
+
+    await prisma.conversation.upsert({
+      where: { applicationId: demoApplication.id },
+      create: {
+        applicationId: demoApplication.id,
+        volunteerId: demoVolunteer.id,
+        organizerId: organizer.id,
+        opportunityId: demoOpportunityId,
+      },
+      update: {
+        volunteerId: demoVolunteer.id,
+        organizerId: organizer.id,
+        opportunityId: demoOpportunityId,
+      },
+    });
+  }
   console.log('Added future opportunity applications');
 
   console.log('');

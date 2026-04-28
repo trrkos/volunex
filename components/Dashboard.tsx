@@ -292,12 +292,18 @@ const TeamMemberCard: React.FC<{ member: TeamMember }> = ({ member }) => (
 const OrganizerDashboard = () => {
     const navigate = useNavigate();
     const { t } = useTranslation();
-    const { applications, opportunities, orgMembers, users, loadOrgMembers, orgVerifications } = useAppStore();
+    const { applications, opportunities, orgMembers, users, loadOrgMembers, loadOrganizerOpportunities, loadApplications, orgVerifications } = useAppStore();
     const currentUser = useAppStore((s) => s.currentUser);
 
     useEffect(() => {
         if (currentUser?.role === UserRole.ORGANIZER) void loadOrgMembers();
     }, [currentUser?.id, currentUser?.role, loadOrgMembers]);
+
+    useEffect(() => {
+        if (currentUser?.role !== UserRole.ORGANIZER) return;
+        void loadOrganizerOpportunities();
+        void loadApplications({ organizerId: currentUser.id, page: { limit: 100 } });
+    }, [currentUser?.id, currentUser?.role, loadApplications, loadOrganizerOpportunities]);
 
     const myOpportunityIds = useMemo(() => {
         const uid = currentUser?.id;

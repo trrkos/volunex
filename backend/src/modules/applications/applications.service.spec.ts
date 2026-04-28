@@ -80,6 +80,7 @@ describe('ApplicationsService', () => {
       const tx = {
         application: { update: jest.fn().mockResolvedValue(updatedAppApproved) },
         opportunity: { update: jest.fn().mockResolvedValue(undefined) },
+        conversation: { create: jest.fn().mockResolvedValue({ id: 'conv-created' }) },
         message: { create: jest.fn().mockResolvedValue(systemMsg) },
       };
       return fn(tx);
@@ -266,6 +267,37 @@ describe('ApplicationsService', () => {
       expect(result.application).toBeDefined();
       expect(result.application.status).toBe(ApplicationStatus.APPROVED);
       expect(prisma.$transaction).toHaveBeenCalled();
+    });
+
+    it('creates a conversation when approving a legacy application without one', async () => {
+      (prisma.application.findUnique as jest.Mock).mockResolvedValue({
+        ...mockApplication,
+        status: ApplicationStatus.PENDING,
+        opportunity: {
+          id: 'opp-1',
+          organizerId: 'org-1',
+          organizationId: 'org-1',
+        },
+        conversation: null,
+      });
+      (prisma.orgMember.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.conversation.findUnique as jest.Mock).mockResolvedValue({
+        ...mockConversation,
+        id: 'conv-created',
+        application: { status: ApplicationStatus.APPROVED },
+        messages: [{ id: 'msg-1', senderId: 'org-1', text: 'Application approved', isSystem: true, createdAt: new Date() }],
+      });
+
+      const result = await service.updateStatus(
+        'app-1',
+        { status: ApplicationStatus.APPROVED },
+        'org-1',
+      );
+
+      expect(result.conversation.id).toBe('conv-created');
+      expect(prisma.conversation.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'conv-created' } }),
+      );
     });
 
     it('throws ForbiddenException if user is not the organizer', async () => {
