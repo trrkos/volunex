@@ -3,9 +3,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
+export type SelectOption = string | { value: string; label: React.ReactNode };
+
 export type SelectFieldProps = {
   label: string;
-  options: string[];
+  options: SelectOption[];
   value: string;
   onChange: (value: string) => void;
   icon?: React.ElementType;
@@ -22,6 +24,10 @@ export const SelectField: React.FC<SelectFieldProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const normalizedOptions = options.map((option) =>
+    typeof option === 'string' ? { value: option, label: option } : option
+  );
+  const activeOption = normalizedOptions.find((option) => option.value === value);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -57,7 +63,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
           aria-haspopup="listbox"
           aria-expanded={isOpen}
         >
-          <span className="block truncate">{value}</span>
+          <span className="block truncate">{activeOption?.label ?? value}</span>
           <ChevronDown
             size={20}
             className={cn(
@@ -78,25 +84,25 @@ export const SelectField: React.FC<SelectFieldProps> = ({
               role="listbox"
             >
               <div className="max-h-60 overflow-y-auto custom-scrollbar py-2">
-                {options.map((option) => (
+                {normalizedOptions.map((option) => (
                   <button
-                    key={option}
+                    key={option.value}
                     type="button"
                     onClick={() => {
-                      onChange(option);
+                      onChange(option.value);
                       setIsOpen(false);
                     }}
                     className={cn(
                       'w-full text-left px-6 py-3 text-sm transition-colors flex items-center justify-between group',
-                      value === option
+                      value === option.value
                         ? 'bg-stone-50 text-stone-900 font-bold'
                         : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900'
                     )}
                     role="option"
-                    aria-selected={value === option}
+                    aria-selected={value === option.value}
                   >
-                    {option}
-                    {value === option && <div className="w-2 h-2 rounded-full bg-amber-500" />}
+                    {option.label}
+                    {value === option.value && <div className="w-2 h-2 rounded-full bg-amber-500" />}
                   </button>
                 ))}
               </div>
@@ -107,4 +113,3 @@ export const SelectField: React.FC<SelectFieldProps> = ({
     </div>
   );
 };
-

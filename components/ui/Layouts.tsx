@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll } from 'framer-motion';
-import { Menu, X, LogOut, LayoutDashboard, User as UserIcon, Settings, Search, PlusCircle, FolderHeart, MessageCircle, ShieldCheck, Flag, Clock, Users, Inbox, ListChecks, ChevronDown, LayoutGrid, Sparkles, BarChart2, Trophy, Sun, Moon, Briefcase, CalendarDays, Dna } from 'lucide-react';
+import { Menu, X, LogOut, LayoutDashboard, User as UserIcon, Settings, Search, PlusCircle, FolderHeart, MessageCircle, ShieldCheck, Flag, Clock, Users, Inbox, ListChecks, ChevronDown, LayoutGrid, Sparkles, BarChart2, Trophy, Briefcase, CalendarDays, Dna } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { OrgMemberRole, UserRole } from '../../types';
 import { getHomePath, getMyAreaPath, getMyAreaLabelKey } from '../../config/roleAccess';
 import { IconButton, LinkButton, NotificationCenter, BrandMark } from './index';
 import { OfflineBanner } from './OfflineBanner';
 import { useTranslation } from 'react-i18next';
-import { useDarkMode } from '../../src/hooks/useDarkMode';
 import { useNotificationSocket } from '../../src/hooks/useNotificationSocket';
 import { getAuthHeaders } from '../../api';
 import { preloadMapPage } from '../../utils/routePreload';
@@ -72,30 +71,6 @@ const CrisisBanner: React.FC = () => {
         </button>
       </div>
     </motion.div>
-  );
-};
-
-const DarkModeToggle: React.FC<{ className?: string }> = ({ className = '' }) => {
-  const { isDark, toggle } = useDarkMode();
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors duration-200 ${className}`}
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        {isDark ? (
-          <motion.div key="sun" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.2 }}>
-            <Sun size={18} />
-          </motion.div>
-        ) : (
-          <motion.div key="moon" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.2 }}>
-            <Moon size={18} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </button>
   );
 };
 
@@ -254,7 +229,7 @@ export const Navbar: React.FC = () => {
               aria-current={location.pathname === '/stories' ? 'page' : undefined}
               className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${isScrolled || location.pathname !== '/' ? 'hover:bg-stone-100 text-stone-600' : 'hover:bg-white/10 text-stone-200'}`}
             >
-              Stories
+              Истории
             </Link>
 
             <Link
@@ -304,9 +279,6 @@ export const Navbar: React.FC = () => {
                 >
                   {t('nav.signup')}
                 </LinkButton>
-
-                {/* Dark Mode */}
-                <DarkModeToggle className={isScrolled || location.pathname !== '/' ? 'text-stone-600 hover:bg-stone-100 dark:text-gray-300 dark:hover:bg-gray-800' : 'text-stone-200 hover:bg-white/10'} />
 
                 {/* Language */}
                 <div className="pl-1">
@@ -488,9 +460,6 @@ export const Navbar: React.FC = () => {
 
                 <NotificationCenter />
 
-                {/* Dark Mode (for logged-in too) */}
-                <DarkModeToggle className={isScrolled || location.pathname !== '/' ? 'text-stone-600 hover:bg-stone-100 dark:text-gray-300 dark:hover:bg-gray-800' : 'text-stone-200 hover:bg-white/10'} />
-
                 {/* Language (for logged-in too) */}
                 <IconButton
                   aria-label={t('locale.language')}
@@ -591,7 +560,7 @@ export const Navbar: React.FC = () => {
               </Link>
 
               <Link to="/stories" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-between px-6 py-4 rounded-2xl hover:bg-stone-50 transition-colors">
-                <span className="text-lg font-serif text-stone-900">Stories</span>
+                <span className="text-lg font-serif text-stone-900">Истории</span>
                 <span className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-400">→</span>
               </Link>
 

@@ -2,14 +2,14 @@
 import React, { useMemo, useState } from 'react';
 import { PageContainer } from './ui/Layouts';
 import { useAppStore } from '../store';
-import { User, Camera, Save, Bell, CheckCircle, ArrowLeft, Palette, Sun, Moon, Monitor } from 'lucide-react';
+import { User, Camera, Save, Bell, CheckCircle, ArrowLeft, Palette, Sun } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button, ToggleSwitch, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import { Link, useNavigate } from 'react-router-dom';
 import { NotificationType, UserRole } from '../types';
-import { useDarkMode, type ThemeMode } from '../src/hooks/useDarkMode';
+import { useDarkMode } from '../src/hooks/useDarkMode';
 
 const formatDateTime = (value: string, locale: string) => {
     try {
@@ -25,13 +25,8 @@ const formatDateTime = (value: string, locale: string) => {
 };
 
 const AppearanceSection: React.FC = () => {
-    const { mode, setMode } = useDarkMode();
     const { t } = useTranslation();
-    const options: { value: ThemeMode; label: string; icon: React.ReactNode }[] = [
-        { value: 'light', label: t('settings.themeLight', 'Light'), icon: <Sun size={16} /> },
-        { value: 'dark', label: t('settings.themeDark', 'Dark'), icon: <Moon size={16} /> },
-        { value: 'system', label: t('settings.themeSystem', 'System'), icon: <Monitor size={16} /> },
-    ];
+    useDarkMode();
 
     return (
         <div className="mb-8">
@@ -45,22 +40,14 @@ const AppearanceSection: React.FC = () => {
                 <div className="text-xs font-bold uppercase tracking-widest text-stone-400 dark:text-gray-500 mb-4">
                     {t('settings.theme', 'Theme')}
                 </div>
-                <div className="flex gap-2">
-                    {options.map(({ value, label, icon }) => (
-                        <button
-                            key={value}
-                            type="button"
-                            onClick={() => setMode(value)}
-                            className={`flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-medium transition-all duration-200 border ${
-                                mode === value
-                                    ? 'bg-stone-900 dark:bg-white text-white dark:text-gray-900 border-stone-900 dark:border-white shadow-md'
-                                    : 'bg-white dark:bg-gray-800 text-stone-600 dark:text-gray-300 border-stone-200 dark:border-gray-600 hover:border-stone-400 dark:hover:border-gray-500'
-                            }`}
-                        >
-                            {icon}
-                            {label}
-                        </button>
-                    ))}
+                <div className="rounded-2xl border border-stone-200 bg-white p-4 text-sm text-stone-600">
+                    <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-stone-900 px-4 py-2 font-medium text-white">
+                        <Sun size={16} />
+                        {t('settings.themeLight', 'Светлая')}
+                    </div>
+                    <p>
+                        {t('settings.themeLocked', 'Для демонстрационной версии зафиксирована светлая тема. Тёмный режим вернётся после отдельной визуальной проверки.')}
+                    </p>
                 </div>
             </div>
         </div>

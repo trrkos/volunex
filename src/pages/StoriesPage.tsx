@@ -27,30 +27,119 @@ type StoryItem = {
   taggedUsers?: StoryUser[];
 };
 
-const FILTERS = ['All', 'Ecology', 'Children', 'Animals', 'Education', 'Health', 'Community'];
+type StoryCategory = 'ecology' | 'children' | 'animals' | 'education' | 'health' | 'community';
+type StoryFilter = 'all' | StoryCategory;
 
-const resolveCategory = (story: StoryItem): string => {
-  const source = `${story.opportunity?.category ?? ''} ${story.title} ${story.content}`.toLowerCase();
-  if (source.includes('eco') || source.includes('ecology') || source.includes('clean')) return 'Ecology';
-  if (source.includes('child') || source.includes('kids') || source.includes('children')) return 'Children';
-  if (source.includes('animal') || source.includes('shelter') || source.includes('pet')) return 'Animals';
-  if (source.includes('school') || source.includes('education') || source.includes('teach')) return 'Education';
-  if (source.includes('health') || source.includes('hospital') || source.includes('medical')) return 'Health';
-  return 'Community';
+const FILTERS: { value: StoryFilter; label: string }[] = [
+  { value: 'all', label: 'Все' },
+  { value: 'ecology', label: 'Экология' },
+  { value: 'children', label: 'Дети' },
+  { value: 'animals', label: 'Животные' },
+  { value: 'education', label: 'Образование' },
+  { value: 'health', label: 'Здоровье' },
+  { value: 'community', label: 'Сообщество' },
+];
+
+const CATEGORY_LABELS: Record<StoryCategory, string> = {
+  ecology: 'Экология',
+  children: 'Дети',
+  animals: 'Животные',
+  education: 'Образование',
+  health: 'Здоровье',
+  community: 'Сообщество',
 };
 
-const getStoryImage = (story: StoryItem): string => {
-  return story.imageUrl || story.images[0] || '/placeholder.svg';
+const resolveCategory = (story: StoryItem): StoryCategory => {
+  const source = `${story.opportunity?.category ?? ''} ${story.title} ${story.content}`.toLowerCase();
+  if (source.includes('eco') || source.includes('ecology') || source.includes('clean') || source.includes('эколог') || source.includes('парк')) return 'ecology';
+  if (source.includes('child') || source.includes('kids') || source.includes('children') || source.includes('дет')) return 'children';
+  if (source.includes('animal') || source.includes('shelter') || source.includes('pet') || source.includes('приют') || source.includes('пёс') || source.includes('собак')) return 'animals';
+  if (source.includes('school') || source.includes('education') || source.includes('teach') || source.includes('школ') || source.includes('образован') || source.includes('чтен')) return 'education';
+  if (source.includes('health') || source.includes('hospital') || source.includes('medical') || source.includes('здоров') || source.includes('больниц')) return 'health';
+  return 'community';
+};
+
+const getStoryImage = (story: StoryItem): string | null => {
+  return story.imageUrl || story.images.find(Boolean) || null;
+};
+
+const getStoryImages = (story: StoryItem): string[] => {
+  return [story.imageUrl, ...story.images].filter((item): item is string => Boolean(item));
 };
 
 const getInitials = (value: string): string => {
   const parts = value.trim().split(/\s+/).slice(0, 2);
-  return parts.map((p) => p.charAt(0).toUpperCase()).join('') || '?';
+  return parts.map((part) => part.charAt(0).toUpperCase()).join('') || '?';
+};
+
+const StoryImage: React.FC<{ src: string | null; title: string; className?: string }> = ({
+  src,
+  title,
+  className = '',
+}) => {
+  const [failed, setFailed] = useState(false);
+  const fallbackClassName = className.replace(/\baspect-video\b/g, '').replace(/\bobject-cover\b/g, '');
+  const baseClass = `${fallbackClassName} h-56 md:h-64 flex items-center justify-center overflow-hidden bg-gradient-to-br from-amber-100 via-stone-100 to-emerald-100`;
+
+  if (!src || failed) {
+    return (
+      <div className={baseClass} role="img" aria-label={title}>
+        <div className="px-6 text-center">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/80 text-2xl font-serif text-stone-700 shadow-sm">
+            Д
+          </div>
+          <p className="text-sm font-medium text-stone-700">История без обложки</p>
+          <p className="mt-1 text-xs text-stone-500">Фото можно добавить позже</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={title}
+      className={`${className} object-cover`}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+};
+
+const UserAvatar: React.FC<{ user: StoryUser; className?: string }> = ({ user, className = '' }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (!user.avatar || failed) {
+    return (
+      <div className={`${className} flex items-center justify-center bg-stone-200 text-xs font-semibold text-stone-700`}>
+        {getInitials(user.name)}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={user.avatar}
+      alt={user.name}
+      className={`${className} object-cover`}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+};
+
+const formatStoryStats = (story: StoryItem): string => {
+  const parts = [
+    story.viewsCount > 0 ? `${story.viewsCount} просмотров` : null,
+    story.likesCount > 0 ? `${story.likesCount} отметок "Нравится"` : null,
+  ].filter(Boolean);
+
+  return parts.length > 0 ? parts.join(' · ') : 'Новая история в ленте';
 };
 
 export const StoriesPage: React.FC = () => {
   const [stories, setStories] = useState<StoryItem[]>([]);
-  const [activeFilter, setActiveFilter] = useState<string>('All');
+  const [activeFilter, setActiveFilter] = useState<StoryFilter>('all');
   const [selectedStory, setSelectedStory] = useState<StoryItem | null>(null);
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<boolean>(true);
@@ -71,7 +160,7 @@ export const StoriesPage: React.FC = () => {
         const data = (await res.json()) as StoryItem[];
         setStories(data);
       } catch {
-        setError('Failed to load stories feed.');
+        setError('Не удалось загрузить истории.');
       } finally {
         setLoading(false);
       }
@@ -80,7 +169,7 @@ export const StoriesPage: React.FC = () => {
   }, [baseUrl]);
 
   const filteredStories = useMemo(() => {
-    if (activeFilter === 'All') return stories;
+    if (activeFilter === 'all') return stories;
     return stories.filter((story) => resolveCategory(story) === activeFilter);
   }, [activeFilter, stories]);
 
@@ -129,33 +218,33 @@ export const StoriesPage: React.FC = () => {
     <PageContainer className="pb-16">
       <div className="mx-auto max-w-5xl space-y-8">
         <header className="space-y-3">
-          <p className="text-sm uppercase tracking-[0.25em] text-stone-500">Community feed</p>
-          <h1 className="text-4xl font-serif text-stone-900 dark:text-gray-100">Impact Stories</h1>
+          <p className="text-sm uppercase tracking-[0.25em] text-stone-500">Лента сообщества</p>
+          <h1 className="text-4xl font-serif text-stone-900 dark:text-gray-100">Истории добрых дел</h1>
         </header>
 
         <div className="flex flex-wrap gap-2">
           {FILTERS.map((filter) => (
             <button
-              key={filter}
+              key={filter.value}
               type="button"
-              onClick={() => setActiveFilter(filter)}
+              onClick={() => setActiveFilter(filter.value)}
               className={`rounded-full px-4 py-2 text-sm transition ${
-                activeFilter === filter
+                activeFilter === filter.value
                   ? 'bg-stone-900 text-white'
                   : 'bg-white text-stone-600 hover:bg-stone-100 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800'
               }`}
             >
-              {filter}
+              {filter.label}
             </button>
           ))}
         </div>
 
-        {loading && <p className="text-stone-500">Loading stories...</p>}
+        {loading && <p className="text-stone-500">Загружаем истории...</p>}
         {error && <p className="text-red-600">{error}</p>}
 
         <div className="space-y-6">
           {filteredStories.map((story) => {
-            const orgName = story.organization?.name ?? 'Organization';
+            const orgName = story.organization?.name ?? 'Организация';
             const taggedCount = story.taggedUsers?.length ?? story.taggedUserIds.length;
             const taggedPreview = (story.taggedUsers ?? []).slice(0, 3);
             const category = resolveCategory(story);
@@ -173,21 +262,16 @@ export const StoriesPage: React.FC = () => {
                     <div className="text-sm">
                       <p className="font-medium text-stone-900 dark:text-gray-100">{orgName}</p>
                       {story.organization?.isVerified && (
-                        <p className="text-emerald-600">✓ Verified</p>
+                        <p className="text-emerald-600">Проверенная организация</p>
                       )}
                     </div>
                   </div>
                   <span className="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-600 dark:bg-gray-800 dark:text-gray-300">
-                    {category}
+                    {CATEGORY_LABELS[category]}
                   </span>
                 </div>
 
-                <img
-                  src={getStoryImage(story)}
-                  alt={story.title}
-                  className="aspect-video w-full object-cover"
-                  loading="lazy"
-                />
+                <StoryImage src={getStoryImage(story)} title={story.title} className="aspect-video w-full" />
 
                 <div className="space-y-4 p-6">
                   <h2 className="text-2xl font-serif text-stone-900 dark:text-gray-100">{story.title}</h2>
@@ -197,10 +281,9 @@ export const StoriesPage: React.FC = () => {
                     <div className="flex items-center gap-3">
                       <div className="flex -space-x-2">
                         {taggedPreview.map((user) => (
-                          <img
+                          <UserAvatar
                             key={user.id}
-                            src={user.avatar || '/placeholder.svg'}
-                            alt={user.name}
+                            user={user}
                             className="h-8 w-8 rounded-full border-2 border-white object-cover"
                           />
                         ))}
@@ -211,20 +294,18 @@ export const StoriesPage: React.FC = () => {
                         )}
                       </div>
                       <span className="text-sm text-stone-500">
-                        {taggedCount > 0 ? `+${taggedCount} volunteers` : '+0 volunteers'}
+                        {taggedCount > 0 ? `${taggedCount} волонтёров в истории` : 'История от команды проекта'}
                       </span>
                     </div>
                     {story.opportunity && (
                       <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-700">
-                        Linked: {story.opportunity.title}
+                        Проект: {story.opportunity.title}
                       </span>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-sm text-stone-500">
-                      👁️ {story.viewsCount} views | ❤️ {story.likesCount} likes
-                    </p>
+                    <p className="text-sm text-stone-500">{formatStoryStats(story)}</p>
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
@@ -235,14 +316,14 @@ export const StoriesPage: React.FC = () => {
                             : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                         }`}
                       >
-                        {likedIds.has(story.id) ? '♥ Liked' : '♡ Like'}
+                        Нравится
                       </button>
                       <button
                         type="button"
                         onClick={() => setSelectedStory(story)}
                         className="text-sm font-medium text-stone-700 underline underline-offset-4 dark:text-gray-200"
                       >
-                        Read more
+                        Читать далее
                       </button>
                     </div>
                   </div>
@@ -250,6 +331,12 @@ export const StoriesPage: React.FC = () => {
               </article>
             );
           })}
+
+          {!loading && !error && filteredStories.length === 0 && (
+            <div className="rounded-3xl border border-dashed border-stone-200 bg-white p-10 text-center text-stone-500">
+              В этой категории пока нет историй. Для демонстрации выберите фильтр «Все».
+            </div>
+          )}
         </div>
       </div>
 
@@ -278,7 +365,7 @@ export const StoriesPage: React.FC = () => {
                   onClick={() => setSelectedStory(null)}
                   className="rounded-full bg-stone-100 px-3 py-2 text-sm text-stone-600 dark:bg-gray-800 dark:text-gray-300"
                 >
-                  Close
+                  Закрыть
                 </button>
               </div>
 
@@ -287,21 +374,22 @@ export const StoriesPage: React.FC = () => {
               </p>
 
               <div className="mb-6 grid gap-3 sm:grid-cols-2">
-                {[selectedStory.imageUrl, ...selectedStory.images]
-                  .filter((item): item is string => Boolean(item))
-                  .map((image, index) => (
-                    <img
-                      key={`${image}-${index}`}
-                      src={image}
-                      alt={`${selectedStory.title} ${index + 1}`}
-                      className="aspect-video w-full rounded-2xl object-cover"
-                    />
-                  ))}
+                {getStoryImages(selectedStory).map((image, index) => (
+                  <StoryImage
+                    key={`${image}-${index}`}
+                    src={image}
+                    title={`${selectedStory.title} ${index + 1}`}
+                    className="aspect-video w-full rounded-2xl"
+                  />
+                ))}
+                {getStoryImages(selectedStory).length === 0 && (
+                  <StoryImage src={null} title={selectedStory.title} className="aspect-video w-full rounded-2xl" />
+                )}
               </div>
 
               <div className="mb-6">
                 <p className="mb-3 text-sm uppercase tracking-[0.2em] text-stone-500">
-                  Tagged volunteers
+                  Участники истории
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {(selectedStory.taggedUsers ?? []).map((user) => (
@@ -310,16 +398,15 @@ export const StoriesPage: React.FC = () => {
                       to={`/profile/${user.id}`}
                       className="flex items-center gap-2 rounded-full border border-stone-200 px-3 py-2 text-sm hover:bg-stone-50 dark:border-gray-700 dark:hover:bg-gray-800"
                     >
-                      <img
-                        src={user.avatar || '/placeholder.svg'}
-                        alt={user.name}
+                      <UserAvatar
+                        user={user}
                         className="h-6 w-6 rounded-full object-cover"
                       />
                       {user.name}
                     </Link>
                   ))}
                   {(selectedStory.taggedUsers ?? []).length === 0 && (
-                    <span className="text-sm text-stone-500">No tagged volunteers.</span>
+                    <span className="text-sm text-stone-500">Волонтёры не отмечены.</span>
                   )}
                 </div>
               </div>
@@ -329,7 +416,7 @@ export const StoriesPage: React.FC = () => {
                 onClick={() => shareStory(selectedStory)}
                 className="rounded-full bg-stone-900 px-5 py-2 text-sm text-white"
               >
-                Share
+                Поделиться
               </button>
             </motion.div>
           </motion.div>
