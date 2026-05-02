@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ComposedChart,
@@ -7,13 +7,15 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
 } from 'recharts';
 import { useRealtimeAdminAnalytics } from '../../hooks/useRealtimeAdminAnalytics';
 import { Activity, CheckCircle2, XCircle, Database, Server, Cpu, Clock } from 'lucide-react';
-import type { RealtimeSystemHealth } from '../../../store/types';
+import type { RealtimeActivity, RealtimeMetric, RealtimeSystemHealth } from '../../../store/types';
 
 const ConnectionBadge = ({ status }: { status: string }) => {
   const isLive = status === 'LIVE';
+  const isDemo = status === 'СТЕНД';
   return (
     <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border border-stone-200 shadow-sm">
       <div className="relative flex h-3 w-3">
@@ -22,7 +24,7 @@ const ConnectionBadge = ({ status }: { status: string }) => {
         )}
         <span
           className={`relative inline-flex rounded-full h-3 w-3 ${
-            isLive ? 'bg-emerald-500' : status === 'Reconnecting...' ? 'bg-amber-500' : 'bg-red-500'
+            isLive ? 'bg-emerald-500' : status === 'Reconnecting...' || isDemo ? 'bg-amber-500' : 'bg-red-500'
           }`}
         ></span>
       </div>
@@ -72,6 +74,34 @@ const LiveMetricCard = ({ title, value, redPulse = false }: { title: string; val
   </div>
 );
 
+const useMeasuredChartWidth = () => {
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const [width, setWidth] = useState(0);
+
+  const ref = useCallback((element: HTMLDivElement | null) => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+
+    if (!element) {
+      setWidth(0);
+      return;
+    }
+
+    const updateWidth = () => {
+      setWidth(Math.max(0, Math.floor(element.getBoundingClientRect().width)));
+    };
+
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    observerRef.current = observer;
+  }, []);
+
+  useEffect(() => () => observerRef.current?.disconnect(), []);
+
+  return [ref, width] as const;
+};
+
 const SystemHealthCard = ({ health }: { health?: RealtimeSystemHealth | null }) => {
   if (!health) return null;
 
@@ -113,10 +143,56 @@ const SystemHealthCard = ({ health }: { health?: RealtimeSystemHealth | null }) 
   );
 };
 
+const DEMO_REALTIME_BASE = Date.now() - 11 * 30_000;
+
+const DEMO_REALTIME_HISTORY: RealtimeMetric[] = Array.from({ length: 12 }, (_, index) => ({
+  timestamp: DEMO_REALTIME_BASE + index * 30_000,
+  activeUsers: 42 + index * 3,
+  onlineOrganizers: 8 + (index % 3),
+  newRegistrationsLastHour: 6 + index + (index % 2),
+  newApplicationsLastHour: 4 + index * 2,
+  pendingModeration: 7 + (index % 4),
+  activeConversations: 18 + index,
+  systemHealth: {
+    dbResponseMs: 24 + index,
+    mlServiceUp: true,
+    redisConnected: true,
+  },
+}));
+
+const DEMO_REALTIME_FEED: RealtimeActivity[] = [
+  {
+    timestamp: DEMO_REALTIME_BASE + 11 * 30_000,
+    actorName: 'Anna Petrova',
+    type: 'new_application',
+    targetName: 'Food bank weekend shift',
+  },
+  {
+    timestamp: DEMO_REALTIME_BASE + 10 * 30_000,
+    actorName: 'Sergey Ivanov',
+    type: 'new_registration',
+    targetName: 'Volunteer onboarding',
+  },
+  {
+    timestamp: DEMO_REALTIME_BASE + 9 * 30_000,
+    actorName: 'Maya Chen',
+    type: 'new_application',
+    targetName: 'Mentorship session',
+  },
+];
+
 export const RealtimeAnalyticsPage = () => {
   const { metrics, history, activityFeed, connectionStatus, lastUpdated } = useRealtimeAdminAnalytics();
+  const [activityChartRef, activityChartWidth] = useMeasuredChartWidth();
 
-  const chartData = history.map((h) => ({
+  const usingDemoRealtime = history.length === 0;
+  const displayHistory = usingDemoRealtime ? DEMO_REALTIME_HISTORY : history;
+  const displayMetrics = metrics ?? displayHistory[displayHistory.length - 1] ?? null;
+  const displayActivityFeed = activityFeed.length > 0 ? activityFeed : DEMO_REALTIME_FEED;
+  const displayConnectionStatus = usingDemoRealtime ? 'СТЕНД' : connectionStatus;
+  const displayLastUpdated = lastUpdated || Number(displayHistory[displayHistory.length - 1]?.timestamp ?? 0);
+
+  const chartData = displayHistory.map((h) => ({
     time: new Date(h.timestamp).toLocaleTimeString([], { hour12: false }),
     Registrations: h.newRegistrationsLastHour,
     Applications: h.newApplicationsLastHour,
@@ -130,36 +206,39 @@ export const RealtimeAnalyticsPage = () => {
         <div>
           <h2 className="text-2xl font-bold text-stone-900">Live Analytics</h2>
           <p className="mt-1 text-sm text-stone-500">
-            Demo-ready realtime view: live metrics appear when socket events are available.
+            {usingDemoRealtime
+              ? 'Данные демонстрационного стенда используются для показа структуры модуля.'
+              : 'Метрики поступают из admin analytics socket.'}
           </p>
         </div>
         <div className="flex items-center gap-4">
-          <LastUpdatedCounter lastUpdated={lastUpdated} />
-          <ConnectionBadge status={connectionStatus} />
+          <LastUpdatedCounter lastUpdated={displayLastUpdated} />
+          <ConnectionBadge status={displayConnectionStatus} />
         </div>
       </div>
 
       {/* Row 2: Metrics */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <LiveMetricCard title="Active Users" value={metrics?.activeUsers ?? 0} />
-        <LiveMetricCard title="Online Organizers" value={metrics?.onlineOrganizers ?? 0} />
-        <LiveMetricCard title="Registrations (1h)" value={metrics?.newRegistrationsLastHour ?? 0} />
-        <LiveMetricCard title="Applications (1h)" value={metrics?.newApplicationsLastHour ?? 0} />
+        <LiveMetricCard title="Active Users" value={displayMetrics?.activeUsers ?? 0} />
+        <LiveMetricCard title="Online Organizers" value={displayMetrics?.onlineOrganizers ?? 0} />
+        <LiveMetricCard title="Registrations (1h)" value={displayMetrics?.newRegistrationsLastHour ?? 0} />
+        <LiveMetricCard title="Applications (1h)" value={displayMetrics?.newApplicationsLastHour ?? 0} />
         <LiveMetricCard 
           title="Pending Moderation" 
-          value={metrics?.pendingModeration ?? 0} 
-          redPulse={(metrics?.pendingModeration ?? 0) > 10} 
+          value={displayMetrics?.pendingModeration ?? 0}
+          redPulse={(displayMetrics?.pendingModeration ?? 0) > 10}
         />
-        <LiveMetricCard title="Active Chats" value={metrics?.activeConversations ?? 0} />
+        <LiveMetricCard title="Active Chats" value={displayMetrics?.activeConversations ?? 0} />
       </div>
 
       {/* Row 3: Charts & Health */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-stone-200 shadow-sm">
+      <div className="grid grid-cols-1 gap-6">
+        <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm min-w-0 overflow-hidden">
           <h3 className="text-lg font-semibold text-stone-900 mb-4">Activity (Last 5 Minutes)</h3>
           {hasChartData ? (
-            <div className="h-[300px] min-w-0 w-full overflow-x-auto overflow-y-hidden">
-                <ComposedChart width={720} height={300} data={chartData}>
+            <div ref={activityChartRef} className="h-[440px] min-w-0 w-full">
+              {activityChartWidth > 0 && (
+                <ComposedChart width={activityChartWidth} height={440} data={chartData} margin={{ top: 24, right: 36, left: 8, bottom: 48 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E5E4" />
                   <XAxis
                     dataKey="time"
@@ -177,12 +256,14 @@ export const RealtimeAnalyticsPage = () => {
                   <Tooltip
                     contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                   />
-                  <Line type="monotone" dataKey="Registrations" stroke="#6366F1" strokeWidth={3} dot={false} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="Applications" stroke="#10B981" strokeWidth={3} dot={false} isAnimationActive={false} />
+                  <Legend verticalAlign="top" height={44} />
+                  <Line type="monotone" dataKey="Registrations" stroke="#6366F1" strokeWidth={3.5} dot={false} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="Applications" stroke="#10B981" strokeWidth={3.5} dot={false} isAnimationActive={false} />
                 </ComposedChart>
+              )}
             </div>
           ) : (
-            <div className="h-[300px] rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex flex-col items-center justify-center text-center px-6">
+            <div className="h-[440px] rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex flex-col items-center justify-center text-center px-6">
               <Activity size={28} className="text-stone-300" />
               <div className="mt-3 text-sm font-semibold text-stone-700">Waiting for realtime activity</div>
               <div className="mt-1 max-w-sm text-xs text-stone-500">
@@ -191,8 +272,8 @@ export const RealtimeAnalyticsPage = () => {
             </div>
           )}
         </div>
-        <div className="lg:col-span-1">
-          <SystemHealthCard health={metrics?.systemHealth} />
+        <div>
+          <SystemHealthCard health={displayMetrics?.systemHealth} />
         </div>
       </div>
 
@@ -201,10 +282,10 @@ export const RealtimeAnalyticsPage = () => {
         <h3 className="text-lg font-semibold text-stone-900 mb-4">Live Activity Feed</h3>
         <div className="space-y-3">
           <AnimatePresence>
-            {activityFeed.length === 0 ? (
+            {displayActivityFeed.length === 0 ? (
               <div className="text-center text-stone-500 py-8">Waiting for activity...</div>
             ) : (
-              activityFeed.map((activity, index) => (
+              displayActivityFeed.map((activity, index) => (
                 <motion.div
                   key={`${activity.timestamp}-${index}`}
                   layout

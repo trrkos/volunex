@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   LineChart,
@@ -67,6 +67,10 @@ async function fetchABStats(from: string, to: string): Promise<ABStats> {
     credentials: 'include',
   });
   if (!res.ok) throw new Error(`Error ${res.status}`);
+  const contentType = res.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('A/B stats endpoint returned non-JSON response');
+  }
   return res.json();
 }
 
@@ -102,31 +106,82 @@ const METRICS_ROWS = [
   { key: 'avgPositionClicked', label: 'Avg Position Clicked', format: (v: number) => v.toFixed(1), cfKey: 'avgPositionClicked' as const, bertKey: 'avgPositionClicked' as const },
 ] as const;
 
-const emptyVariantStats: VariantStats = {
-  users: 0,
-  shown: 0,
-  clicks: 0,
-  applications: 0,
-  completions: 0,
-  ctr: 0,
-  applicationRate: 0,
-  completionRate: 0,
-  avgPositionClicked: 0,
+const useMeasuredChartWidth = () => {
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const [width, setWidth] = useState(0);
+
+  const ref = useCallback((element: HTMLDivElement | null) => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+
+    if (!element) {
+      setWidth(0);
+      return;
+    }
+
+    const updateWidth = () => {
+      setWidth(Math.max(0, Math.floor(element.getBoundingClientRect().width)));
+    };
+
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    observerRef.current = observer;
+  }, []);
+
+  useEffect(() => () => observerRef.current?.disconnect(), []);
+
+  return [ref, width] as const;
 };
 
-const createEmptyABStats = (): ABStats => ({
-  cf: emptyVariantStats,
-  bert: emptyVariantStats,
-  significance: {
-    ctrPValue: 1,
-    applicationRatePValue: 1,
-    isSignificant: false,
-    confidenceLevel: 0,
-    winner: null,
-    recommendedAction: 'Недостаточно данных для статистического вывода. Экран готов показать эксперимент после накопления событий.',
-  },
-  dailyTimeSeries: [],
-});
+const createDemoABStats = (from: string): ABStats => {
+  const start = new Date(`${from}T00:00:00Z`);
+  const dailyTimeSeries = Array.from({ length: 30 }, (_, index) => {
+    const date = new Date(start);
+    date.setUTCDate(start.getUTCDate() + index);
+    return {
+      date: date.toISOString().slice(0, 10),
+      cfCtr: 0.108 + Math.sin(index / 4) * 0.012 + index * 0.0008,
+      bertCtr: 0.116 + Math.cos(index / 5) * 0.01 + index * 0.0007,
+      cfApplications: 11 + (index % 5) + Math.floor(index / 6),
+      bertApplications: 13 + (index % 6) + Math.floor(index / 5),
+    };
+  });
+
+  return {
+    cf: {
+      users: 1280,
+      shown: 4210,
+      clicks: 512,
+      applications: 164,
+      completions: 93,
+      ctr: 0.122,
+      applicationRate: 0.039,
+      completionRate: 0.567,
+      avgPositionClicked: 2.4,
+    },
+    bert: {
+      users: 1310,
+      shown: 4280,
+      clicks: 548,
+      applications: 181,
+      completions: 101,
+      ctr: 0.128,
+      applicationRate: 0.042,
+      completionRate: 0.558,
+      avgPositionClicked: 2.2,
+    },
+    significance: {
+      ctrPValue: 0.18,
+      applicationRatePValue: 0.22,
+      isSignificant: false,
+      confidenceLevel: 82,
+      winner: null,
+      recommendedAction: 'Продолжить тест до статистической значимости.',
+    },
+    dailyTimeSeries,
+  };
+};
 
 export const AbTestPage: React.FC = () => {
   const [data, setData] = useState<ABStats | null>(null);
@@ -135,6 +190,9 @@ export const AbTestPage: React.FC = () => {
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const [confirmWinner, setConfirmWinner] = useState<'CF' | 'BERT' | null>(null);
   const [declaring, setDeclaring] = useState(false);
+  const [ctrChartRef, ctrChartWidth] = useMeasuredChartWidth();
+  const [weekdayChartRef, weekdayChartWidth] = useMeasuredChartWidth();
+  const [funnelChartRef, funnelChartWidth] = useMeasuredChartWidth();
 
   const now = new Date();
   const [fromDate, setFromDate] = useState(formatDateInput(new Date(now.getTime() - 30 * 86400_000)));
@@ -146,11 +204,18 @@ export const AbTestPage: React.FC = () => {
     setFallbackNotice(null);
     try {
       const result = await fetchABStats(fromDate, toDate);
+      const hasUsableStats = result.dailyTimeSeries.length > 0
+        && (result.cf.shown > 0 || result.bert.shown > 0 || result.cf.users > 0 || result.bert.users > 0);
+      if (!hasUsableStats) {
+        setData(createDemoABStats(fromDate));
+        setFallbackNotice('Данные демонстрационного стенда используются для показа структуры A/B-модуля.');
+        return;
+      }
       setData(result);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ошибка загрузки');
-      setData(createEmptyABStats());
-      setFallbackNotice(e instanceof Error ? e.message : 'A/B data unavailable');
+      setData(createDemoABStats(fromDate));
+      setFallbackNotice('Данные демонстрационного стенда используются для показа структуры A/B-модуля.');
       setError(null);
     } finally {
       setLoading(false);
@@ -197,6 +262,7 @@ export const AbTestPage: React.FC = () => {
   })() : [];
   const hasTimeSeries = (data?.dailyTimeSeries.length ?? 0) > 0;
   const hasFunnelData = funnelData.some((item) => item.cf > 0 || item.bert > 0);
+  const canDeclareWinner = data?.significance.isSignificant ?? false;
   const fallbackText = fallbackNotice?.includes('Unexpected token')
     ? 'endpoint статистики вернул не-JSON ответ'
     : fallbackNotice;
@@ -215,7 +281,7 @@ export const AbTestPage: React.FC = () => {
               Поведенческое сравнение алгоритмов рекомендаций
             </p>
             <p className="mt-2 inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-              Demo analytics: метрики показывают контур эксперимента и не являются production A/B verdict.
+              Данные демонстрационного стенда показывают контур эксперимента и не являются production A/B verdict.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -248,7 +314,7 @@ export const AbTestPage: React.FC = () => {
 
       {fallbackNotice && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 text-sm">
-          Демо-данные A/B недоступны: {fallbackText}. Экран переведён в безопасное пустое состояние.
+          {fallbackText}. Экран не отображает production-результаты эксперимента.
         </div>
       )}
 
@@ -343,55 +409,60 @@ export const AbTestPage: React.FC = () => {
           </div>
 
           {/* Charts row 1: CTR over time + Applications by day of week */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm">
+          <div className="grid grid-cols-1 gap-6">
+            <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm overflow-hidden min-w-0">
               <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
                 <TrendingUp size={14} /> CTR по дням (30 дней)
               </div>
               {hasTimeSeries ? (
-              <div className="h-72 min-w-0 overflow-x-auto overflow-y-hidden">
-                  <LineChart width={640} height={288} data={data.dailyTimeSeries} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
+                <div ref={ctrChartRef} className="h-[380px] min-w-0 w-full">
+                  {ctrChartWidth > 0 && (
+                  <LineChart width={ctrChartWidth} height={380} data={data.dailyTimeSeries} margin={{ top: 20, right: 32, left: 8, bottom: 44 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
                     <XAxis
                       dataKey="date"
-                      tick={{ fontSize: 10 }}
+                      tick={{ fontSize: 12 }}
+                      tickMargin={10}
                       tickFormatter={(v: string) => v.slice(5)}
                     />
-                    <YAxis tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`} />
+                    <YAxis tick={{ fontSize: 12 }} tickMargin={8} tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`} />
                     <Tooltip
                       formatter={(value: number, name: string) => [`${(value * 100).toFixed(2)}%`, name]}
                       labelFormatter={(label: string) => `Дата: ${label}`}
                     />
-                    <Legend />
-                    <Line type="monotone" dataKey="cfCtr" name="CF CTR" stroke="#3b82f6" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="bertCtr" name="BERT CTR" stroke="#8b5cf6" strokeWidth={2} dot={false} />
+                    <Legend verticalAlign="top" height={44} />
+                    <Line type="monotone" dataKey="cfCtr" name="CF CTR" stroke="#3b82f6" strokeWidth={3} dot={false} />
+                    <Line type="monotone" dataKey="bertCtr" name="BERT CTR" stroke="#8b5cf6" strokeWidth={3} dot={false} />
                   </LineChart>
-              </div>
+                  )}
+                </div>
               ) : (
-                <div className="h-72 rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex items-center justify-center text-sm text-stone-500">
+                <div className="h-[380px] rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex items-center justify-center text-sm text-stone-500">
                   Недостаточно событий для графика CTR.
                 </div>
               )}
             </div>
 
-            <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm">
+            <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm overflow-hidden min-w-0">
               <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
                 <Target size={14} /> Заявки по дням недели
               </div>
               {hasTimeSeries ? (
-              <div className="h-72 min-w-0 overflow-x-auto overflow-y-hidden">
-                  <BarChart width={640} height={288} data={dayOfWeekData} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
+                <div ref={weekdayChartRef} className="h-[380px] min-w-0 w-full">
+                  {weekdayChartWidth > 0 && (
+                  <BarChart width={weekdayChartWidth} height={380} data={dayOfWeekData} margin={{ top: 20, right: 32, left: 8, bottom: 44 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
-                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
+                    <XAxis dataKey="name" tick={{ fontSize: 12 }} tickMargin={10} />
+                    <YAxis tick={{ fontSize: 12 }} tickMargin={8} />
                     <Tooltip />
-                    <Legend />
+                    <Legend verticalAlign="top" height={44} />
                     <Bar dataKey="CF" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="BERT" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
                   </BarChart>
-              </div>
+                  )}
+                </div>
               ) : (
-                <div className="h-72 rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex items-center justify-center text-sm text-stone-500">
+                <div className="h-[380px] rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex items-center justify-center text-sm text-stone-500">
                   Недостаточно заявок для распределения по дням.
                 </div>
               )}
@@ -399,24 +470,26 @@ export const AbTestPage: React.FC = () => {
           </div>
 
           {/* Funnel chart */}
-          <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm">
+          <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm overflow-hidden min-w-0">
             <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
               <FileCheck size={14} /> Воронка: Показано → Клик → Заявка → Завершено
             </div>
             {hasFunnelData ? (
-            <div className="h-64 min-w-0 overflow-x-auto overflow-y-hidden">
-                <BarChart width={720} height={256} data={funnelData} layout="vertical" margin={{ top: 8, right: 32, left: 80, bottom: 8 }}>
+              <div ref={funnelChartRef} className="h-[450px] min-w-0 w-full">
+                {funnelChartWidth > 0 && (
+                <BarChart width={funnelChartWidth} height={450} data={funnelData} layout="vertical" margin={{ top: 24, right: 48, left: 104, bottom: 44 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
-                  <XAxis type="number" tick={{ fontSize: 10 }} />
-                  <YAxis dataKey="stage" type="category" tick={{ fontSize: 12 }} />
+                  <XAxis type="number" tick={{ fontSize: 12 }} tickMargin={8} />
+                  <YAxis dataKey="stage" type="category" tick={{ fontSize: 13 }} width={96} />
                   <Tooltip />
-                  <Legend />
+                  <Legend verticalAlign="top" height={44} />
                   <Bar dataKey="cf" name="CF" fill="#3b82f6" radius={[0, 4, 4, 0]} />
                   <Bar dataKey="bert" name="BERT" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
                 </BarChart>
-            </div>
+                )}
+              </div>
             ) : (
-              <div className="h-64 rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex items-center justify-center text-sm text-stone-500">
+              <div className="h-[450px] rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex items-center justify-center text-sm text-stone-500">
                 Воронка появится после накопления событий показа, клика и заявки.
               </div>
             )}
@@ -482,18 +555,25 @@ export const AbTestPage: React.FC = () => {
             <p className="text-sm text-stone-600 mb-4">
               После объявления победителя все пользователи будут получать рекомендации по выбранному алгоритму.
             </p>
+            {!canDeclareWinner && (
+              <p className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                Объявление победителя доступно после достижения статистической значимости.
+              </p>
+            )}
             <div className="flex gap-3">
               <Button
                 variant="secondary"
                 onClick={() => setConfirmWinner('CF')}
-                className="gap-2 border-blue-200 text-blue-800 hover:bg-blue-50"
+                disabled={!canDeclareWinner}
+                className="gap-2 border-blue-200 text-blue-800 hover:bg-blue-50 disabled:hover:bg-white"
               >
                 <Trophy size={16} /> Объявить: CF
               </Button>
               <Button
                 variant="secondary"
                 onClick={() => setConfirmWinner('BERT')}
-                className="gap-2 border-violet-200 text-violet-800 hover:bg-violet-50"
+                disabled={!canDeclareWinner}
+                className="gap-2 border-violet-200 text-violet-800 hover:bg-violet-50 disabled:hover:bg-white"
               >
                 <Trophy size={16} /> Объявить: BERT
               </Button>

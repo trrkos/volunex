@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, FileText, Flag, Settings, ShieldCheck, Users, Search, UserCog, MoreVertical, Copy, ExternalLink, Plus, Trash2, Activity, RefreshCw } from 'lucide-react';
 import {
@@ -49,6 +49,34 @@ const DemoNotice = ({ title, children }: { title: string; children: React.ReactN
   </div>
 );
 
+const useMeasuredChartWidth = () => {
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const [width, setWidth] = useState(0);
+
+  const ref = useCallback((element: HTMLDivElement | null) => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+
+    if (!element) {
+      setWidth(0);
+      return;
+    }
+
+    const updateWidth = () => {
+      setWidth(Math.max(0, Math.floor(element.getBoundingClientRect().width)));
+    };
+
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    observerRef.current = observer;
+  }, []);
+
+  useEffect(() => () => observerRef.current?.disconnect(), []);
+
+  return [ref, width] as const;
+};
+
 export const AdminHomePage: React.FC = () => {
   const { t } = useTranslation();
   return (
@@ -74,11 +102,43 @@ interface MetricsData {
   }>;
 }
 
+const DEMO_API_METRICS: MetricsData = {
+  uptimeSeconds: 864000,
+  requests: {
+    'GET /api/opportunities/search': {
+      byStatus: { '200': 830, '404': 12, '500': 2 },
+      latencyMs: { p50: 84, p95: 212 },
+    },
+    'POST /api/applications': {
+      byStatus: { '200': 510, '400': 18, '500': 5 },
+      latencyMs: { p50: 118, p95: 324 },
+    },
+    'GET /api/recommendations/match': {
+      byStatus: { '200': 720, '429': 8, '500': 1 },
+      latencyMs: { p50: 96, p95: 268 },
+    },
+    'PATCH /api/admin/moderation/reports': {
+      byStatus: { '200': 146, '403': 4, '500': 2 },
+      latencyMs: { p50: 142, p95: 391 },
+    },
+    'GET /api/admin/analytics/dashboard': {
+      byStatus: { '200': 420, '500': 3 },
+      latencyMs: { p50: 132, p95: 355 },
+    },
+    'POST /api/chat/messages': {
+      byStatus: { '200': 980, '400': 22 },
+      latencyMs: { p50: 76, p95: 188 },
+    },
+  },
+};
+
 export const AdminPerformancePage: React.FC = () => {
   const [metrics, setMetrics] = useState<MetricsData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [latencyChartRef, latencyChartWidth] = useMeasuredChartWidth();
+  const [statusChartRef, statusChartWidth] = useMeasuredChartWidth();
 
   const load = async () => {
     setLoading(true);
@@ -87,8 +147,8 @@ export const AdminPerformancePage: React.FC = () => {
     try {
       const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
       if (!baseUrl) {
-        setMetrics(null);
-        setNotice('Демо-состояние: подключите backend API, чтобы показать live /metrics.');
+        setMetrics(DEMO_API_METRICS);
+        setNotice('Метрики демонстрационного стенда используются для показа структуры модуля.');
         return;
       }
       const res = await fetch(`${baseUrl}/metrics`, {
@@ -97,14 +157,21 @@ export const AdminPerformancePage: React.FC = () => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const contentType = res.headers.get('content-type') ?? '';
       if (!contentType.includes('application/json')) {
-        setMetrics(null);
-        setNotice('Демо-состояние: endpoint /metrics недоступен из текущего frontend окружения.');
+        setMetrics(DEMO_API_METRICS);
+        setNotice('Метрики демонстрационного стенда используются для показа структуры модуля.');
         return;
       }
-      setMetrics((await res.json()) as MetricsData);
-    } catch (e) {
-      setMetrics(null);
-      setError(e instanceof Error ? e.message : 'Ошибка загрузки');
+      const nextMetrics = (await res.json()) as MetricsData;
+      if (Object.keys(nextMetrics.requests ?? {}).length === 0) {
+        setMetrics(DEMO_API_METRICS);
+        setNotice('Метрики демонстрационного стенда используются для показа структуры модуля.');
+        return;
+      }
+      setMetrics(nextMetrics);
+    } catch {
+      setMetrics(DEMO_API_METRICS);
+      setNotice('Метрики демонстрационного стенда используются для показа структуры модуля.');
+      setError(null);
     } finally {
       setLoading(false);
     }
@@ -183,40 +250,44 @@ export const AdminPerformancePage: React.FC = () => {
             <div className="text-sm text-stone-500 mt-1">{metrics.uptimeSeconds.toLocaleString('ru')} сек.</div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-[2rem] border border-stone-200 p-6">
+          <div className="grid grid-cols-1 gap-6">
+            <div className="bg-white rounded-[2rem] border border-stone-200 p-6 min-w-0 overflow-hidden">
               <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-4">Латентность маршрутов (мс)</div>
               {latencyData.length === 0 ? (
                 <p className="text-stone-400 text-sm">Нет данных</p>
               ) : (
-                <div className="h-[260px] min-w-0 overflow-x-auto overflow-y-hidden">
-                  <BarChart width={640} height={260} data={latencyData} layout="vertical" margin={{ left: 0, right: 20 }}>
-                    <XAxis type="number" tick={{ fontSize: 11 }} />
-                    <YAxis type="category" dataKey="route" tick={{ fontSize: 10 }} width={130} />
+                <div ref={latencyChartRef} className="h-[420px] min-w-0 w-full">
+                  {latencyChartWidth > 0 && (
+                  <BarChart width={latencyChartWidth} height={420} data={latencyData} layout="vertical" margin={{ top: 24, right: 36, left: 8, bottom: 44 }}>
+                    <XAxis type="number" tick={{ fontSize: 12 }} tickMargin={8} />
+                    <YAxis type="category" dataKey="route" tick={{ fontSize: 12 }} width={170} />
                     <Tooltip formatter={(v: number) => `${v} мс`} />
-                    <Legend />
+                    <Legend verticalAlign="top" height={44} />
                     <Bar dataKey="p50" name="p50" fill="#a8a29e" radius={[0, 4, 4, 0]} />
                     <Bar dataKey="p95" name="p95" fill="#292524" radius={[0, 4, 4, 0]} />
                   </BarChart>
+                  )}
                 </div>
               )}
             </div>
 
-            <div className="bg-white rounded-[2rem] border border-stone-200 p-6">
+            <div className="bg-white rounded-[2rem] border border-stone-200 p-6 min-w-0 overflow-hidden">
               <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-4">Распределение статусов</div>
               {statusData.length === 0 ? (
                 <p className="text-stone-400 text-sm">Нет данных</p>
               ) : (
-                <div className="h-[260px] min-w-0 overflow-x-auto overflow-y-hidden">
-                  <PieChart width={460} height={260}>
-                    <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90} label={({ name, percent }) => `${name}: ${Math.round(percent * 100)}%`}>
+                <div ref={statusChartRef} className="h-[420px] min-w-0 w-full">
+                  {statusChartWidth > 0 && (
+                  <PieChart width={statusChartWidth} height={420} margin={{ top: 24, right: 48, left: 48, bottom: 52 }}>
+                    <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="45%" outerRadius={130} label={({ name, percent }) => `${name}: ${Math.round(percent * 100)}%`}>
                       {statusData.map((entry) => (
                         <Cell key={entry.name} fill={PIE_COLORS[entry.name] ?? '#d6d3d1'} />
                       ))}
                     </Pie>
                     <Tooltip formatter={(v: number) => `${v} запросов`} />
-                    <Legend />
+                    <Legend verticalAlign="bottom" height={44} />
                   </PieChart>
+                  )}
                 </div>
               )}
             </div>
