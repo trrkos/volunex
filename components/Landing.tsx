@@ -1,112 +1,90 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Globe, MessageCircle, Clock, MoveRight, ArrowUpRight, Zap, Users2, FileSpreadsheet, Sparkles, Heart, HandHeart, Sun, Smile } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BrandMark } from './ui/BrandMark';
 
-// --- INTRO SEQUENCE COMPONENT (Shutter Effect) ---
+// --- INTRO SEQUENCE COMPONENT ---
 const IntroSequence = ({ onComplete }: { onComplete: () => void }) => {
     const [step, setStep] = useState(0);
     const { t } = useTranslation();
 
     useEffect(() => {
-        // Step 1: "Change."
-        const t1 = setTimeout(() => setStep(1), 800);
-        // Step 2: "Together."
-        const t2 = setTimeout(() => setStep(2), 1800);
-        // Step 3: brand name (big)
-        const t3 = setTimeout(() => setStep(3), 3000);
-        // Step 4: Shutter Open
-        const t4 = setTimeout(() => onComplete(), 4500);
+        const t1 = setTimeout(() => setStep(1), 2250);
+        const t2 = setTimeout(() => setStep(2), 4650);
+        const t3 = setTimeout(() => onComplete(), 7800);
 
-        return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4); };
+        return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
     }, [onComplete]);
 
     const wordVariants = {
-        hidden: { opacity: 0, y: 50, rotateX: 90 },
-        visible: { opacity: 1, y: 0, rotateX: 0, transition: { duration: 0.8, ease: "circOut" } },
-        exit: { opacity: 0, y: -50, transition: { duration: 0.5 } }
+        hidden: { opacity: 0, y: 14 },
+        visible: { opacity: 1, y: 0, transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } },
+        exit: { opacity: 0, y: -10, transition: { duration: 0.35, ease: "easeOut" } }
     };
 
+    const steps = [
+        { word: t('landing.intro.word1'), caption: t('landing.intro.caption1') },
+        { word: t('landing.intro.word2'), caption: t('landing.intro.caption2') },
+        { word: t('brand.name'), caption: t('landing.intro.caption3'), brand: true },
+    ];
+    const activeStep = steps[step] ?? steps[2];
+
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none">
-            {/* The Shutter Blinds - 5 Columns */}
-            {[0, 1, 2, 3, 4].map((i) => (
-                <motion.div
-                    key={i}
-                    initial={{ height: "100%" }}
-                    exit={{ height: "0%" }}
-                    transition={{ 
-                        duration: 1.2, 
-                        ease: [0.76, 0, 0.24, 1], // Custom bezier for snappy reveal
-                        delay: i * 0.08 // Stagger effect
-                    }}
-                    className="absolute top-0 w-1/5 bg-[#0c0a09] border-r border-stone-800/20 last:border-0"
-                    style={{ left: `${i * 20}%` }}
-                />
-            ))}
+        <motion.div
+            className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none bg-[#0c0a09]"
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.65, ease: "easeOut" }}
+        >
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.035),transparent_28%,transparent_72%,rgba(16,185,129,0.045))]" />
 
             {/* Content Container (On top of blinds until they open) */}
-            <motion.div 
-                exit={{ opacity: 0 }}
-                className="relative z-10 text-center"
-            >
+            <div className="relative z-10 min-h-52 w-full max-w-xl px-6 flex items-center justify-center text-center">
                 <AnimatePresence mode="wait">
-                    {step === 0 && (
-                        <motion.h2 key="w1" variants={wordVariants} initial="hidden" animate="visible" exit="exit" className="text-4xl font-serif text-stone-400 font-light italic">
-                            {t('landing.intro.word1')}
-                        </motion.h2>
-                    )}
-                    {step === 1 && (
-                        <motion.h2 key="w2" variants={wordVariants} initial="hidden" animate="visible" exit="exit" className="text-4xl font-serif text-stone-200 font-light italic">
-                            {t('landing.intro.word2')}
-                        </motion.h2>
-                    )}
-                    {step >= 2 && (
-                         <motion.div key="logo" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, ease: "easeOut" }}>
-                            <span className="text-7xl md:text-9xl font-serif text-white tracking-tighter mix-blend-difference">
-                                <BrandMark name={t('brand.name')} />
-                            </span>
-                         </motion.div>
-                    )}
+                    <motion.div
+                        key={step}
+                        variants={wordVariants}
+                        initial="hidden"
+                        animate="visible"
+                        exit="exit"
+                        className="min-h-52 flex flex-col items-center justify-center"
+                    >
+                        <div className={activeStep.brand ? "text-7xl md:text-8xl font-serif text-white tracking-tighter" : "text-5xl md:text-6xl font-serif text-stone-100 font-light italic leading-none"}>
+                            {activeStep.brand ? <BrandMark name={activeStep.word} /> : activeStep.word}
+                        </div>
+                        <div className="mt-6 h-px w-28 bg-emerald-500/70" />
+                        <p className="mt-5 min-h-6 text-sm md:text-base font-medium tracking-[0.18em] uppercase text-stone-400">
+                            {activeStep.caption}
+                        </p>
+                    </motion.div>
                 </AnimatePresence>
-            </motion.div>
-        </div>
+            </div>
+        </motion.div>
     );
 };
 
 const HeroSection = () => {
     const { t } = useTranslation();
-    const targetRef = useRef<HTMLDivElement>(null);
-    const { scrollYProgress } = useScroll({
-        target: targetRef,
-        offset: ["start start", "end start"]
-    });
-
-    const yBackground = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
-    const yText = useTransform(scrollYProgress, [0, 1], ["0%", "50%"]);
-    const opacityText = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
 
     return (
-        <div ref={targetRef} className="relative h-[100vh] w-full overflow-hidden flex items-center justify-center bg-stone-950">
+        <div className="relative h-[100vh] w-full overflow-hidden flex items-center justify-center bg-stone-950">
             {/* Parallax Background Layer */}
-            <motion.div 
-                style={{ y: yBackground, scale: 1.1 }}
-                className="absolute inset-0 z-0"
-            >
+            <div className="absolute inset-0 z-0 scale-[1.04]">
                 <div className="absolute inset-0 bg-gradient-to-b from-stone-950/60 via-transparent to-stone-950/90 z-10" />
                 <img 
                     src="/placeholder.svg" 
                     alt="" 
                     className="w-full h-full object-cover opacity-50 grayscale-[30%]"
                 />
-            </motion.div>
+            </div>
 
             {/* Typography Layer */}
             <motion.div 
-                style={{ y: yText, opacity: opacityText }}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
                 className="relative z-20 text-center max-w-6xl px-4 flex flex-col items-center"
             >
                 <motion.div
@@ -644,13 +622,7 @@ export const LandingPage: React.FC = () => {
     const [showIntro, setShowIntro] = useState(false);
 
     useEffect(() => {
-        // Check if user has seen intro in this session
-        const hasSeenIntro = sessionStorage.getItem('hasSeenIntro');
-        if (!hasSeenIntro) {
-            setShowIntro(true);
-            sessionStorage.setItem('hasSeenIntro', 'true');
-        }
-        // No explicit timeout needed here anymore; IntroSequence handles its own completion.
+        setShowIntro(true);
     }, []);
 
     return (

@@ -11,7 +11,7 @@ export const BrandMark: React.FC<{ name: string; className?: string }> = ({ name
   return (
     <span className={className}>
       {name.slice(0, -1)}
-      <span className="text-amber-500">{name.slice(-1)}</span>
+      <span className="text-emerald-500">{name.slice(-1)}</span>
     </span>
   );
 };

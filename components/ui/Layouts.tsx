@@ -74,6 +74,48 @@ const CrisisBanner: React.FC = () => {
   );
 };
 
+const getAvatarInitials = (name: string) => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const initials = (parts.length >= 2 ? [parts[0], parts[1]] : [parts[0] ?? 'Д'])
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+  return initials || 'Д';
+};
+
+const shouldShowAvatarImage = (avatar?: string) => {
+  if (!avatar) return false;
+  const normalized = avatar.trim().toLowerCase();
+  return normalized.length > 0 && !normalized.includes('placeholder.svg') && !normalized.includes('ui-avatars.com');
+};
+
+const HeaderAvatar: React.FC<{ name: string; avatar?: string }> = ({ name, avatar }) => {
+  const [imageFailed, setImageFailed] = useState(false);
+  const showImage = shouldShowAvatarImage(avatar) && !imageFailed;
+  const initials = getAvatarInitials(name);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [avatar]);
+
+  if (showImage) {
+    return (
+      <img
+        src={avatar}
+        alt={name}
+        className="w-8 h-8 min-w-[2rem] shrink-0 rounded-full object-cover"
+        onError={() => setImageFailed(true)}
+      />
+    );
+  }
+
+  return (
+    <span className="w-8 h-8 min-w-[2rem] shrink-0 rounded-full bg-stone-900 text-white flex items-center justify-center text-xs font-bold tracking-wide">
+      {initials}
+    </span>
+  );
+};
+
 export const Navbar: React.FC = () => {
   useNotificationSocket();
 
@@ -86,8 +128,7 @@ export const Navbar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { scrollY } = useScroll();
-  const { t, i18n } = useTranslation();
-  const { setLocale } = useAppStore();
+  const { t } = useTranslation();
   
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -199,7 +240,7 @@ export const Navbar: React.FC = () => {
       className={`fixed top-6 left-0 right-0 z-50 flex justify-center px-4 transition-all duration-300 ${isAuthPage ? 'pointer-events-none opacity-0 hidden' : ''}`}
     >
       <div className={`
-        w-full max-w-5xl rounded-full px-6 py-3 flex justify-between items-center
+        w-full max-w-6xl rounded-full px-6 py-3 flex justify-between items-center
         transition-all duration-500 border
         ${isScrolled || isMenuOpen || location.pathname !== '/'
           ? 'bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border-stone-200 dark:border-gray-700 shadow-xl shadow-stone-200/20 dark:shadow-gray-950/40 text-stone-900 dark:text-white' 
@@ -280,18 +321,6 @@ export const Navbar: React.FC = () => {
                   {t('nav.signup')}
                 </LinkButton>
 
-                {/* Language */}
-                <div className="pl-1">
-                  <IconButton
-                    aria-label={t('locale.language')}
-                    variant="ghost"
-                    className={`w-10 h-10 rounded-full ${isScrolled || location.pathname !== '/' ? 'text-stone-600 hover:bg-stone-100 dark:text-gray-300 dark:hover:bg-gray-800' : 'text-stone-200 hover:bg-white/10'}`}
-                    onClick={() => setLocale(i18n.language.startsWith('ru') ? 'en' : 'ru')}
-                    title={t('locale.language')}
-                  >
-                    <span className="text-xs font-bold">{i18n.language.startsWith('ru') ? 'RU' : 'EN'}</span>
-                  </IconButton>
-                </div>
               </div>
             ) : (
               <div className="flex items-center space-x-4 pl-4 border-l border-current/10">
@@ -356,11 +385,11 @@ export const Navbar: React.FC = () => {
                               </Link>
                               <Link to="/marketplace" onClick={() => setIsOrgWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
                                 <Briefcase size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
-                                {t('nav.skillMarket', 'Skill Market')}
+                                {t('nav.skillMarket', 'Маркет навыков')}
                               </Link>
                               <Link to="/crisis" onClick={() => setIsOrgWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
                                 <Flag size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
-                                {t('mission.title', 'Mission Control')}
+                                {t('mission.title', 'Центр управления миссиями')}
                               </Link>
                             </motion.div>
                           )}
@@ -407,7 +436,7 @@ export const Navbar: React.FC = () => {
                               </Link>
                               <Link to="/volunteer/journey" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50 transition-colors">
                                 <BarChart2 size={18} className="text-stone-400 shrink-0" />
-                                {t('nav.journey', 'Your Impact Story')}
+                                {t('nav.journey', 'История участия')}
                               </Link>
                               <Link to="/achievements" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50 transition-colors relative">
                                 <Trophy size={18} className="text-stone-400 shrink-0" />
@@ -420,23 +449,23 @@ export const Navbar: React.FC = () => {
                               </Link>
                               <Link to="/challenges" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
                                 <Trophy size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
-                                {t('nav.challenges', 'Challenges')}
+                                {t('nav.challenges', 'Челленджи')}
                               </Link>
                               <Link to="/volunteer/dna" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
                                 <Dna size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
-                                {t('dna.title', 'My DNA')}
+                                {t('dna.title', 'ДНК волонтёра')}
                               </Link>
                               <Link to="/marketplace" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
                                 <Briefcase size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
-                                {t('nav.skillMarket', 'Skill Market')}
+                                {t('nav.skillMarket', 'Маркет навыков')}
                               </Link>
                               <Link to="/crisis" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
                                 <Flag size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
-                                {t('crisis.title', 'Crisis Response')}
+                                {t('crisis.title', 'Кризисное реагирование')}
                               </Link>
                               <Link to="/mentorship" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
                                 <Users size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
-                                {t('mentorship.title', 'Mentorship')}
+                                {t('mentorship.title', 'Менторство')}
                               </Link>
                               <Link to="/volunteer/calendar" onClick={() => setIsVolunteerWorkspaceOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-700 dark:text-gray-200 hover:bg-stone-50 dark:hover:bg-gray-700 transition-colors">
                                 <CalendarDays size={18} className="text-stone-400 dark:text-gray-500 shrink-0" />
@@ -460,20 +489,9 @@ export const Navbar: React.FC = () => {
 
                 <NotificationCenter />
 
-                {/* Language (for logged-in too) */}
-                <IconButton
-                  aria-label={t('locale.language')}
-                  variant="ghost"
-                  className={`w-10 h-10 rounded-full ${isScrolled || location.pathname !== '/' ? 'text-stone-600 hover:bg-stone-100 dark:text-gray-300 dark:hover:bg-gray-800' : 'text-stone-200 hover:bg-white/10'}`}
-                  onClick={() => setLocale(i18n.language.startsWith('ru') ? 'en' : 'ru')}
-                  title={t('locale.language')}
-                >
-                  <span className="text-xs font-bold">{i18n.language.startsWith('ru') ? 'RU' : 'EN'}</span>
-                </IconButton>
-
-                <div className="relative group cursor-pointer">
-                    <div className="p-1 rounded-full border border-current/20">
-                         <img src={currentUser.avatar} alt="Profile" className="w-8 h-8 rounded-full object-cover" />
+                <div className="relative group cursor-pointer shrink-0">
+                    <div className="p-1 rounded-full border border-current/20 shrink-0">
+                         <HeaderAvatar name={currentUser.name} avatar={currentUser.avatar} />
                     </div>
                     
                     <div className="absolute right-0 top-full mt-4 w-60 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-stone-100 dark:border-gray-700 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 transform origin-top-right scale-95 group-hover:scale-100 p-2 text-stone-900 dark:text-gray-100">
@@ -630,7 +648,7 @@ export const Navbar: React.FC = () => {
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (
                       <Link to="/volunteer/journey" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">
-                        <BarChart2 size={18} /> {t('nav.journey', 'Your Impact Story')}
+                        <BarChart2 size={18} /> {t('nav.journey', 'История участия')}
                       </Link>
                     )}
                      {currentUser.role === UserRole.VOLUNTEER && (
@@ -640,7 +658,7 @@ export const Navbar: React.FC = () => {
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (
                        <Link to="/challenges" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">
-                         <Trophy size={18} /> {t('nav.challenges', 'Challenges')}
+                         <Trophy size={18} /> {t('nav.challenges', 'Челленджи')}
                        </Link>
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (
@@ -655,7 +673,7 @@ export const Navbar: React.FC = () => {
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (
                        <Link to="/mentorship" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">
-                         <Users size={18} /> {t('mentorship.title', 'Mentorship')}
+                         <Users size={18} /> {t('mentorship.title', 'Менторство')}
                        </Link>
                      )}
                      {currentUser.role === UserRole.VOLUNTEER && (
@@ -693,15 +711,6 @@ export const Navbar: React.FC = () => {
                  <Link to="/settings" onClick={() => setIsMenuOpen(false)} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium">
                     <Settings size={18} /> {t('nav.settings')}
                  </Link>
-
-                 <button
-                   type="button"
-                   onClick={() => setLocale(i18n.language.startsWith('ru') ? 'en' : 'ru')}
-                   className="w-full flex items-center justify-between gap-3 px-6 py-3 rounded-xl hover:bg-stone-50 text-stone-900 font-medium"
-                 >
-                   <span>{t('locale.language')}</span>
-                   <span className="text-xs font-bold text-stone-500">{i18n.language.startsWith('ru') ? 'RU' : 'EN'}</span>
-                 </button>
 
                  <button type="button" onClick={() => { handleLogout(); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-6 py-3 rounded-xl hover:bg-red-50 text-red-600 font-medium">
                     <LogOut size={18} /> {t('nav.logout')}

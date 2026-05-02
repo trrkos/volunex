@@ -60,7 +60,7 @@
     "dashboard": "Dashboard",
     "myProjects": "My projects",
     "myApplications": "My applications",
-    "myInitiatives": "My initiatives",
+    "myInitiatives": "Initiatives",
     "messages": "Messages",
     "settings": "Settings",
     "logout": "Log out",
@@ -68,7 +68,7 @@
     "findTask": "Find a task",
     "catalog": "Catalog",
     "map": "Map",
-    "smartSearch": "Smart search",
+    "smartSearch": "Search",
     "leaderboardNav": "Leaderboard",
     "achievementsNav": "Achievements",
     "recommendations": "Recommendations",
@@ -926,7 +926,7 @@
     "accountStatusDesc": "Your profile is verified. You get priority for urgent opportunities."
   },
   "myProjects": {
-    "orgTitle": "My initiatives",
+    "orgTitle": "Initiatives",
     "orgSubtitle": "Manage events, track stats, and build teams.",
     "emptyDrafts": "No drafts yet",
     "emptyArchive": "Archive is empty",
@@ -1180,12 +1180,15 @@
   "landing": {
     "intro": {
       "word1": "Hope.",
-      "word2": "Action."
+      "word2": "Action.",
+      "caption1": "First, the wish to help appears",
+      "caption2": "Then the path becomes clear",
+      "caption3": "And people find each other"
     },
     "hero": {
-      "leadPrefix": "A platform where",
-      "empathy": "empathy",
-      "leadSuffix": "meets technology. Find meaning in every action.",
+      "leadPrefix": "A platform for volunteers and social initiatives where",
+      "empathy": "good intent",
+      "leadSuffix": "turns into action.",
       "cta": "Start acting"
     },
     "manifesto": {

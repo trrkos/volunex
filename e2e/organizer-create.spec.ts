@@ -30,7 +30,7 @@ test.describe('Organizer: create opportunity', () => {
     await page.goto('/#/create-event');
     await page.waitForLoadState('networkidle');
 
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/создать|create|редакт/i);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/создать|создание|create|редакт/i);
 
     await page.getByLabel(/название|title|события/i).fill(title);
     await page.getByLabel(/описание|description/i).fill('E2E test description for volunteer event.');

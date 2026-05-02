@@ -27,7 +27,7 @@ i18n
     supportedLngs: [...supportedLngs],
     interpolation: { escapeValue: false },
     detection: {
-      order: ['localStorage', 'navigator'],
+      order: ['localStorage'],
       caches: ['localStorage'],
       lookupLocalStorage: 'volunex_locale',
     },
@@ -37,4 +37,3 @@ i18n
   });
 
 export default i18n;
-
