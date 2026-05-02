@@ -19,7 +19,13 @@ export const useRealtimeAdminAnalytics = () => {
     let attempt = 0;
     
     const connect = () => {
+      const apiMode = (import.meta.env.VITE_API_MODE ?? 'mock').trim();
       const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
+      if (apiMode === 'mock' && !baseUrl) {
+        setConnectionStatus('Offline');
+        return;
+      }
+
       const uri = baseUrl || 'http://localhost:3001';
       
       const socket = io(`${uri}/admin-analytics`, {

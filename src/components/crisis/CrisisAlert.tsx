@@ -174,7 +174,10 @@ export const CrisisAlert: React.FC = () => {
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
+    const apiMode = (import.meta.env.VITE_API_MODE ?? 'mock').trim();
     const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
+    if (apiMode === 'mock' && !base) return;
+
     const uri = base || 'http://localhost:3001';
 
     const socket = io(`${uri}/crisis`, {

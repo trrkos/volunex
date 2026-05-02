@@ -401,6 +401,7 @@ const App: React.FC = () => {
                     <Route path="users" element={<AdminUsersPage />} />
                     <Route path="moderation" element={<AdminModerationSection />} />
                     <Route path="moderation-settings" element={<AdminModerationSettingsPage />} />
+                    <Route path="organizations" element={<Navigate to="/admin/org-verification" replace />} />
                     <Route path="org-verification" element={<AdminOrgVerificationPage />} />
                     <Route path="settings" element={<AdminSettingsPage />} />
                     <Route path="audit" element={<AdminAuditPage />} />

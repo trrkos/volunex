@@ -9,7 +9,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
   Legend,
 } from 'recharts';
 import {
@@ -85,6 +84,12 @@ async function declareWinner(algorithm: string): Promise<void> {
 }
 
 const fmt = (v: number) => `${(v * 100).toFixed(1)}%`;
+const formatDiff = (cfVal: number, bertVal: number) => {
+  if (cfVal === 0 && bertVal === 0) return '0%';
+  if (cfVal === 0) return bertVal > 0 ? '+new' : '0%';
+  const diff = Math.round(((bertVal - cfVal) / cfVal) * 100);
+  return `${diff > 0 ? '+' : ''}${diff}%`;
+};
 
 function formatDateInput(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -97,10 +102,37 @@ const METRICS_ROWS = [
   { key: 'avgPositionClicked', label: 'Avg Position Clicked', format: (v: number) => v.toFixed(1), cfKey: 'avgPositionClicked' as const, bertKey: 'avgPositionClicked' as const },
 ] as const;
 
+const emptyVariantStats: VariantStats = {
+  users: 0,
+  shown: 0,
+  clicks: 0,
+  applications: 0,
+  completions: 0,
+  ctr: 0,
+  applicationRate: 0,
+  completionRate: 0,
+  avgPositionClicked: 0,
+};
+
+const createEmptyABStats = (): ABStats => ({
+  cf: emptyVariantStats,
+  bert: emptyVariantStats,
+  significance: {
+    ctrPValue: 1,
+    applicationRatePValue: 1,
+    isSignificant: false,
+    confidenceLevel: 0,
+    winner: null,
+    recommendedAction: 'Недостаточно данных для статистического вывода. Экран готов показать эксперимент после накопления событий.',
+  },
+  dailyTimeSeries: [],
+});
+
 export const AbTestPage: React.FC = () => {
   const [data, setData] = useState<ABStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const [confirmWinner, setConfirmWinner] = useState<'CF' | 'BERT' | null>(null);
   const [declaring, setDeclaring] = useState(false);
 
@@ -111,11 +143,15 @@ export const AbTestPage: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setFallbackNotice(null);
     try {
       const result = await fetchABStats(fromDate, toDate);
       setData(result);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ошибка загрузки');
+      setData(createEmptyABStats());
+      setFallbackNotice(e instanceof Error ? e.message : 'A/B data unavailable');
+      setError(null);
     } finally {
       setLoading(false);
     }
@@ -159,6 +195,11 @@ export const AbTestPage: React.FC = () => {
       BERT: b.bertTotal > 0 ? Math.round(b.bert / b.bertTotal * 100) / 100 : 0,
     }));
   })() : [];
+  const hasTimeSeries = (data?.dailyTimeSeries.length ?? 0) > 0;
+  const hasFunnelData = funnelData.some((item) => item.cf > 0 || item.bert > 0);
+  const fallbackText = fallbackNotice?.includes('Unexpected token')
+    ? 'endpoint статистики вернул не-JSON ответ'
+    : fallbackNotice;
 
   return (
     <div className="space-y-6">
@@ -172,6 +213,9 @@ export const AbTestPage: React.FC = () => {
             </h1>
             <p className="mt-2 text-stone-600">
               Поведенческое сравнение алгоритмов рекомендаций
+            </p>
+            <p className="mt-2 inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+              Demo analytics: метрики показывают контур эксперимента и не являются production A/B verdict.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -199,6 +243,12 @@ export const AbTestPage: React.FC = () => {
       {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800 text-sm">
           {error}
+        </div>
+      )}
+
+      {fallbackNotice && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 text-sm">
+          Демо-данные A/B недоступны: {fallbackText}. Экран переведён в безопасное пустое состояние.
         </div>
       )}
 
@@ -254,9 +304,8 @@ export const AbTestPage: React.FC = () => {
                   {METRICS_ROWS.map((row) => {
                     const cfVal = data.cf[row.cfKey];
                     const bertVal = data.bert[row.bertKey];
-                    const diff = cfVal === 0 && bertVal === 0
-                      ? 0
-                      : Math.round(((bertVal - cfVal) / Math.max(cfVal, 0.0001)) * 100);
+                    const diffLabel = formatDiff(cfVal, bertVal);
+                    const diffDirection = bertVal - cfVal;
                     const isSignificant = row.key === 'ctr'
                       ? data.significance.ctrPValue < 0.05
                       : row.key === 'applicationRate'
@@ -272,8 +321,8 @@ export const AbTestPage: React.FC = () => {
                           {row.format(bertVal)}
                         </td>
                         <td className="px-6 py-4 text-center tabular-nums">
-                          <span className={diff > 0 ? 'text-emerald-600' : diff < 0 ? 'text-red-600' : 'text-stone-500'}>
-                            {diff > 0 ? '+' : ''}{diff}%
+                          <span className={diffDirection > 0 ? 'text-emerald-600' : diffDirection < 0 ? 'text-red-600' : 'text-stone-500'}>
+                            {diffLabel}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-center">
@@ -299,9 +348,9 @@ export const AbTestPage: React.FC = () => {
               <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
                 <TrendingUp size={14} /> CTR по дням (30 дней)
               </div>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={data.dailyTimeSeries} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
+              {hasTimeSeries ? (
+              <div className="h-72 min-w-0 overflow-x-auto overflow-y-hidden">
+                  <LineChart width={640} height={288} data={data.dailyTimeSeries} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
                     <XAxis
                       dataKey="date"
@@ -317,17 +366,21 @@ export const AbTestPage: React.FC = () => {
                     <Line type="monotone" dataKey="cfCtr" name="CF CTR" stroke="#3b82f6" strokeWidth={2} dot={false} />
                     <Line type="monotone" dataKey="bertCtr" name="BERT CTR" stroke="#8b5cf6" strokeWidth={2} dot={false} />
                   </LineChart>
-                </ResponsiveContainer>
               </div>
+              ) : (
+                <div className="h-72 rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex items-center justify-center text-sm text-stone-500">
+                  Недостаточно событий для графика CTR.
+                </div>
+              )}
             </div>
 
             <div className="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm">
               <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
                 <Target size={14} /> Заявки по дням недели
               </div>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dayOfWeekData} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
+              {hasTimeSeries ? (
+              <div className="h-72 min-w-0 overflow-x-auto overflow-y-hidden">
+                  <BarChart width={640} height={288} data={dayOfWeekData} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 10 }} />
@@ -336,8 +389,12 @@ export const AbTestPage: React.FC = () => {
                     <Bar dataKey="CF" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="BERT" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
                   </BarChart>
-                </ResponsiveContainer>
               </div>
+              ) : (
+                <div className="h-72 rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex items-center justify-center text-sm text-stone-500">
+                  Недостаточно заявок для распределения по дням.
+                </div>
+              )}
             </div>
           </div>
 
@@ -346,9 +403,9 @@ export const AbTestPage: React.FC = () => {
             <div className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-4 flex items-center gap-2">
               <FileCheck size={14} /> Воронка: Показано → Клик → Заявка → Завершено
             </div>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={funnelData} layout="vertical" margin={{ top: 8, right: 32, left: 80, bottom: 8 }}>
+            {hasFunnelData ? (
+            <div className="h-64 min-w-0 overflow-x-auto overflow-y-hidden">
+                <BarChart width={720} height={256} data={funnelData} layout="vertical" margin={{ top: 8, right: 32, left: 80, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
                   <XAxis type="number" tick={{ fontSize: 10 }} />
                   <YAxis dataKey="stage" type="category" tick={{ fontSize: 12 }} />
@@ -357,8 +414,12 @@ export const AbTestPage: React.FC = () => {
                   <Bar dataKey="cf" name="CF" fill="#3b82f6" radius={[0, 4, 4, 0]} />
                   <Bar dataKey="bert" name="BERT" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
                 </BarChart>
-              </ResponsiveContainer>
             </div>
+            ) : (
+              <div className="h-64 rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex items-center justify-center text-sm text-stone-500">
+                Воронка появится после накопления событий показа, клика и заявки.
+              </div>
+            )}
           </div>
 
           {/* Statistical significance card */}

@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, FileText, Flag, Settings, ShieldCheck, Users, Search, UserCog, MoreVertical, Copy, ExternalLink, Plus, Trash2, Activity, RefreshCw } from 'lucide-react';
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, Tooltip,
   PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +42,13 @@ const Card = ({
   );
 };
 
+const DemoNotice = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
+    <div className="text-[10px] font-bold uppercase tracking-widest text-amber-700">{title}</div>
+    <div className="mt-1 text-amber-900/90">{children}</div>
+  </div>
+);
+
 export const AdminHomePage: React.FC = () => {
   const { t } = useTranslation();
   return (
@@ -71,18 +78,32 @@ export const AdminPerformancePage: React.FC = () => {
   const [metrics, setMetrics] = useState<MetricsData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
     setError(null);
+    setNotice(null);
     try {
       const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+      if (!baseUrl) {
+        setMetrics(null);
+        setNotice('Демо-состояние: подключите backend API, чтобы показать live /metrics.');
+        return;
+      }
       const res = await fetch(`${baseUrl}/metrics`, {
         credentials: 'include',
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) {
+        setMetrics(null);
+        setNotice('Демо-состояние: endpoint /metrics недоступен из текущего frontend окружения.');
+        return;
+      }
       setMetrics((await res.json()) as MetricsData);
     } catch (e) {
+      setMetrics(null);
       setError(e instanceof Error ? e.message : 'Ошибка загрузки');
     } finally {
       setLoading(false);
@@ -148,6 +169,12 @@ export const AdminPerformancePage: React.FC = () => {
         </div>
       )}
 
+      {notice && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          {notice} Экран остаётся безопасным для демонстрации без сырых ошибок в консоли.
+        </div>
+      )}
+
       {metrics && (
         <>
           <div className="bg-white rounded-[2rem] border border-stone-200 p-6">
@@ -162,8 +189,8 @@ export const AdminPerformancePage: React.FC = () => {
               {latencyData.length === 0 ? (
                 <p className="text-stone-400 text-sm">Нет данных</p>
               ) : (
-                <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={latencyData} layout="vertical" margin={{ left: 0, right: 20 }}>
+                <div className="h-[260px] min-w-0 overflow-x-auto overflow-y-hidden">
+                  <BarChart width={640} height={260} data={latencyData} layout="vertical" margin={{ left: 0, right: 20 }}>
                     <XAxis type="number" tick={{ fontSize: 11 }} />
                     <YAxis type="category" dataKey="route" tick={{ fontSize: 10 }} width={130} />
                     <Tooltip formatter={(v: number) => `${v} мс`} />
@@ -171,7 +198,7 @@ export const AdminPerformancePage: React.FC = () => {
                     <Bar dataKey="p50" name="p50" fill="#a8a29e" radius={[0, 4, 4, 0]} />
                     <Bar dataKey="p95" name="p95" fill="#292524" radius={[0, 4, 4, 0]} />
                   </BarChart>
-                </ResponsiveContainer>
+                </div>
               )}
             </div>
 
@@ -180,8 +207,8 @@ export const AdminPerformancePage: React.FC = () => {
               {statusData.length === 0 ? (
                 <p className="text-stone-400 text-sm">Нет данных</p>
               ) : (
-                <ResponsiveContainer width="100%" height={260}>
-                  <PieChart>
+                <div className="h-[260px] min-w-0 overflow-x-auto overflow-y-hidden">
+                  <PieChart width={460} height={260}>
                     <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90} label={({ name, percent }) => `${name}: ${Math.round(percent * 100)}%`}>
                       {statusData.map((entry) => (
                         <Cell key={entry.name} fill={PIE_COLORS[entry.name] ?? '#d6d3d1'} />
@@ -190,7 +217,7 @@ export const AdminPerformancePage: React.FC = () => {
                     <Tooltip formatter={(v: number) => `${v} запросов`} />
                     <Legend />
                   </PieChart>
-                </ResponsiveContainer>
+                </div>
               )}
             </div>
           </div>
@@ -252,7 +279,7 @@ export const AdminUsersPage: React.FC = () => {
           const hay = `${u.name} ${u.email} ${u.id}`.toLowerCase();
           if (!hay.includes(query)) return false;
         }
-        if (roleFilter !== t('admin.users.filters.allRoles')) {
+        if (roleFilter !== 'ALL' && roleFilter !== t('admin.users.filters.allRoles')) {
           const want =
             roleFilter === t('roles.volunteer')
               ? UserRole.VOLUNTEER
@@ -263,7 +290,7 @@ export const AdminUsersPage: React.FC = () => {
                   : UserRole.ADMIN;
           if (u.role !== want) return false;
         }
-        if (statusFilter !== t('admin.users.filters.allStatuses')) {
+        if (statusFilter !== 'ALL' && statusFilter !== t('admin.users.filters.allStatuses')) {
           const want =
             statusFilter === t('admin.users.status.active')
               ? UserStatus.ACTIVE
@@ -1038,6 +1065,11 @@ export const AdminSettingsPage: React.FC = () => {
     <div className="bg-white rounded-[2.5rem] border border-stone-200 p-6 shadow-sm">
       <div className="text-2xl font-serif text-stone-900">{t('admin.settings.title')}</div>
       <div className="mt-2 text-stone-600">{t('admin.settings.subtitle')}</div>
+      <div className="mt-4">
+        <DemoNotice title="Демо-настройки v1">
+          Основные параметры сохраняются через текущий demo-контур приложения, а ML-веса используют backend API в HTTP-режиме. Экран показывает управляемую конфигурацию без обещания полноценной enterprise-панели.
+        </DemoNotice>
+      </div>
 
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
         <TextAreaField
@@ -1312,6 +1344,11 @@ export const AdminAuditPage: React.FC = () => {
     <div className="bg-white rounded-[2.5rem] border border-stone-200 p-6 shadow-sm">
       <div className="text-2xl font-serif text-stone-900">{t('admin.audit.title')}</div>
       <div className="mt-2 text-stone-600">{t('admin.audit.subtitle')}</div>
+      <div className="mt-4">
+        <DemoNotice title="Демо-журнал действий">
+          Это демонстрационная лента audit-событий для защиты: она показывает формат, фильтры и экспорт. Production audit trail можно подключать к backend-хранилищу отдельным этапом.
+        </DemoNotice>
+      </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-stone-500">
         <span className="px-3 py-1.5 rounded-full border border-stone-200 bg-stone-50">
           {t('admin.audit.count', { count: rows.length })}

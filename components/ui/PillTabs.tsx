@@ -26,7 +26,7 @@ export const PillTabs: React.FC<PillTabsProps> = ({
     <div
       className={cn(
         'flex gap-2 bg-white p-1.5 rounded-2xl border border-stone-200 shadow-sm',
-        stretch ? 'flex-1 min-w-0' : 'inline-flex overflow-x-auto',
+        stretch ? 'flex-1 min-w-0' : 'inline-flex max-w-full overflow-x-auto',
         className
       )}
       role="tablist"
@@ -61,4 +61,3 @@ export const PillTabs: React.FC<PillTabsProps> = ({
     </div>
   );
 };
-

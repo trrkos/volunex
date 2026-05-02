@@ -7,7 +7,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
 } from 'recharts';
 import { useRealtimeAdminAnalytics } from '../../hooks/useRealtimeAdminAnalytics';
 import { Activity, CheckCircle2, XCircle, Database, Server, Cpu, Clock } from 'lucide-react';
@@ -122,12 +121,18 @@ export const RealtimeAnalyticsPage = () => {
     Registrations: h.newRegistrationsLastHour,
     Applications: h.newApplicationsLastHour,
   }));
+  const hasChartData = chartData.length > 0;
 
   return (
     <div className="space-y-6">
       {/* Row 1: Status */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h2 className="text-2xl font-bold text-stone-900">Live Analytics</h2>
+        <div>
+          <h2 className="text-2xl font-bold text-stone-900">Live Analytics</h2>
+          <p className="mt-1 text-sm text-stone-500">
+            Demo-ready realtime view: live metrics appear when socket events are available.
+          </p>
+        </div>
         <div className="flex items-center gap-4">
           <LastUpdatedCounter lastUpdated={lastUpdated} />
           <ConnectionBadge status={connectionStatus} />
@@ -152,31 +157,39 @@ export const RealtimeAnalyticsPage = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-stone-200 shadow-sm">
           <h3 className="text-lg font-semibold text-stone-900 mb-4">Activity (Last 5 Minutes)</h3>
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E5E4" />
-                <XAxis 
-                  dataKey="time" 
-                  tick={{ fontSize: 12, fill: '#78716C' }}
-                  tickMargin={10}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis 
-                  tick={{ fontSize: 12, fill: '#78716C' }}
-                  tickMargin={10}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip 
-                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                />
-                <Line type="monotone" dataKey="Registrations" stroke="#6366F1" strokeWidth={3} dot={false} isAnimationActive={false} />
-                <Line type="monotone" dataKey="Applications" stroke="#10B981" strokeWidth={3} dot={false} isAnimationActive={false} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
+          {hasChartData ? (
+            <div className="h-[300px] min-w-0 w-full overflow-x-auto overflow-y-hidden">
+                <ComposedChart width={720} height={300} data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E5E4" />
+                  <XAxis
+                    dataKey="time"
+                    tick={{ fontSize: 12, fill: '#78716C' }}
+                    tickMargin={10}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: '#78716C' }}
+                    tickMargin={10}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                  />
+                  <Line type="monotone" dataKey="Registrations" stroke="#6366F1" strokeWidth={3} dot={false} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="Applications" stroke="#10B981" strokeWidth={3} dot={false} isAnimationActive={false} />
+                </ComposedChart>
+            </div>
+          ) : (
+            <div className="h-[300px] rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex flex-col items-center justify-center text-center px-6">
+              <Activity size={28} className="text-stone-300" />
+              <div className="mt-3 text-sm font-semibold text-stone-700">Waiting for realtime activity</div>
+              <div className="mt-1 max-w-sm text-xs text-stone-500">
+                The chart will appear after the backend publishes live registration or application events.
+              </div>
+            </div>
+          )}
         </div>
         <div className="lg:col-span-1">
           <SystemHealthCard health={metrics?.systemHealth} />

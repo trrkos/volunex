@@ -79,9 +79,15 @@ const AuthLayout: React.FC<{
 // --- Components ---
 
 const SocialButton = ({ icon: Icon, label }: { icon: any, label: string }) => (
-    <Button variant="secondary" className="flex-1 py-3">
+    <Button
+        variant="secondary"
+        className="flex-1 py-3"
+        disabled
+        title="Будет добавлено позже"
+    >
         <Icon size={18} />
         <span>{label}</span>
+        <span className="text-[10px] uppercase tracking-widest text-stone-400">скоро</span>
     </Button>
 );
 
