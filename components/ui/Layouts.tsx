@@ -26,7 +26,7 @@ const CrisisBanner: React.FC = () => {
     const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
     if (!base) return;
 
-    fetch(`${base}/api/crisis?severity=CRITICAL&status=ACTIVE`, {
+    fetch(`${base}/crisis?severity=CRITICAL&status=ACTIVE`, {
       headers: getAuthHeaders(),
       credentials: 'include',
     })
