@@ -1226,9 +1226,9 @@
     "community": {
       "title": "Community",
       "subtitle": "This is not just statistics. Behind every number there’s a story, a smile, and real help.",
-      "volunteersWithUs": "Volunteers with us",
-      "hours": "Hours helped",
-      "cities": "Cities",
+      "volunteersWithUs": "Demo initiatives",
+      "hours": "Hours tracked",
+      "cities": "Demo cities",
       "trendingTitle": "Trending",
       "trendingDesc": "Most popular areas: Ecology, Helping children, Animal volunteering."
     },
@@ -1237,7 +1237,7 @@
       "titleLine2": "a little warmer?",
       "subtitle": "Every good deed is a ray of light. Join our warm community of people who care.",
       "button": "Become a volunteer",
-      "socialProof": "15k+ already with us"
+      "socialProof": "15+ demo initiatives available"
     }
   },
   "pages": {

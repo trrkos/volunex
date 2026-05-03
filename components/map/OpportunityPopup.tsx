@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { MapPin, Calendar, Users, ArrowRight, X } from 'lucide-react';
 import { getCategoryColor } from '../../config/markerConfig';
+import { getCategoryLabel } from '../../utils/categoryLabels';
 
 export interface OpportunityPopupData {
   id: string;
@@ -60,7 +61,7 @@ export function OpportunityPopup({
                     color,
                   }}
                 >
-                  {cat}
+                  {getCategoryLabel(cat)}
                 </span>
               ))}
             </div>

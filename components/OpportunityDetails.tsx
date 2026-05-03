@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { MapPin, Calendar, Users, ArrowLeft, ArrowRight, Star, CheckCircle2, ChevronRight, Flag } from 'lucide-react';
+import { MapPin, Calendar, Users, ArrowLeft, ArrowRight, Star, CheckCircle2, ChevronRight, Flag, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { PageContainer } from './ui/Layouts';
@@ -18,6 +18,39 @@ import type { OpportunitySentiment } from '../api/contracts';
 import { useABTracking } from '../src/hooks/useABTracking';
 import { calendarApi, groupsApi } from '../api/client';
 import type { ConflictResult, VolunteerGroupInfo } from '../api/client';
+import { getCategoryLabel } from '../utils/categoryLabels';
+
+const isUsefulImage = (src?: string | null): src is string => {
+  const normalized = (src ?? '').trim();
+  return normalized.length > 0 && !normalized.includes('placeholder.svg');
+};
+
+const OpportunityDetailImage: React.FC<{ src?: string | null; title: string }> = ({ src, title }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (!isUsefulImage(src) || failed) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-50 via-amber-50 to-stone-100">
+        <div className="text-center">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/90 text-emerald-700 shadow-sm">
+            <Sparkles size={24} />
+          </div>
+          <p className="text-sm font-medium text-stone-700">Доброе дело</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={title}
+      loading="lazy"
+      className="w-full h-full object-cover"
+      onError={() => setFailed(true)}
+    />
+  );
+};
 
 export const OpportunityDetailsPage: React.FC = () => {
   const { id } = useParams();
@@ -228,12 +261,12 @@ export const OpportunityDetailsPage: React.FC = () => {
           )}
           <div className="bg-white dark:bg-gray-800 rounded-[2.5rem] border border-stone-200 dark:border-gray-700 overflow-hidden shadow-sm">
             <div className="relative h-[360px] bg-stone-100 dark:bg-gray-700">
-              <img src={opportunity.imageUrl} alt={opportunity.title} loading="lazy" className="w-full h-full object-cover" />
+              <OpportunityDetailImage src={opportunity.imageUrl} title={opportunity.title} />
               <div className="absolute inset-0 bg-gradient-to-t from-stone-950/60 via-transparent to-transparent" />
               <div className="absolute bottom-0 left-0 right-0 p-8">
                 <div className="flex flex-wrap gap-2 mb-4">
                   <span className="px-3 py-1.5 bg-white/95 dark:bg-gray-800/95 backdrop-blur text-[10px] font-bold uppercase tracking-wider rounded-full border border-white/50 text-stone-900 dark:text-gray-100">
-                    {opportunity.category}
+                    {getCategoryLabel(opportunity.category)}
                   </span>
                 </div>
                 <h1 className="text-4xl md:text-6xl font-serif text-white tracking-tight leading-[1]">
@@ -425,9 +458,14 @@ export const OpportunityDetailsPage: React.FC = () => {
                     </button>
                   </div>
                 ) : isClosed ? (
-                  <Button disabled className="w-full justify-center bg-stone-100 dark:bg-gray-700 text-stone-600 dark:text-gray-300 border border-stone-200 dark:border-gray-700">
-                    {t('details.closed')}
-                  </Button>
+                  <div className="space-y-2">
+                    <Button disabled className="w-full justify-center bg-stone-100 dark:bg-gray-700 text-stone-600 dark:text-gray-300 border border-stone-200 dark:border-gray-700">
+                      {t('details.closed')}
+                    </Button>
+                    <p className="text-center text-xs text-stone-500 dark:text-gray-400">
+                      {t('details.closedHint', { defaultValue: 'Набор временно закрыт' })}
+                    </p>
+                  </div>
                 ) : isFull ? (
                   <div className="space-y-3">
                     <Button

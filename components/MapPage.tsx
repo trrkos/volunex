@@ -36,6 +36,7 @@ import { AddressSearch } from './map/AddressSearch';
 import { RadiusFilter } from './map/RadiusFilter';
 import { RadiusCircleLayer } from './map/RadiusCircleLayer';
 import { MapStats } from './map/MapStats';
+import { getCategoryLabel } from '../utils/categoryLabels';
 
 interface ClusterPoint {
   type: 'Feature';
@@ -538,11 +539,12 @@ export const MapPage: React.FC = () => {
               aria-label={t('map.filters.category')}
             >
               <option value="">{t('map.filters.all')}</option>
-              {Object.keys(CATEGORY_COLORS)
+              {_categories
                 .filter((k) => k !== 'default')
+                .filter((k) => k !== 'all')
                 .map((cat) => (
                   <option key={cat} value={cat} className="capitalize">
-                    {cat}
+                    {getCategoryLabel(cat)}
                   </option>
                 ))}
             </select>
@@ -651,7 +653,7 @@ export const MapPage: React.FC = () => {
                                 color,
                               }}
                             >
-                              {opp.category}
+                              {getCategoryLabel(opp.category)}
                             </span>
                           )}
                         </div>
@@ -873,7 +875,7 @@ export const MapPage: React.FC = () => {
                         className="w-2 h-2 rounded-full flex-shrink-0"
                         style={{ backgroundColor: color }}
                       />
-                      <span className="text-gray-600">{key}</span>
+                      <span className="text-gray-600">{getCategoryLabel(key)}</span>
                     </button>
                   ))}
               </div>

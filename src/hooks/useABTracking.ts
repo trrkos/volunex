@@ -17,6 +17,7 @@ function fireAndForget(
   metadata?: Record<string, unknown>,
 ): void {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  if (!baseUrl) return;
 
   fetch(`${baseUrl}/ab-test/track`, {
     method: 'POST',

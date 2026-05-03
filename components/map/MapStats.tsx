@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { CATEGORY_COLORS } from '../../config/markerConfig';
+import { getCategoryLabel } from '../../utils/categoryLabels';
 
 interface MapStatsOpportunity {
   category?: string;
@@ -55,7 +56,7 @@ export function MapStats({ opportunities, radiusKm }: MapStatsProps) {
                   CATEGORY_COLORS[topCat[0]] ?? CATEGORY_COLORS['default'],
               }}
             >
-              {topCat[0].charAt(0).toUpperCase() + topCat[0].slice(1)}
+              {getCategoryLabel(topCat[0])}
             </div>
             <div className="text-xs text-gray-400 mt-0.5 whitespace-nowrap">
               топ категория

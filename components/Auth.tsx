@@ -14,10 +14,9 @@ const AuthLayout: React.FC<{
     children: React.ReactNode; 
     title: string; 
     subtitle: string;
-    image: string;
     quote: string;
     author: string;
-}> = ({ children, title, subtitle, image, quote, author }) => {
+}> = ({ children, title, subtitle, quote, author }) => {
     const { t } = useTranslation();
     return (
         <div className="min-h-screen bg-stone-50 flex flex-col lg:flex-row pt-20 lg:pt-0">
@@ -47,9 +46,17 @@ const AuthLayout: React.FC<{
                     initial={{ scale: 1.1 }}
                     animate={{ scale: 1 }}
                     transition={{ duration: 10, ease: "easeOut" }}
-                    className="absolute inset-0"
+                    className="absolute inset-0 bg-[radial-gradient(circle_at_20%_18%,rgba(16,185,129,0.24),transparent_30%),radial-gradient(circle_at_82%_24%,rgba(245,158,11,0.18),transparent_28%),linear-gradient(135deg,#0c0a09_0%,#1c1917_54%,#064e3b_100%)]"
                 >
-                    <img src={image} alt="Atmosphere" className="w-full h-full object-cover grayscale-[20%] opacity-80" />
+                    <div className="absolute left-20 top-24 flex h-24 w-24 items-center justify-center rounded-[2rem] border border-white/10 bg-white/10 text-emerald-200 backdrop-blur-md">
+                        <Heart size={36} />
+                    </div>
+                    <div className="absolute right-20 top-44 flex h-20 w-20 items-center justify-center rounded-full border border-amber-200/20 bg-amber-200/10 text-amber-100 backdrop-blur-md">
+                        <ShieldCheck size={30} />
+                    </div>
+                    <div className="absolute left-32 bottom-52 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-stone-100 backdrop-blur-md">
+                        <Briefcase size={24} />
+                    </div>
                 </motion.div>
                 
                 {/* Gradient Overlays */}
@@ -190,7 +197,6 @@ export const LoginPage: React.FC = () => {
         <AuthLayout 
             title={t('auth.loginTitle')}
             subtitle={t('auth.loginSubtitle')}
-            image="/placeholder.svg"
             quote={t('auth.loginQuote')}
             author={t('auth.loginQuoteAuthor')}
         >
@@ -326,7 +332,6 @@ export const SignupPage: React.FC = () => {
         <AuthLayout 
             title={t('auth.signupTitle')}
             subtitle={t('auth.signupSubtitle')}
-            image="/placeholder.svg"
             quote={t('auth.signupQuote')}
             author={t('auth.signupQuoteAuthor')}
         >
@@ -349,6 +354,11 @@ export const SignupPage: React.FC = () => {
                         title={t('auth.organizerRoleTitle')}
                         desc={t('auth.organizerRoleDesc')}
                     />
+                </div>
+
+                <div className="flex gap-4 mb-6">
+                    <SocialButton icon={Globe} label={t('auth.socialGoogle')} />
+                    <SocialButton icon={Github} label={t('auth.socialGithub')} />
                 </div>
                 
                 <div className="space-y-1">

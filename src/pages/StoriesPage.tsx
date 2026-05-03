@@ -86,10 +86,10 @@ const StoryImage: React.FC<{ src: string | null; title: string; className?: stri
       <div className={baseClass} role="img" aria-label={title}>
         <div className="px-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/80 text-2xl font-serif text-stone-700 shadow-sm">
-            Д
+            {getInitials(title)}
           </div>
-          <p className="text-sm font-medium text-stone-700">История без обложки</p>
-          <p className="mt-1 text-xs text-stone-500">Фото можно добавить позже</p>
+          <p className="text-sm font-medium text-stone-700">Доброе дело в фокусе</p>
+          <p className="mt-1 text-xs text-stone-500">Обложка появится позже</p>
         </div>
       </div>
     );
@@ -128,10 +128,21 @@ const UserAvatar: React.FC<{ user: StoryUser; className?: string }> = ({ user, c
   );
 };
 
+const formatRussianCount = (count: number, one: string, few: string, many: string): string => {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  const word = mod10 === 1 && mod100 !== 11
+    ? one
+    : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+      ? few
+      : many;
+  return `${count} ${word}`;
+};
+
 const formatStoryStats = (story: StoryItem): string => {
   const parts = [
-    story.viewsCount > 0 ? `${story.viewsCount} просмотров` : null,
-    story.likesCount > 0 ? `${story.likesCount} отметок "Нравится"` : null,
+    story.viewsCount > 0 ? formatRussianCount(story.viewsCount, 'просмотр', 'просмотра', 'просмотров') : null,
+    story.likesCount > 0 ? formatRussianCount(story.likesCount, 'отметка "Нравится"', 'отметки "Нравится"', 'отметок "Нравится"') : null,
   ].filter(Boolean);
 
   return parts.length > 0 ? parts.join(' · ') : 'Новая история в ленте';
@@ -294,7 +305,7 @@ export const StoriesPage: React.FC = () => {
                         )}
                       </div>
                       <span className="text-sm text-stone-500">
-                        {taggedCount > 0 ? `${taggedCount} волонтёров в истории` : 'История от команды проекта'}
+                        {taggedCount > 0 ? `${formatRussianCount(taggedCount, 'волонтёр', 'волонтёра', 'волонтёров')} в истории` : 'История от команды проекта'}
                       </span>
                     </div>
                     {story.opportunity && (

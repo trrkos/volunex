@@ -13,6 +13,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import type { ApiError } from '../api';
 import { getVolunteerOpportunityMatch } from '../utils/matching';
 import { useABTracking } from '../src/hooks/useABTracking';
+import { getCategoryLabel } from '../utils/categoryLabels';
 
 // --- Helper Components ---
 
@@ -40,6 +41,38 @@ const ProgressBar = ({ current, total, minimal = false }: { current: number, tot
                 />
             </div>
         </div>
+    );
+};
+
+const isUsefulImage = (src?: string | null): src is string => {
+    const normalized = (src ?? '').trim();
+    return normalized.length > 0 && !normalized.includes('placeholder.svg');
+};
+
+const OpportunityImage: React.FC<{ src?: string | null; title: string }> = ({ src, title }) => {
+    const [failed, setFailed] = useState(false);
+
+    if (!isUsefulImage(src) || failed) {
+        return (
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-50 via-amber-50 to-stone-100">
+                <div className="text-center">
+                    <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/90 text-emerald-700 shadow-sm">
+                        <Sparkles size={22} />
+                    </div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-stone-500">Доброе дело</p>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <img
+            src={src}
+            alt={title}
+            loading="lazy"
+            className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700"
+            onError={() => setFailed(true)}
+        />
     );
 };
 
@@ -91,18 +124,13 @@ const OpportunityCard: React.FC<{
         >
             <div className="relative h-64 overflow-hidden">
                 <div className="w-full h-full">
-                     <img
-                        src={opp.imageUrl}
-                        alt={opp.title}
-                        loading="lazy"
-                        className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700"
-                    />
+                     <OpportunityImage src={opp.imageUrl} title={opp.title} />
                 </div>
                 <div className="absolute inset-0 bg-stone-900/0 group-hover:bg-stone-900/10 transition-colors z-10 duration-500" />
                 
                 <div className="absolute top-4 left-4 z-20 flex flex-wrap gap-2">
                     <span className="px-3 py-1.5 bg-white/95 backdrop-blur-md text-[10px] font-bold text-stone-900 uppercase tracking-wider rounded-full shadow-sm border border-white/50">
-                        {opp.category}
+                        {getCategoryLabel(opp.category)}
                     </span>
                     <span className="px-3 py-1.5 bg-stone-900/90 text-[10px] font-bold text-white uppercase tracking-wider rounded-full shadow-sm border border-stone-900/40">
                         {opp.type === OpportunityType.REMOTE

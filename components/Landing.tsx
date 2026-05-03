@@ -73,11 +73,10 @@ const HeroSection = () => {
             {/* Parallax Background Layer */}
             <div className="absolute inset-0 z-0 scale-[1.04]">
                 <div className="absolute inset-0 bg-gradient-to-b from-stone-950/60 via-transparent to-stone-950/90 z-10" />
-                <img 
-                    src="/placeholder.svg" 
-                    alt="" 
-                    className="w-full h-full object-cover opacity-50 grayscale-[30%]"
-                />
+                <div className="h-full w-full bg-[radial-gradient(circle_at_18%_20%,rgba(16,185,129,0.32),transparent_34%),radial-gradient(circle_at_82%_28%,rgba(245,158,11,0.22),transparent_30%),linear-gradient(135deg,#1c1917_0%,#0c0a09_54%,#14532d_100%)]" />
+                <div className="absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(180deg,transparent,rgba(12,10,9,0.96))]" />
+                <div className="absolute left-[12%] top-[28%] h-44 w-44 rounded-full border border-white/10" />
+                <div className="absolute right-[14%] top-[20%] h-28 w-28 rounded-full bg-white/5 blur-sm" />
             </div>
 
             {/* Typography Layer */}
@@ -398,14 +397,20 @@ const CommunityBento = () => {
                         transition={{ duration: 0.5 }}
                         className="col-span-1 md:col-span-2 row-span-2 relative rounded-[2rem] overflow-hidden group shadow-2xl"
                     >
-                        <img 
-                            src="/placeholder.svg" 
-                            alt="Community" 
-                            className="w-full h-full object-cover transition-transform duration-[2s] ease-out group-hover:scale-110"
-                        />
-                        <div className="absolute inset-0 bg-black/30 group-hover:bg-black/20 transition-colors duration-500" />
+                        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_18%,rgba(255,255,255,0.45),transparent_26%),radial-gradient(circle_at_75%_30%,rgba(16,185,129,0.34),transparent_28%),linear-gradient(135deg,#064e3b_0%,#1c1917_58%,#92400e_100%)] transition-transform duration-[2s] ease-out group-hover:scale-105" />
+                        <div className="absolute left-10 top-10 flex -space-x-4">
+                            {['Д', 'В', 'О', '+'].map((item, index) => (
+                                <div
+                                    key={item}
+                                    className={`flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/70 text-sm font-bold shadow-lg ${index === 3 ? 'bg-stone-950 text-white' : 'bg-white/90 text-stone-800'}`}
+                                >
+                                    {item}
+                                </div>
+                            ))}
+                        </div>
+                        <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors duration-500" />
                         <div className="absolute bottom-10 left-10 text-white">
-                            <div className="text-7xl font-serif font-medium mb-2 tracking-tighter">15k+</div>
+                            <div className="text-7xl font-serif font-medium mb-2 tracking-tighter">15+</div>
                             <div className="text-sm uppercase tracking-widest opacity-80 border-t border-white/30 pt-4 inline-block">{t('landing.community.volunteersWithUs')}</div>
                         </div>
                     </motion.div>
@@ -421,7 +426,7 @@ const CommunityBento = () => {
                             <Clock size={24} />
                         </div>
                         <div>
-                            <div className="text-5xl font-serif text-stone-900 mb-2">890k</div>
+                            <div className="text-5xl font-serif text-stone-900 mb-2">890</div>
                             <div className="text-xs text-stone-400 uppercase tracking-widest">{t('landing.community.hours')}</div>
                         </div>
                     </motion.div>
@@ -437,7 +442,7 @@ const CommunityBento = () => {
                             <Globe size={24} />
                         </div>
                         <div>
-                            <div className="text-5xl font-serif mb-2">120</div>
+                            <div className="text-5xl font-serif mb-2">12</div>
                             <div className="text-xs text-stone-400 uppercase tracking-widest">{t('landing.community.cities')}</div>
                         </div>
                     </motion.div>
@@ -542,13 +547,16 @@ const FriendlyCTA = () => {
                     </Link>
 
                     <div className="mt-10 flex items-center justify-center gap-4 opacity-70">
-                         <div className="flex -space-x-3">
-                            {[1,2,3,4].map(i => (
-                                <div key={i} className="w-10 h-10 rounded-full border-2 border-white bg-stone-200 overflow-hidden">
-                                    <img src="/placeholder.svg" alt="" className="w-full h-full object-cover" />
+                          <div className="flex -space-x-3">
+                            {['Д', 'В', 'О', '+'].map((item, index) => (
+                                <div
+                                    key={item}
+                                    className={`flex h-10 w-10 items-center justify-center rounded-full border-2 border-white text-xs font-bold shadow-sm ${index === 3 ? 'bg-stone-900 text-white' : 'bg-amber-50 text-stone-700'}`}
+                                >
+                                    {item}
                                 </div>
                             ))}
-                         </div>
+                          </div>
                          <span className="text-sm text-stone-500 font-medium">{t('landing.cta.socialProof')}</span>
                     </div>
                 </motion.div>
@@ -556,6 +564,38 @@ const FriendlyCTA = () => {
         </section>
     )
 }
+
+const isUsefulImage = (src?: string | null): src is string => {
+    const normalized = (src ?? '').trim();
+    return normalized.length > 0 && !normalized.includes('placeholder.svg');
+};
+
+const StoryCover: React.FC<{ src?: string | null; title: string }> = ({ src, title }) => {
+    const [failed, setFailed] = useState(false);
+
+    if (!isUsefulImage(src) || failed) {
+        return (
+            <div className="aspect-video w-full bg-gradient-to-br from-emerald-50 via-amber-50 to-stone-100 flex items-center justify-center">
+                <div className="text-center px-6">
+                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/90 text-emerald-700 shadow-sm">
+                        <HandHeart size={24} />
+                    </div>
+                    <p className="text-sm font-medium text-stone-700">История доброго дела</p>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <img
+            src={src}
+            alt={title}
+            className="aspect-video w-full object-cover"
+            loading="lazy"
+            onError={() => setFailed(true)}
+        />
+    );
+};
 
 const ImpactStoriesSection: React.FC = () => {
     const [stories, setStories] = useState<Array<{ id: string; title: string; content: string; imageUrl?: string | null }>>([]);
@@ -579,13 +619,13 @@ const ImpactStoriesSection: React.FC = () => {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-10">
                     <div>
-                        <p className="text-xs uppercase tracking-[0.24em] text-stone-500 mb-3">Impact Stories</p>
+                        <p className="text-xs uppercase tracking-[0.24em] text-stone-500 mb-3">Истории добрых дел</p>
                         <h2 className="text-4xl md:text-5xl font-serif text-stone-900">
-                            See the difference volunteers make
+                            Посмотрите, как добрые дела меняют жизнь
                         </h2>
                     </div>
                     <Link to="/stories" className="text-stone-700 hover:text-stone-900 font-medium">
-                        View all stories →
+                        Все истории →
                     </Link>
                 </div>
 
@@ -596,17 +636,12 @@ const ImpactStoriesSection: React.FC = () => {
                             whileHover={{ y: -4 }}
                             className="rounded-3xl border border-stone-200 bg-stone-50 overflow-hidden"
                         >
-                            <img
-                                src={story.imageUrl || '/placeholder.svg'}
-                                alt={story.title}
-                                className="aspect-video w-full object-cover"
-                                loading="lazy"
-                            />
+                            <StoryCover src={story.imageUrl} title={story.title} />
                             <div className="p-5">
                                 <h3 className="text-2xl font-serif text-stone-900 mb-2 line-clamp-2">{story.title}</h3>
                                 <p className="text-stone-600 line-clamp-3">{story.content}</p>
                                 <Link to="/stories" className="inline-block mt-4 text-sm font-medium text-stone-700 underline underline-offset-4">
-                                    Read story
+                                    Читать далее
                                 </Link>
                             </div>
                         </motion.article>

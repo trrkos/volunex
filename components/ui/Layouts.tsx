@@ -219,7 +219,7 @@ export const Navbar: React.FC = () => {
   };
 
   // Hide Navbar on Auth pages for cleaner look
-  const isAuthPage = location.pathname === '/login' || location.pathname === '/signup';
+  const isAuthPage = location.pathname === '/login' || location.pathname === '/signup' || location.pathname === '/register';
 
   return (
     <>

@@ -298,6 +298,7 @@ const App: React.FC = () => {
                   {/* Auth Routes */}
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/signup" element={<SignupPage />} />
+                  <Route path="/register" element={<SignupPage />} />
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
                   <Route path="/suspended" element={<SuspendedPage />} />
@@ -644,6 +645,7 @@ const App: React.FC = () => {
               <Routes>
                   <Route path="/login" element={<></>} />
                   <Route path="/signup" element={<></>} />
+                  <Route path="/register" element={<></>} />
                   <Route path="*" element={<Footer />} />
               </Routes>
           )}

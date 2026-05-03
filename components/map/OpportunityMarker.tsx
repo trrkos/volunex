@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Marker } from 'react-map-gl/maplibre';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getCategoryColor } from '../../config/markerConfig';
+import { getCategoryLabel } from '../../utils/categoryLabels';
 
 export interface OpportunityMarkerData {
   id: string;
@@ -26,7 +27,8 @@ export function OpportunityMarker({
   const [hover, setHover] = useState(false);
   const color = getCategoryColor(opportunity.categories);
   const size = isSelected ? 40 : 32;
-  const categoryLabel = opportunity.categories[0] ?? '';
+  const rawCategory = opportunity.categories[0] ?? '';
+  const categoryLabel = rawCategory ? getCategoryLabel(rawCategory) : '';
 
   return (
     <Marker

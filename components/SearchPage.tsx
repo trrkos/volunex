@@ -4,6 +4,8 @@ import { Search, Sparkles, ArrowRight, MapPin, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PageContainer } from './ui/Layouts';
 import { Button } from './ui';
+import { getCategoryLabel } from '../utils/categoryLabels';
+import { OPPORTUNITIES } from '../constants';
 
 interface SearchResult {
   opportunityId: string;
@@ -20,6 +22,37 @@ interface SearchResult {
   } | null;
 }
 
+const isUsefulImage = (src?: string | null): src is string => {
+  const normalized = (src ?? '').trim();
+  return normalized.length > 0 && !normalized.includes('placeholder.svg');
+};
+
+const SearchResultImage: React.FC<{ src?: string | null; title: string }> = ({ src, title }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (!isUsefulImage(src) || failed) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-50 via-amber-50 to-stone-100">
+        <div className="text-center">
+          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-white/90 text-emerald-700 shadow-sm">
+            <Sparkles size={18} />
+          </div>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Доброе дело</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={title}
+      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+      onError={() => setFailed(true)}
+    />
+  );
+};
+
 export const SearchPage: React.FC = () => {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -28,36 +61,85 @@ export const SearchPage: React.FC = () => {
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const expandSearchQuery = (value: string): string => {
+    if (/(больниц|медицин|пациент)/i.test(value)) {
+      return `${value} здоровье вакцинация донорство красный крест health`;
+    }
+    return value;
+  };
+
+  const getLocalSearchResults = (value: string): SearchResult[] => {
+    const normalized = expandSearchQuery(value).toLocaleLowerCase('ru-RU');
+    const terms = normalized
+      .split(/\s+/)
+      .map((term) => term.trim())
+      .filter((term) => term.length > 2);
+
+    if (terms.length === 0) return [];
+
+    return OPPORTUNITIES
+      .map((opportunity) => {
+        const haystack = [
+          opportunity.title,
+          opportunity.organization,
+          opportunity.location,
+          opportunity.category,
+          opportunity.description,
+          ...(opportunity.tags ?? []),
+        ].join(' ').toLocaleLowerCase('ru-RU');
+        const matched = terms.filter((term) => haystack.includes(term)).length;
+        return { opportunity, matched };
+      })
+      .filter(({ matched }) => matched > 0)
+      .sort((a, b) => b.matched - a.matched)
+      .slice(0, 12)
+      .map(({ opportunity, matched }) => ({
+        opportunityId: opportunity.id,
+        score: Math.min(0.98, 0.54 + matched * 0.1),
+        title: opportunity.title,
+        opportunity,
+      }));
+  };
+
   const handleSearch = async () => {
     const q = query.trim();
     if (!q) return;
+    const requestQuery = expandSearchQuery(q);
     setLoading(true);
     setError(null);
     try {
       const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+      if (!baseUrl) {
+        setResults(getLocalSearchResults(q));
+        setSearched(true);
+        return;
+      }
       const res = await fetch(`${baseUrl}/opportunities/search`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify({ query: q, topN: 12 }),
+        body: JSON.stringify({ query: requestQuery, topN: 12 }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      setResults(data.results ?? []);
+      const remoteResults = data.results ?? [];
+      setResults(remoteResults.length > 0 ? remoteResults : getLocalSearchResults(q));
       setSearched(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Ошибка поиска');
+    } catch {
+      setResults(getLocalSearchResults(q));
+      setSearched(true);
+      setError(null);
     } finally {
       setLoading(false);
     }
   };
 
   const EXAMPLE_QUERIES = [
-    'помощь детям в приюте',
+    'помощь голодающим',
     'экологические проекты на природе',
-    'волонтёрство в больнице',
+    'обучение пенсионеров IT',
     'IT помощь некоммерческим организациям',
   ];
 
@@ -141,15 +223,11 @@ export const SearchPage: React.FC = () => {
                       className="group bg-white rounded-[2rem] border border-stone-200 overflow-hidden cursor-pointer hover:shadow-lg hover:border-stone-300 transition-all"
                     >
                       <div className="relative h-36 overflow-hidden">
-                        <img
-                          src={opportunity.imageUrl}
-                          alt={opportunity.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
+                        <SearchResultImage src={opportunity.imageUrl} title={opportunity.title} />
                         <div className="absolute inset-0 bg-gradient-to-t from-stone-950/40 to-transparent" />
                         <div className="absolute top-3 left-3">
                           <span className="px-2 py-0.5 bg-white/90 backdrop-blur text-[10px] font-bold text-stone-900 uppercase tracking-wide rounded-full">
-                            {opportunity.category}
+                            {getCategoryLabel(opportunity.category)}
                           </span>
                         </div>
                         <div className="absolute top-3 right-3">
