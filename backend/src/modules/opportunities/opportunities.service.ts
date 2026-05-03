@@ -340,21 +340,35 @@ export class OpportunitiesService {
     topN = 10,
   ): Promise<SemanticSearchResult[]> {
     const isAdmin = requestorRole === UserRole.ADMIN || requestorRole === UserRole.MODERATOR;
-    const q = `%${query.trim()}%`;
+    const normalized = query.trim();
+    const terms = Array.from(
+      new Set(
+        normalized
+          .split(/\s+/)
+          .map((term) => term.trim())
+          .filter((term) => term.length > 2),
+      ),
+    ).slice(0, 20);
+    const termFilters = terms.flatMap((term) => [
+      { title: { contains: term, mode: 'insensitive' as const } },
+      { description: { contains: term, mode: 'insensitive' as const } },
+      { category: { contains: term, mode: 'insensitive' as const } },
+    ]);
     const rows = await this.prisma.opportunity.findMany({
       where: {
         ...(isAdmin ? {} : { isHidden: { not: true } }),
         isDraft: { not: true },
         OR: [
-          { title: { contains: query.trim(), mode: 'insensitive' } },
-          { description: { contains: query.trim(), mode: 'insensitive' } },
+          { title: { contains: normalized, mode: 'insensitive' } },
+          { description: { contains: normalized, mode: 'insensitive' } },
+          ...(terms.length > 0 ? [{ tags: { hasSome: terms } }] : []),
+          ...termFilters,
         ],
       },
       orderBy: [{ date: 'asc' }, { id: 'asc' }],
       take: topN,
       include: { organization: true },
     });
-    void q; // suppress unused-var warning (used via Prisma mode insensitive)
     return rows.map((r) => ({
       opportunityId: r.id,
       score: 1.0,

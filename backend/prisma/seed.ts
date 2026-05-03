@@ -24,6 +24,8 @@ const DEFAULT_CATEGORIES = [
   'culture',
   'social',
   'sport',
+  'it',
+  'mentorship',
 ];
 
 const DEFAULT_MODERATION_SETTINGS = {
@@ -140,6 +142,37 @@ const ORGANIZATIONS: { id: string; name: string; address: string; contactEmail: 
     address: 'Казань, ул. Баумана, 1',
     contactEmail: 'help@animals-fund.ru',
   },
+  {
+    id: 'seed-org-silver-age',
+    name: 'Центр «Серебряный возраст»',
+    address: 'Екатеринбург, ул. Малышева, 44',
+    contactEmail: 'hello@silver-age.ru',
+    contactPhone: '+7 (343) 000-00-06',
+  },
+  {
+    id: 'seed-org-open-school',
+    name: 'Открытая школа',
+    address: 'Новосибирск, Красный проспект, 21',
+    contactEmail: 'team@open-school.ru',
+  },
+  {
+    id: 'seed-org-culture-bridge',
+    name: 'Культурный мост',
+    address: 'Санкт-Петербург, наб. Фонтанки, 12',
+    contactEmail: 'volunteers@culture-bridge.ru',
+  },
+  {
+    id: 'seed-org-digital-help',
+    name: 'Digital Help НКО',
+    address: 'Москва, Берсеневская наб., 6',
+    contactEmail: 'projects@digitalhelp.ru',
+  },
+  {
+    id: 'seed-org-sport-city',
+    name: 'Спорт рядом',
+    address: 'Казань, Кремлёвская наб., 5',
+    contactEmail: 'start@sport-city.ru',
+  },
 ];
 
 type OppSeed = {
@@ -153,6 +186,7 @@ type OppSeed = {
   description: string;
   category: string;
   spotsTotal: number;
+  spotsFilled?: number;
   tags: string[];
   isPast: boolean;
 };
@@ -174,8 +208,8 @@ function oppCoords(cityIdx: number, jitter: number): { geoLat: number; geoLng: n
   };
 }
 
-/** 20 возможностей: категории, города, типы, даты в прошлом/будущем */
-const OPPORTUNITIES: OppSeed[] = [
+/** Core opportunities: keep IDs stable for e2e/demo flows. */
+const CORE_OPPORTUNITIES: OppSeed[] = [
   // Прошлое (завершённые) — 10 шт.
   {
     id: 'seed-opp-001',
@@ -324,7 +358,7 @@ const OPPORTUNITIES: OppSeed[] = [
     orgIndex: 2,
     location: 'Москва, Измайловский парк',
     cityIdx: 0,
-    date: '2026-04-12',
+    date: '2026-05-16',
     type: OpportunityType.Event,
     description: 'Посадка саженцев липы и клёна, инвентарь предоставляется.',
     category: 'ecology',
@@ -366,10 +400,10 @@ const OPPORTUNITIES: OppSeed[] = [
     orgIndex: 3,
     location: 'Екатеринбург, учебный класс',
     cityIdx: 3,
-    date: '2026-04-05',
+    date: '2026-05-24',
     type: OpportunityType.Event,
     description: 'Однодневное обучение первой помощи и работе в кризисе.',
-    category: 'health',
+    category: 'education',
     spotsTotal: 40,
     tags: ['обучение', 'первая помощь'],
     isPast: false,
@@ -380,7 +414,7 @@ const OPPORTUNITIES: OppSeed[] = [
     orgIndex: 2,
     location: 'Новосибирск, центр',
     cityIdx: 4,
-    date: '2026-03-30',
+    date: '2026-05-30',
     type: OpportunityType.Event,
     description: 'Раздача тёплых напитков, одеяла, навигация в кризисный центр.',
     category: 'social',
@@ -394,7 +428,7 @@ const OPPORTUNITIES: OppSeed[] = [
     orgIndex: 1,
     location: 'Удалённо',
     cityIdx: 0,
-    date: '2026-03-15',
+    date: '2026-06-05',
     type: OpportunityType.Remote,
     description: 'Правки в CMS, 5–8 ч/нед., опыт HTML/CSS приветствуется.',
     category: 'urban',
@@ -422,7 +456,7 @@ const OPPORTUNITIES: OppSeed[] = [
     orgIndex: 3,
     location: 'Казань, ТЦ (уточняется)',
     cityIdx: 2,
-    date: '2026-04-22',
+    date: '2026-06-12',
     type: OpportunityType.Event,
     description: 'Регистрация, напоминания о втором компоненте, навигация.',
     category: 'health',
@@ -459,6 +493,312 @@ const OPPORTUNITIES: OppSeed[] = [
     isPast: false,
   },
 ];
+
+/** Additional demo opportunities: realistic coverage without inflating the dataset. */
+const ENRICHED_OPPORTUNITIES: OppSeed[] = [
+  {
+    id: 'seed-opp-021',
+    title: 'Навигация для пациентов в детской больнице',
+    orgIndex: 0,
+    location: 'Москва, Морозовская детская больница',
+    cityIdx: 0,
+    date: '2026-05-18',
+    type: OpportunityType.Event,
+    description: 'Волонтёры встречают семьи у входа, помогают найти кабинет и объясняют маршрут по корпусам. Перед сменой проходит короткий инструктаж по этике общения с пациентами и правилам больницы.',
+    category: 'health',
+    spotsTotal: 18,
+    spotsFilled: 12,
+    tags: ['здоровье', 'больница', 'пациенты', 'дети', 'навигация'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-022',
+    title: 'День донора в университетском кампусе',
+    orgIndex: 3,
+    location: 'Санкт-Петербург, кампус Политеха',
+    cityIdx: 1,
+    date: '2026-05-21',
+    type: OpportunityType.Event,
+    description: 'Нужны помощники для регистрации доноров, сопровождения до зоны отдыха и выдачи памяток. Подойдёт тем, кто спокойно общается с людьми и умеет держать очередь без суеты.',
+    category: 'health',
+    spotsTotal: 24,
+    spotsFilled: 19,
+    tags: ['донорство', 'кровь', 'медицина', 'здоровье', 'студенты'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-023',
+    title: 'IT-аудит сайта небольшого благотворительного фонда',
+    orgIndex: 8,
+    location: 'Удалённо',
+    cityIdx: 0,
+    date: '2026-05-25',
+    type: OpportunityType.Remote,
+    description: 'Фонду нужен понятный список проблем на сайте: формы, мобильная версия, скорость загрузки и доступность. Итог — короткий документ с приоритетами, который команда сможет отдать разработчику.',
+    category: 'it',
+    spotsTotal: 5,
+    spotsFilled: 2,
+    tags: ['IT', 'НКО', 'сайт', 'аудит', 'удалённо'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-024',
+    title: 'Дизайн шаблонов для отчётов НКО',
+    orgIndex: 8,
+    location: 'Удалённо',
+    cityIdx: 0,
+    date: '2026-06-02',
+    type: OpportunityType.Remote,
+    description: 'Нужно собрать аккуратные шаблоны презентации и годового отчёта для небольшой НКО. Подойдут навыки Figma, PowerPoint или Google Slides, а также внимание к структуре данных.',
+    category: 'it',
+    spotsTotal: 4,
+    spotsFilled: 1,
+    tags: ['IT', 'дизайн', 'НКО', 'документы', 'удалённо'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-025',
+    title: 'Онлайн-наставник по математике для подростков',
+    orgIndex: 6,
+    location: 'Удалённо',
+    cityIdx: 4,
+    date: '2026-06-07',
+    type: OpportunityType.LongTerm,
+    description: 'Подросткам из небольших городов нужны регулярные занятия по базовой математике и подготовке к экзаменам. Формат — один созвон в неделю и короткое домашнее задание.',
+    category: 'mentorship',
+    spotsTotal: 10,
+    spotsFilled: 6,
+    tags: ['наставничество', 'подростки', 'образование', 'математика', 'удалённо'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-026',
+    title: 'Карьерные встречи для школьников',
+    orgIndex: 6,
+    location: 'Новосибирск, лицей №130',
+    cityIdx: 4,
+    date: '2026-06-10',
+    type: OpportunityType.Event,
+    description: 'Школьники 8–10 классов знакомятся с разными профессиями через короткие встречи с волонтёрами. Нужны модераторы групп, фотограф и помощники на регистрации.',
+    category: 'education',
+    spotsTotal: 16,
+    spotsFilled: 9,
+    tags: ['дети', 'школьники', 'подростки', 'профориентация', 'образование'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-027',
+    title: 'Кружок чтения для детей в семейном центре',
+    orgIndex: 2,
+    location: 'Москва, семейный центр на Преображенке',
+    cityIdx: 0,
+    date: '2026-06-14',
+    type: OpportunityType.LongTerm,
+    description: 'Раз в неделю волонтёры читают с детьми, обсуждают книги и помогают им сделать небольшие творческие задания. Организаторы дают подборку литературы и сценарий занятия.',
+    category: 'children',
+    spotsTotal: 8,
+    spotsFilled: 5,
+    tags: ['дети', 'чтение', 'образование', 'семейный центр'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-028',
+    title: 'Сопровождение пожилых на приём к врачу',
+    orgIndex: 5,
+    location: 'Екатеринбург, район Уралмаш',
+    cityIdx: 3,
+    date: '2026-06-16',
+    type: OpportunityType.LongTerm,
+    description: 'Подопечным центра нужна помощь с дорогой до поликлиники, записью на стойке и обратным маршрутом домой. Координатор заранее связывает волонтёра с человеком и передаёт маршрут.',
+    category: 'elderly',
+    spotsTotal: 14,
+    spotsFilled: 8,
+    tags: ['пожилые', 'старшие', 'сопровождение', 'врач', 'помощь дома'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-029',
+    title: 'Телефонные звонки одиноким пожилым людям',
+    orgIndex: 5,
+    location: 'Удалённо',
+    cityIdx: 3,
+    date: '2026-06-18',
+    type: OpportunityType.Remote,
+    description: 'Волонтёры звонят подопечным по согласованному списку, узнают о самочувствии и передают координатору важные сигналы. Нужны спокойствие, эмпатия и готовность соблюдать конфиденциальность.',
+    category: 'elderly',
+    spotsTotal: 20,
+    spotsFilled: 11,
+    tags: ['пожилые', 'старшие', 'звонки', 'удалённо', 'поддержка'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-030',
+    title: 'Котокафе приюта: день адаптации животных',
+    orgIndex: 4,
+    location: 'Казань, приют «Лучик»',
+    cityIdx: 2,
+    date: '2026-06-20',
+    type: OpportunityType.Event,
+    description: 'Нужно помочь сотрудникам приюта подготовить кошек к знакомству с будущими хозяевами: уборка, игры, фото и спокойное сопровождение гостей. Места почти разобраны, часть заявок уйдёт в лист ожидания.',
+    category: 'animals',
+    spotsTotal: 6,
+    spotsFilled: 6,
+    tags: ['животные', 'приют', 'кошки', 'уход', 'корм'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-031',
+    title: 'Выгул собак перед выставкой пристройства',
+    orgIndex: 4,
+    location: 'Казань, парк Горького',
+    cityIdx: 2,
+    date: '2026-06-22',
+    type: OpportunityType.Event,
+    description: 'Команде приюта нужны волонтёры, чтобы выгулять собак, помочь с водой и поддержать порядок на площадке. Перед началом будет инструктаж по безопасному общению с животными.',
+    category: 'animals',
+    spotsTotal: 18,
+    spotsFilled: 10,
+    tags: ['животные', 'собаки', 'выгул', 'приют'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-032',
+    title: 'Очистка берега реки от пластика',
+    orgIndex: 2,
+    location: 'Новосибирск, берег Оби',
+    cityIdx: 4,
+    date: '2026-06-27',
+    type: OpportunityType.Event,
+    description: 'Команды собирают пластик и стекло на популярных местах отдыха, сортируют отходы и отмечают проблемные точки на карте. Перчатки, мешки и питьевая вода будут на месте.',
+    category: 'ecology',
+    spotsTotal: 45,
+    spotsFilled: 31,
+    tags: ['экология', 'природа', 'река', 'пластик', 'раздельный сбор'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-033',
+    title: 'Учёт деревьев в городском парке',
+    orgIndex: 2,
+    location: 'Москва, парк «Фили»',
+    cityIdx: 0,
+    date: '2026-07-04',
+    type: OpportunityType.Event,
+    description: 'Волонтёры вместе с экологом отмечают состояние деревьев, фотографируют сухостой и помогают собрать карту для районной инициативы. Подойдёт тем, кто любит спокойную работу на природе.',
+    category: 'ecology',
+    spotsTotal: 20,
+    spotsFilled: 7,
+    tags: ['экология', 'природа', 'деревья', 'карта', 'парк'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-034',
+    title: 'Медиа-волонтёры для фестиваля дворового спорта',
+    orgIndex: 9,
+    location: 'Казань, Кремлёвская набережная',
+    cityIdx: 2,
+    date: '2026-07-06',
+    type: OpportunityType.Event,
+    description: 'Нужны фотографы, помощники судей и координаторы детских команд на городском спортивном фестивале. Организаторы заранее распределят роли и выдадут тайминг площадок.',
+    category: 'sport',
+    spotsTotal: 28,
+    spotsFilled: 21,
+    tags: ['спорт', 'городское событие', 'дети', 'фестиваль', 'медиа'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-035',
+    title: 'Волонтёры на инклюзивный забег',
+    orgIndex: 9,
+    location: 'Москва, ВДНХ',
+    cityIdx: 0,
+    date: '2026-07-11',
+    type: OpportunityType.Event,
+    description: 'Команде забега нужны люди на регистрации, пунктах воды и навигации участников. Часть ролей подходит новичкам, часть — тем, кто уже работал на массовых событиях.',
+    category: 'sport',
+    spotsTotal: 35,
+    spotsFilled: 28,
+    tags: ['спорт', 'инклюзия', 'городское событие', 'регистрация'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-036',
+    title: 'Экскурсионные помощники в музее для детей',
+    orgIndex: 7,
+    location: 'Санкт-Петербург, музей истории города',
+    cityIdx: 1,
+    date: '2026-07-14',
+    type: OpportunityType.Event,
+    description: 'В музее проходит день семейных экскурсий: нужно встречать группы, помогать детям с заданиями и направлять посетителей между залами. Перед событием будет вводная встреча с куратором.',
+    category: 'culture',
+    spotsTotal: 14,
+    spotsFilled: 6,
+    tags: ['культура', 'музей', 'дети', 'экскурсия', 'городское событие'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-037',
+    title: 'Оцифровка архива устных историй',
+    orgIndex: 7,
+    location: 'Удалённо',
+    cityIdx: 1,
+    date: '2026-07-18',
+    type: OpportunityType.Remote,
+    description: 'Нужно расшифровать короткие аудиоинтервью старших жителей района и оформить их в общий архив. Подойдёт тем, кто внимателен к тексту и умеет бережно работать с личными историями.',
+    category: 'culture',
+    spotsTotal: 12,
+    spotsFilled: 4,
+    tags: ['культура', 'архив', 'удалённо', 'истории', 'пожилые'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-038',
+    title: 'Срочный сбор наборов для семей после пожара',
+    orgIndex: 3,
+    location: 'Екатеринбург, гуманитарный склад',
+    cityIdx: 3,
+    date: '2026-05-11',
+    type: OpportunityType.Event,
+    description: 'Нужно быстро собрать продуктовые и гигиенические наборы, промаркировать коробки и помочь с погрузкой. Смена короткая, но важна точность и готовность работать в темпе.',
+    category: 'social',
+    spotsTotal: 26,
+    spotsFilled: 18,
+    tags: ['срочно', 'разовая помощь', 'семьи', 'склад', 'логистика'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-039',
+    title: 'Перевод инструкций для благотворительной горячей линии',
+    orgIndex: 8,
+    location: 'Удалённо',
+    cityIdx: 0,
+    date: '2026-07-22',
+    type: OpportunityType.Remote,
+    description: 'Горячей линии нужны понятные инструкции на русском и английском для операторов и волонтёров. Можно помогать удалённо, задачи разбиты на небольшие документы.',
+    category: 'it',
+    spotsTotal: 8,
+    spotsFilled: 3,
+    tags: ['удалённо', 'документы', 'НКО', 'перевод', 'горячая линия'],
+    isPast: false,
+  },
+  {
+    id: 'seed-opp-040',
+    title: 'Наставничество подростков в проектной школе',
+    orgIndex: 6,
+    location: 'Москва, центр «Старт»',
+    cityIdx: 0,
+    date: '2026-08-01',
+    type: OpportunityType.LongTerm,
+    description: 'Подростки готовят социальные проекты, а волонтёры помогают им сформулировать идею, распределить роли и подготовить презентацию. Формат гибридный: очная встреча раз в месяц и онлайн-поддержка между ними.',
+    category: 'mentorship',
+    spotsTotal: 9,
+    spotsFilled: 5,
+    tags: ['наставничество', 'подростки', 'проекты', 'образование', 'гибрид'],
+    isPast: false,
+  },
+];
+
+const OPPORTUNITIES: OppSeed[] = [...CORE_OPPORTUNITIES, ...ENRICHED_OPPORTUNITIES];
 
 async function cleanupPreviousSeedDemo(): Promise<void> {
   const opps = await prisma.opportunity.findMany({
@@ -737,7 +1077,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const imageUrls = Array.from({ length: 20 }, (_, i) => `https://picsum.photos/seed/dobro${i}/800/500`);
+  const imageUrls = Array.from({ length: OPPORTUNITIES.length }, (_, i) => `https://picsum.photos/seed/dobro${i}/800/500`);
 
   for (const org of ORGANIZATIONS) {
     await prisma.organization.upsert({
@@ -804,7 +1144,7 @@ async function main(): Promise<void> {
   for (let i = 0; i < OPPORTUNITIES.length; i++) {
     const o = OPPORTUNITIES[i];
     const org = ORGANIZATIONS[o.orgIndex];
-    const filled = o.isPast ? Math.min(o.spotsTotal, 12 + (i % 5) * 2) : Math.min(o.spotsTotal, 3 + (i % 4));
+    const filled = o.spotsFilled ?? (o.isPast ? Math.min(o.spotsTotal, 12 + (i % 5) * 2) : Math.min(o.spotsTotal, 3 + (i % 4)));
     const isRemote = o.type === OpportunityType.Remote && o.location === 'Удалённо';
     const coords = isRemote ? null : oppCoords(o.cityIdx, i - 10);
     await prisma.opportunity.upsert({
@@ -975,9 +1315,20 @@ async function main(): Promise<void> {
     });
   }
 
+  const WAITLIST_DEMO_PLANS: { opportunityId: string; approved: number[]; waitlisted: number[] }[] = [
+    { opportunityId: 'seed-opp-030', approved: [0, 1, 2, 3, 4, 5], waitlisted: [6, 7] },
+    { opportunityId: 'seed-opp-024', approved: [0, 1, 2, 3], waitlisted: [4] },
+  ];
+  const waitlistDemoOpportunityIds = new Set(WAITLIST_DEMO_PLANS.map((plan) => plan.opportunityId));
+
   const futureOpps = OPPORTUNITIES.filter((o) => !o.isPast);
   let fi = 0;
   for (const o of futureOpps) {
+    if (waitlistDemoOpportunityIds.has(o.id)) {
+      fi++;
+      continue;
+    }
+
     for (let v = 0; v < 3; v++) {
       const vol = volunteerUsers[(fi + v) % volunteerUsers.length];
       const st = v === 0 ? ApplicationStatus.APPROVED : v === 1 ? ApplicationStatus.PENDING : ApplicationStatus.PENDING;
@@ -994,6 +1345,49 @@ async function main(): Promise<void> {
       });
     }
     fi++;
+  }
+
+  for (const plan of WAITLIST_DEMO_PLANS) {
+    const opportunity = OPPORTUNITIES.find((o) => o.id === plan.opportunityId);
+    if (!opportunity) continue;
+
+    for (const volIndex of plan.approved) {
+      const vol = volunteerUsers[volIndex];
+      if (!vol) continue;
+      await prisma.application.upsert({
+        where: { opportunityId_volunteerId: { opportunityId: plan.opportunityId, volunteerId: vol.id } },
+        create: {
+          opportunityId: plan.opportunityId,
+          volunteerId: vol.id,
+          status: ApplicationStatus.APPROVED,
+          appliedDate: new Date('2026-05-01T10:00:00Z'),
+          method: 'FORM',
+        },
+        update: { status: ApplicationStatus.APPROVED, waitlistPosition: null },
+      });
+    }
+
+    for (let idx = 0; idx < plan.waitlisted.length; idx++) {
+      const vol = volunteerUsers[plan.waitlisted[idx]];
+      if (!vol) continue;
+      await prisma.application.upsert({
+        where: { opportunityId_volunteerId: { opportunityId: plan.opportunityId, volunteerId: vol.id } },
+        create: {
+          opportunityId: plan.opportunityId,
+          volunteerId: vol.id,
+          status: ApplicationStatus.WAITLISTED,
+          appliedDate: new Date('2026-05-02T10:00:00Z'),
+          method: 'FORM',
+          waitlistPosition: idx + 1,
+        },
+        update: { status: ApplicationStatus.WAITLISTED, waitlistPosition: idx + 1 },
+      });
+    }
+
+    await prisma.opportunity.update({
+      where: { id: plan.opportunityId },
+      data: { spotsFilled: Math.min(opportunity.spotsTotal, plan.approved.length) },
+    });
   }
 
   const demoOpportunityId = 'seed-opp-017';
@@ -1148,6 +1542,9 @@ async function main(): Promise<void> {
     { id: 'story-1', title: 'Как мы спасли парк Сокольники', content: 'Волонтёры собрали более 500 кг мусора за один день. Парк стал заметно чище, а жители района были очень благодарны.', orgIdx: 2, oppIdx: 0, authorIdx: 0 },
     { id: 'story-2', title: 'Маленькие читатели — большие мечты', content: 'Дети были в восторге от интерактивного чтения. Некоторые ребята впервые держали книгу в руках. Незабываемый опыт!', orgIdx: 2, oppIdx: 1, authorIdx: 2 },
     { id: 'story-3', title: 'Каждый пёс заслуживает любовь', content: 'За день в приюте мы выгуляли 30 собак, вычистили 15 вольеров и нашли семью для двух щенков. Настоящее счастье!', orgIdx: 4, oppIdx: 2, authorIdx: 4 },
+    { id: 'story-4', title: 'Первый день навигации в больнице', content: 'Команда помогла семьям быстрее найти нужные кабинеты и спокойно пройти регистрацию. Родители говорили, что рядом с волонтёрами тревоги стало меньше.', orgIdx: 0, oppIdx: 20, authorIdx: 6 },
+    { id: 'story-5', title: 'Как сайт НКО стал понятнее', content: 'После аудита команда фонда получила короткий список правок: мобильная форма, тексты кнопок и доступность. Через неделю часть улучшений уже появилась на сайте.', orgIdx: 8, oppIdx: 22, authorIdx: 7 },
+    { id: 'story-6', title: 'Подростки защитили свои первые проекты', content: 'Наставники помогли ребятам собрать идеи в реальные планы: кто-то придумал школьный обмен книгами, а кто-то — карту безопасных маршрутов района.', orgIdx: 6, oppIdx: 39, authorIdx: 8 },
   ];
   for (const s of SEED_STORIES) {
     await prisma.story.upsert({

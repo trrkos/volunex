@@ -243,9 +243,13 @@ export const OpportunitiesPage: React.FC = () => {
 
     const categories = useMemo(() => ([
         { value: 'all', label: t('opportunities.categories.all') },
-        { value: 'Экология', label: t('opportunities.categories.ecology') },
-        { value: 'Образование', label: t('opportunities.categories.education') },
-        { value: 'Помощь голодающим', label: t('opportunities.categories.food') },
+        { value: 'ecology', label: getCategoryLabel('ecology') },
+        { value: 'children', label: getCategoryLabel('children') },
+        { value: 'health', label: getCategoryLabel('health') },
+        { value: 'animals', label: getCategoryLabel('animals') },
+        { value: 'elderly', label: getCategoryLabel('elderly') },
+        { value: 'education', label: getCategoryLabel('education') },
+        { value: 'it', label: getCategoryLabel('it') },
         { value: OpportunityType.EVENT, label: t('opportunities.types.event') },
         { value: OpportunityType.REMOTE, label: t('opportunities.types.remote') },
         { value: OpportunityType.LONG_TERM, label: t('opportunities.types.longTerm') },

@@ -37,6 +37,147 @@ class CheckDuplicateDto {
   description!: string;
 }
 
+const DEMO_SEARCH_SYNONYMS: Array<{ match: RegExp; terms: string[] }> = [
+  {
+    match: /эколог|природ|парк|лес|дерев|раздельн|пластик/i,
+    terms: ['экология', 'природа', 'парк', 'лес', 'деревья', 'река', 'раздельный сбор'],
+  },
+  {
+    match: /дет|школь|подрост|лагер|профориентац/i,
+    terms: ['дети', 'школьники', 'подростки', 'образование', 'наставничество', 'профориентация'],
+  },
+  {
+    match: /пожил|старш|пенсион|серебр/i,
+    terms: ['пожилые', 'старшие', 'сопровождение', 'помощь дома', 'звонки'],
+  },
+  {
+    match: /животн|приют|собак|кош|кот|корм|выгул/i,
+    terms: ['животные', 'приют', 'собаки', 'кошки', 'коты', 'котокафе', 'уход', 'корм', 'выгул'],
+  },
+  {
+    match: /донор|кров/i,
+    terms: ['донорство', 'кровь', 'доноры', 'акция', 'Красный Крест'],
+  },
+  {
+    match: /больниц|медицин|пациент|вакцин|здоров/i,
+    terms: ['здоровье', 'больница', 'пациенты', 'медицина', 'навигация'],
+  },
+  {
+    match: /\bIT\b|айт?и|нко|некоммер|сайт|дизайн|документ/i,
+    terms: ['IT', 'НКО', 'сайт', 'дизайн', 'документы', 'удалённо', 'аудит'],
+  },
+  {
+    match: /удал|онлайн|дистанц/i,
+    terms: ['удалённо', 'онлайн', 'документы', 'звонки', 'перевод', 'наставничество'],
+  },
+  {
+    match: /образован|образоват|обучен|учеб|математ/i,
+    terms: ['образование', 'обучение', 'дети', 'школьники', 'подростки', 'наставничество', 'профориентация', 'математика'],
+  },
+  {
+    match: /наставнич|ментор|проектн/i,
+    terms: ['наставничество', 'подростки', 'проекты', 'образование', 'ментор'],
+  },
+];
+
+function expandDemoSearchQuery(query: string): string {
+  const additions = new Set<string>();
+  for (const synonym of DEMO_SEARCH_SYNONYMS) {
+    if (synonym.match.test(query)) {
+      synonym.terms.forEach((term) => additions.add(term));
+    }
+  }
+  return additions.size > 0 ? `${query} ${Array.from(additions).join(' ')}` : query;
+}
+
+const EXACT_MATCH_STOPWORDS = new Set(['помощь', 'помочь', 'волонтерство', 'волонтёрство', 'проект', 'проекты']);
+
+function normalizeSearchText(value: string): string {
+  return value.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+}
+
+function getExactSearchTerms(query: string): string[] {
+  const normalized = normalizeSearchText(query);
+  const rawTerms = normalized
+    .split(/\s+/)
+    .map((term) => term.replace(/[^\p{L}\p{N}-]+/gu, '').trim())
+    .filter((term) => term.length > 2 && !EXACT_MATCH_STOPWORDS.has(term));
+
+  const terms = new Set<string>();
+  for (const term of rawTerms) {
+    terms.add(term);
+    if (/^собак/.test(term)) {
+      ['собак', 'собака', 'собаки', 'собакам', 'собаками'].forEach((variant) => terms.add(variant));
+    }
+    if (/^(кот|кош)/.test(term)) {
+      ['кот', 'коты', 'котик', 'котокафе', 'кошк', 'кошки', 'кошек'].forEach((variant) => terms.add(variant));
+    }
+    if (/^приют/.test(term)) {
+      terms.add('приют');
+    }
+    if (/^выгул/.test(term)) {
+      terms.add('выгул');
+    }
+  }
+
+  return Array.from(terms);
+}
+
+function exactTermBoost(
+  query: string,
+  opportunity: {
+    title: string;
+    description: string;
+    category: string;
+    tags: string[];
+  } | null,
+): number {
+  if (!opportunity) return 0;
+
+  const terms = getExactSearchTerms(query);
+  if (terms.length === 0) return 0;
+
+  const title = normalizeSearchText(opportunity.title);
+  const description = normalizeSearchText(opportunity.description);
+  const category = normalizeSearchText(opportunity.category);
+  const tags = (opportunity.tags ?? []).map(normalizeSearchText);
+
+  let boost = 0;
+  for (const term of terms) {
+    if (title.includes(term)) boost += 0.14;
+    if (description.includes(term)) boost += 0.06;
+    if (tags.some((tag) => tag.includes(term))) boost += 0.1;
+    if (category.includes(term)) boost += 0.03;
+  }
+
+  const fullQuery = normalizeSearchText(query.trim());
+  if (fullQuery.length > 2 && title.includes(fullQuery)) boost += 0.18;
+
+  return Math.min(0.35, boost);
+}
+
+function rerankWithExactMatches<T extends { score: number; algorithm?: string; opportunity: {
+  title: string;
+  description: string;
+  category: string;
+  tags: string[];
+} | null }>(query: string, results: T[], topN: number): Array<T & { exactBoost?: number; finalScore?: number }> {
+  return results
+    .map((result) => {
+      const boost = exactTermBoost(query, result.opportunity);
+      const finalScore = result.score + boost;
+      return {
+        ...result,
+        score: Math.min(1, Number(finalScore.toFixed(4))),
+        exactBoost: boost > 0 ? Number(boost.toFixed(4)) : undefined,
+        finalScore: Number(finalScore.toFixed(4)),
+        algorithm: boost > 0 && result.algorithm ? `${result.algorithm}+exact_rerank` : result.algorithm,
+      };
+    })
+    .sort((a, b) => (b.finalScore ?? b.score) - (a.finalScore ?? a.score) || b.score - a.score)
+    .slice(0, topN);
+}
+
 @ApiTags('opportunities')
 @Controller('opportunities')
 export class OpportunitiesController {
@@ -84,6 +225,8 @@ export class OpportunitiesController {
   ) {
     const role = (user?.role as UserRole) ?? null;
     const topN = dto.topN ?? 10;
+    const candidateTopN = Math.min(200, Math.max(topN * 3, topN));
+    const searchQuery = expandDemoSearchQuery(dto.query);
 
     // 1. Load candidate pool from DB (up to 200 for ML scoring)
     const { items } = await this.opportunities.list({ limit: 200 }, role);
@@ -99,9 +242,9 @@ export class OpportunitiesController {
     }));
 
     const mlResults = await this.ml.naturalSearch({
-      query: dto.query,
+      query: searchQuery,
       opportunities: mlOpps,
-      topN,
+      topN: candidateTopN,
     });
 
     // 3. If ML returned results — enrich with full opportunity data
@@ -114,12 +257,12 @@ export class OpportunitiesController {
         algorithm: (r as { algorithm?: string }).algorithm ?? 'tfidf',
         opportunity: byId.get(r.opportunityId) ?? null,
       }));
-      return { query: dto.query, results: enriched, source: 'ml' };
+      return { query: dto.query, results: rerankWithExactMatches(dto.query, enriched, topN), source: 'ml' };
     }
 
     // 4. Fallback: PostgreSQL ILIKE
-    const fallback = await this.opportunities.ilikeSearch(dto.query, role, topN);
-    return { query: dto.query, results: fallback, source: 'fallback' };
+    const fallback = await this.opportunities.ilikeSearch(searchQuery, role, candidateTopN);
+    return { query: dto.query, results: rerankWithExactMatches(dto.query, fallback, topN), source: 'fallback' };
   }
 
   /**

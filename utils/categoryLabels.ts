@@ -7,6 +7,10 @@ const CATEGORY_LABELS_RU: Record<string, string> = {
   SOCIAL: 'Социальное',
   ELDERLY: 'Пожилые',
   EDUCATION: 'Образование',
+  CULTURE: 'Культура',
+  SPORT: 'Спорт',
+  IT: 'IT-помощь',
+  MENTORSHIP: 'Наставничество',
   REMOTE: 'Удалённо',
   LONG_TERM: 'Долгосрочно',
   LONGTERM: 'Долгосрочно',
@@ -25,9 +29,12 @@ const RUSSIAN_CATEGORY_LABELS: Record<string, string> = {
   социальное: 'Социальное',
   пожилые: 'Пожилые',
   образование: 'Образование',
+  культура: 'Культура',
   'помощь голодающим': 'Помощь голодающим',
   спорт: 'Спорт',
   искусство: 'Искусство',
+  наставничество: 'Наставничество',
+  менторство: 'Наставничество',
 };
 
 export const getCategoryLabel = (value?: string | null): string => {

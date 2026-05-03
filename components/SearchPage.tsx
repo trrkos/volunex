@@ -62,10 +62,89 @@ export const SearchPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const expandSearchQuery = (value: string): string => {
-    if (/(больниц|медицин|пациент)/i.test(value)) {
-      return `${value} здоровье вакцинация донорство красный крест health`;
+    const additions = new Set<string>();
+    const add = (terms: string[]) => terms.forEach((term) => additions.add(term));
+
+    if (/эколог|природ|парк|лес|дерев|раздельн|пластик/i.test(value)) {
+      add(['экология', 'природа', 'парк', 'лес', 'деревья', 'река', 'раздельный сбор']);
     }
-    return value;
+    if (/дет|школь|подрост|лагер|профориентац/i.test(value)) {
+      add(['дети', 'школьники', 'подростки', 'образование', 'наставничество', 'профориентация']);
+    }
+    if (/пожил|старш|пенсион|серебр/i.test(value)) {
+      add(['пожилые', 'старшие', 'сопровождение', 'помощь дома', 'звонки']);
+    }
+    if (/животн|приют|собак|кош|кот|корм|выгул/i.test(value)) {
+      add(['животные', 'приют', 'собаки', 'кошки', 'коты', 'котокафе', 'уход', 'корм', 'выгул']);
+    }
+    if (/донор|кров/i.test(value)) {
+      add(['донорство', 'кровь', 'доноры', 'акция', 'Красный Крест']);
+    }
+    if (/больниц|медицин|пациент|вакцин|здоров/i.test(value)) {
+      add(['здоровье', 'больница', 'пациенты', 'медицина', 'навигация']);
+    }
+    if (/\bIT\b|айт?и|нко|некоммер|сайт|дизайн|документ/i.test(value)) {
+      add(['IT', 'НКО', 'сайт', 'дизайн', 'документы', 'удалённо', 'аудит']);
+    }
+    if (/удал|онлайн|дистанц/i.test(value)) {
+      add(['удалённо', 'онлайн', 'документы', 'звонки', 'перевод', 'наставничество']);
+    }
+    if (/образован|образоват|обучен|учеб|математ/i.test(value)) {
+      add(['образование', 'обучение', 'дети', 'школьники', 'подростки', 'наставничество', 'профориентация', 'математика']);
+    }
+    if (/наставнич|ментор|проектн/i.test(value)) {
+      add(['наставничество', 'подростки', 'проекты', 'образование', 'ментор']);
+    }
+
+    return additions.size > 0 ? `${value} ${Array.from(additions).join(' ')}` : value;
+  };
+
+  const getExactSearchTerms = (value: string): string[] => {
+    const stopwords = new Set(['помощь', 'помочь', 'волонтерство', 'волонтёрство', 'проект', 'проекты']);
+    const terms = new Set<string>();
+    const rawTerms = value
+      .toLocaleLowerCase('ru-RU')
+      .replace(/ё/g, 'е')
+      .split(/\s+/)
+      .map((term) => term.replace(/[^\p{L}\p{N}-]+/gu, '').trim())
+      .filter((term) => term.length > 2 && !stopwords.has(term));
+
+    for (const term of rawTerms) {
+      terms.add(term);
+      if (/^собак/.test(term)) {
+        ['собак', 'собака', 'собаки', 'собакам', 'собаками'].forEach((variant) => terms.add(variant));
+      }
+      if (/^(кот|кош)/.test(term)) {
+        ['кот', 'коты', 'котик', 'котокафе', 'кошк', 'кошки', 'кошек'].forEach((variant) => terms.add(variant));
+      }
+      if (/^приют/.test(term)) terms.add('приют');
+      if (/^выгул/.test(term)) terms.add('выгул');
+    }
+
+    return Array.from(terms);
+  };
+
+  const exactTermBoost = (value: string, opportunity: SearchResult['opportunity']): number => {
+    if (!opportunity) return 0;
+    const terms = getExactSearchTerms(value);
+    if (terms.length === 0) return 0;
+
+    const title = opportunity.title.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+    const description = opportunity.description.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+    const category = opportunity.category.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+    const tags = ((opportunity as { tags?: string[] }).tags ?? []).map((tag) =>
+      tag.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е'),
+    );
+
+    let boost = 0;
+    for (const term of terms) {
+      if (title.includes(term)) boost += 0.14;
+      if (description.includes(term)) boost += 0.06;
+      if (tags.some((tag) => tag.includes(term))) boost += 0.1;
+      if (category.includes(term)) boost += 0.03;
+    }
+
+    return Math.min(0.35, boost);
   };
 
   const getLocalSearchResults = (value: string): SearchResult[] => {
@@ -88,14 +167,19 @@ export const SearchPage: React.FC = () => {
           ...(opportunity.tags ?? []),
         ].join(' ').toLocaleLowerCase('ru-RU');
         const matched = terms.filter((term) => haystack.includes(term)).length;
-        return { opportunity, matched };
+        const boost = exactTermBoost(value, opportunity);
+        return { opportunity, matched, boost };
       })
-      .filter(({ matched }) => matched > 0)
-      .sort((a, b) => b.matched - a.matched)
+      .filter(({ matched, boost }) => matched > 0 || boost > 0)
+      .sort((a, b) => {
+        const aRank = a.boost > 0 ? 100 + a.boost * 100 + a.matched : a.matched;
+        const bRank = b.boost > 0 ? 100 + b.boost * 100 + b.matched : b.matched;
+        return bRank - aRank;
+      })
       .slice(0, 12)
-      .map(({ opportunity, matched }) => ({
+      .map(({ opportunity, matched, boost }) => ({
         opportunityId: opportunity.id,
-        score: Math.min(0.98, 0.54 + matched * 0.1),
+        score: Math.min(0.98, 0.54 + matched * 0.1 + boost),
         title: opportunity.title,
         opportunity,
       }));
@@ -104,7 +188,6 @@ export const SearchPage: React.FC = () => {
   const handleSearch = async () => {
     const q = query.trim();
     if (!q) return;
-    const requestQuery = expandSearchQuery(q);
     setLoading(true);
     setError(null);
     try {
@@ -120,7 +203,7 @@ export const SearchPage: React.FC = () => {
           'Content-Type': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify({ query: requestQuery, topN: 12 }),
+        body: JSON.stringify({ query: q, topN: 12 }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -137,10 +220,12 @@ export const SearchPage: React.FC = () => {
   };
 
   const EXAMPLE_QUERIES = [
-    'помощь голодающим',
     'экологические проекты на природе',
-    'обучение пенсионеров IT',
-    'IT помощь некоммерческим организациям',
+    'помощь детям',
+    'волонтёрство в больнице',
+    'IT помощь НКО',
+    'помощь животным',
+    'удалённая помощь',
   ];
 
   return (
