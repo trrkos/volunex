@@ -120,11 +120,14 @@ export const OpportunityDetailsPage: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!opportunity?.id) return;
+    if (!opportunity?.id || !currentUser) {
+      setSentiment(null);
+      return;
+    }
     loadOpportunitySentiment(opportunity.id).then((res) => {
       if (res.ok) setSentiment(res.sentiment);
     });
-  }, [opportunity?.id, loadOpportunitySentiment]);
+  }, [currentUser, opportunity?.id, loadOpportunitySentiment]);
 
   useEffect(() => {
     if (currentUser?.role === UserRole.VOLUNTEER) {
