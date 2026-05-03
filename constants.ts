@@ -3,14 +3,14 @@ import { Opportunity, OpportunityType, PlatformSettings, User, UserRole, UserSta
 
 export const DEFAULT_MODERATION_SETTINGS: ModerationSettings = {
   slaHours: 24,
-  reportReasons: ['Оскорбления', 'Спам или реклама', 'Подозрение на мошенничество', 'Некорректный контент', 'Другое'],
+  reportReasons: ['Оскорбления', 'Спам / реклама', 'Подозрение на мошенничество', 'Некорректный контент', 'Другое'],
   resolveReasons: ['violation_found', 'no_violation', 'false_report', 'resolved_by_user', 'other'],
   rejectReasons: ['false_report', 'insufficient_data', 'duplicate', 'other'],
   noteTemplates: ['violation_confirmed', 'false_report', 'requested_details', 'content_removed'],
 };
 
 export const PLATFORM_SETTINGS: PlatformSettings = {
-  categories: ['Экология', 'Образование', 'Помощь животным', 'Социальная помощь', 'Культура', 'Спорт', 'Помощь голодающим'],
+  categories: ['ecology', 'children', 'animals', 'health', 'social', 'urban', 'education', 'culture', 'sport', 'it', 'mentorship', 'elderly'],
   maxFilesPerUpload: 6,
   maxUploadSizeBytes: 10 * 1024 * 1024,
   allowedMimeTypes: ['image/jpeg', 'image/png', 'application/pdf'],

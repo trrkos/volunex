@@ -4,7 +4,7 @@ const CATEGORY_LABELS_RU: Record<string, string> = {
   ANIMALS: 'Животные',
   HEALTH: 'Здоровье',
   URBAN: 'Город',
-  SOCIAL: 'Социальное',
+  SOCIAL: 'Социальная помощь',
   ELDERLY: 'Пожилые',
   EDUCATION: 'Образование',
   CULTURE: 'Культура',
@@ -15,7 +15,7 @@ const CATEGORY_LABELS_RU: Record<string, string> = {
   LONG_TERM: 'Долгосрочно',
   LONGTERM: 'Долгосрочно',
   'LONG-TERM': 'Долгосрочно',
-  EVENT: 'Очно',
+  EVENT: 'Событие',
 };
 
 const RUSSIAN_CATEGORY_LABELS: Record<string, string> = {
@@ -26,7 +26,8 @@ const RUSSIAN_CATEGORY_LABELS: Record<string, string> = {
   здоровье: 'Здоровье',
   город: 'Город',
   городское: 'Город',
-  социальное: 'Социальное',
+  социальное: 'Социальная помощь',
+  'социальная помощь': 'Социальная помощь',
   пожилые: 'Пожилые',
   образование: 'Образование',
   культура: 'Культура',

@@ -59,11 +59,11 @@ export const AdminLayout: React.FC = () => {
             <SideLink to="/admin/settings" icon={Settings} label={t('admin.nav.settings')} />
             <SideLink to="/admin/audit" icon={FileText} label={t('admin.nav.audit')} />
             <SideLink to="/admin/analytics" icon={BarChart3} label={t('admin.nav.analytics')} />
-            <SideLink to="/admin/realtime" icon={Activity} label="Live Analytics" />
+            <SideLink to="/admin/realtime" icon={Activity} label="Живая аналитика" />
             <SideLink to="/admin/performance" icon={Activity} label={t('admin.nav.performance')} />
-            <SideLink to="/admin/ab-test" icon={FlaskConical} label={t('admin.nav.abTest', 'A/B Тест')} activeVariant="indigo" />
+            <SideLink to="/admin/ab-test" icon={FlaskConical} label={t('admin.nav.abTest', 'A/B-тест')} activeVariant="indigo" />
             <SideLink to="/admin/export" icon={Download} label={t('admin.nav.export')} />
-            {esgEnabled && <SideLink to="/admin/esg" icon={Leaf} label="ESG Reports" />}
+            {esgEnabled && <SideLink to="/admin/esg" icon={Leaf} label="ESG-отчёты" />}
           </div>
         </aside>
 
@@ -74,4 +74,3 @@ export const AdminLayout: React.FC = () => {
     </PageContainer>
   );
 };
-

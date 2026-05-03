@@ -10,6 +10,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import { Link, useNavigate } from 'react-router-dom';
 import { NotificationType, UserRole } from '../types';
 import { useDarkMode } from '../src/hooks/useDarkMode';
+import { getUserDisplayName } from '../utils/userLabels';
 
 const formatDateTime = (value: string, locale: string) => {
     try {
@@ -55,7 +56,7 @@ const AppearanceSection: React.FC = () => {
 };
 
 export const SettingsPage = () => {
-    const { currentUser, setLocale, saveCurrentUser, notifications, markNotificationRead, markAllNotificationsRead, addNotification } = useAppStore();
+    const { currentUser, saveCurrentUser, notifications, markNotificationRead, markAllNotificationsRead } = useAppStore();
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const [notifEmail, setNotifEmail] = useState(currentUser?.settings?.notifications?.email ?? true);
@@ -66,6 +67,7 @@ export const SettingsPage = () => {
     const [filter, setFilter] = useState<'all' | 'messages' | 'applications' | 'system'>('all');
 
     if (!currentUser) return null;
+    const currentUserDisplayName = getUserDisplayName(currentUser);
 
     const handleSave = async () => {
         const prevEmail = currentUser.settings?.notifications?.email ?? true;
@@ -119,21 +121,6 @@ export const SettingsPage = () => {
 
     const unreadCount = useMemo(() => userNotifications.filter((n) => !n.read).length, [userNotifications]);
 
-    const handleDemoNotification = () => {
-        if (!currentUser) return;
-        addNotification({
-            id: `notif_demo_${Date.now()}`,
-            userId: currentUser.id,
-            type: NotificationType.SYSTEM,
-            title: t('settings.notificationsDemoTitle'),
-            body: t('settings.notificationsDemoBody'),
-            link: '/messages',
-            read: false,
-            createdAt: new Date().toISOString(),
-        });
-        toast.success(t('settings.notificationsDemoToast'));
-    };
-
     const homePath = currentUser?.role === UserRole.ORGANIZER ? '/org' : currentUser?.role === UserRole.ADMIN ? '/admin' : currentUser?.role === UserRole.MODERATOR ? '/moderation' : '/app';
 
     return (
@@ -169,7 +156,7 @@ export const SettingsPage = () => {
                                 </div>
                             </div>
                             <div className="text-center md:text-left mb-2">
-                                <h2 className="text-3xl font-serif font-bold text-stone-900">{currentUser.name}</h2>
+                                <h2 className="text-3xl font-serif font-bold text-stone-900">{currentUserDisplayName}</h2>
                                 <p className="text-stone-500 font-medium mt-1">{currentUser.email}</p>
                             </div>
                             <div className="md:ml-auto mb-4 relative">
@@ -252,13 +239,6 @@ export const SettingsPage = () => {
                                                 >
                                                     {t('settings.notificationsMarkAll')}
                                                 </Button>
-                                                <Button
-                                                    variant="secondary"
-                                                    className="text-xs px-3 py-1.5 rounded-xl"
-                                                    onClick={handleDemoNotification}
-                                                >
-                                                    {t('settings.notificationsDemoAction')}
-                                                </Button>
                                             </div>
                                         </div>
                                         <div className="flex flex-wrap gap-2 mb-4">
@@ -326,25 +306,6 @@ export const SettingsPage = () => {
                                 </div>
 
                                 <AppearanceSection />
-
-                                <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-stone-100 dark:border-gray-700">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 dark:text-gray-500 mb-1">
-                                                {t('locale.language')}
-                                            </div>
-                                            <div className="text-stone-900 dark:text-gray-100 font-serif text-xl">
-                                                {i18n.language.startsWith('ru') ? t('locale.ru') : t('locale.en')}
-                                            </div>
-                                        </div>
-                                        <Button
-                                            variant="secondary"
-                                            onClick={() => setLocale(i18n.language.startsWith('ru') ? 'en' : 'ru')}
-                                        >
-                                            {i18n.language.startsWith('ru') ? 'EN' : 'RU'}
-                                        </Button>
-                                    </div>
-                                </div>
 
                                 <div className="p-8 bg-amber-50 rounded-[2rem] border border-amber-100">
                                     <h4 className="font-serif font-bold text-amber-900 text-lg mb-2">{t('settings.accountStatusTitle')}</h4>

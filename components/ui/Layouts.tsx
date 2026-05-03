@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useNotificationSocket } from '../../src/hooks/useNotificationSocket';
 import { getAuthHeaders } from '../../api';
 import { preloadMapPage } from '../../utils/routePreload';
+import { getUserDisplayName } from '../../utils/userLabels';
 
 // ─── CrisisBanner ─────────────────────────────────────────────────────────────
 
@@ -173,6 +174,7 @@ export const Navbar: React.FC = () => {
   const myAreaPathValue = getMyAreaPath(currentUser?.role ?? null);
   const myAreaLabelKey = getMyAreaLabelKey(currentUser?.role ?? null);
   const myAreaLabel = () => t(myAreaLabelKey);
+  const currentUserDisplayName = currentUser ? getUserDisplayName(currentUser) : '';
 
   const hasPersonalWorkspace = currentUser?.role === UserRole.VOLUNTEER || currentUser?.role === UserRole.ORGANIZER;
   const orgId = currentUser
@@ -491,12 +493,12 @@ export const Navbar: React.FC = () => {
 
                 <div className="relative group cursor-pointer shrink-0">
                     <div className="p-1 rounded-full border border-current/20 shrink-0">
-                         <HeaderAvatar name={currentUser.name} avatar={currentUser.avatar} />
+                         <HeaderAvatar name={currentUserDisplayName} avatar={currentUser.avatar} />
                     </div>
                     
                     <div className="absolute right-0 top-full mt-4 w-60 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-stone-100 dark:border-gray-700 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 transform origin-top-right scale-95 group-hover:scale-100 p-2 text-stone-900 dark:text-gray-100">
                         <div className="p-3 border-b border-stone-100 dark:border-gray-700 mb-1">
-                            <p className="text-sm font-serif font-semibold truncate">{currentUser.name}</p>
+                            <p className="text-sm font-serif font-semibold truncate">{currentUserDisplayName}</p>
                             <p className="text-xs text-stone-500 dark:text-gray-400 capitalize">
                                 {currentUser.role === UserRole.ORGANIZER
                                   ? t('roles.organizer')

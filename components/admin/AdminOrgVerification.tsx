@@ -37,6 +37,19 @@ export const AdminOrgVerificationPage: React.FC = () => {
 
   const selected = useMemo(() => rows.find((r) => r.id === selectedId) ?? null, [rows, selectedId]);
   const orgUser = useMemo(() => (selected ? users.find((u) => u.id === selected.orgUserId) ?? null : null), [selected, users]);
+  const handleStatusChange = async (status: OrgVerificationStatus) => {
+    if (!selected) return;
+    const res = await setOrgVerificationStatus(selected.id, status, note.trim() || undefined);
+    if ('error' in res) {
+      if (res.error.code === 'NOT_FOUND') {
+        toast.info('Заявка уже обработана или недоступна в текущем стенде.');
+        return;
+      }
+      toast.error(getApiErrorMessage(t, res.error));
+      return;
+    }
+    toast.success(t('admin.orgVerification.toast.updated'));
+  };
 
   if (!currentUser) return null;
   if (currentUser.role !== UserRole.ADMIN) {
@@ -142,30 +155,18 @@ export const AdminOrgVerificationPage: React.FC = () => {
               <div className="mt-6 flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
-                  onClick={async () => {
-                    const res = await setOrgVerificationStatus(selected.id, OrgVerificationStatus.IN_REVIEW, note.trim() || undefined);
-                    if ('error' in res) toast.error(getApiErrorMessage(t, res.error));
-                    else toast.success(t('admin.orgVerification.toast.updated'));
-                  }}
+                  onClick={() => void handleStatusChange(OrgVerificationStatus.IN_REVIEW)}
                 >
                   {t('admin.orgVerification.actions.inReview')}
                 </Button>
                 <Button
-                  onClick={async () => {
-                    const res = await setOrgVerificationStatus(selected.id, OrgVerificationStatus.APPROVED, note.trim() || undefined);
-                    if ('error' in res) toast.error(getApiErrorMessage(t, res.error));
-                    else toast.success(t('admin.orgVerification.toast.updated'));
-                  }}
+                  onClick={() => void handleStatusChange(OrgVerificationStatus.APPROVED)}
                 >
                   {t('admin.orgVerification.actions.approve')}
                 </Button>
                 <Button
                   variant="ghost"
-                  onClick={async () => {
-                    const res = await setOrgVerificationStatus(selected.id, OrgVerificationStatus.REJECTED, note.trim() || undefined);
-                    if ('error' in res) toast.error(getApiErrorMessage(t, res.error));
-                    else toast.success(t('admin.orgVerification.toast.updated'));
-                  }}
+                  onClick={() => void handleStatusChange(OrgVerificationStatus.REJECTED)}
                 >
                   {t('admin.orgVerification.actions.reject')}
                 </Button>
@@ -177,4 +178,3 @@ export const AdminOrgVerificationPage: React.FC = () => {
     </div>
   );
 };
-

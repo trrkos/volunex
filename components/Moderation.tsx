@@ -15,6 +15,26 @@ function hoursAgo(iso: string): number {
   return (Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60);
 }
 
+const moderationTargetLabel = (targetType: ModerationTargetType | string) => {
+  if (targetType === ModerationTargetType.OPPORTUNITY) return 'инициатива';
+  if (targetType === ModerationTargetType.USER) return 'пользователь';
+  if (targetType === ModerationTargetType.MESSAGE) return 'сообщение';
+  return String(targetType).toLocaleLowerCase('ru-RU');
+};
+
+const moderationStatusLabel = (status: ModerationReportStatus | string) => {
+  if (status === ModerationReportStatus.OPEN) return 'открыто';
+  if (status === ModerationReportStatus.IN_REVIEW) return 'в проверке';
+  if (status === ModerationReportStatus.RESOLVED) return 'решено';
+  if (status === ModerationReportStatus.REJECTED) return 'отклонено';
+  return String(status).toLocaleLowerCase('ru-RU');
+};
+
+const moderationAssigneeName = (name?: string | null) => {
+  if (!name) return '';
+  return name === 'Test Admin' ? 'Админ платформы' : name;
+};
+
 export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) => {
   const { t } = useTranslation();
   const { currentUser, moderationReports, setModerationStatus, setUserStatus, setOpportunityVisibility, assignModerationReport, platformSettings, users, opportunities } = useAppStore();
@@ -207,6 +227,20 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
     if (!selected || selected.targetType !== ModerationTargetType.OPPORTUNITY) return null;
     return opportunities.find((o) => o.id === selected.targetId) ?? null;
   }, [selected, opportunities]);
+  const reasonLabel = (reason: string) => {
+    const normalized = reason.toLocaleLowerCase('ru-RU');
+    if (normalized.includes('оскорб')) return 'Оскорбления';
+    if (normalized.includes('спам') || normalized.includes('реклам')) return 'Спам / реклама';
+    if (normalized.includes('мошен')) return 'Подозрение на мошенничество';
+    if (normalized.includes('некоррект')) return 'Некорректный контент';
+    return reason;
+  };
+  const emptyDescription =
+    tab === 'review'
+      ? t('pages.moderation.emptyDescReview')
+      : tab === 'done'
+        ? t('pages.moderation.emptyDescDone')
+        : t('pages.moderation.emptyDesc');
 
   return (
     <div>
@@ -415,7 +449,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                   reasonOpen ? 'border-stone-300 bg-white shadow-sm ring-1 ring-stone-200' : 'border-stone-200 hover:border-stone-300 hover:bg-white'
                 )}
               >
-                <span className="truncate min-w-0">{reasonFilter === 'ALL' ? t('moderationFlow.filters.allReasons') : reasonFilter}</span>
+                <span className="truncate min-w-0">{reasonFilter === 'ALL' ? t('moderationFlow.filters.allReasons') : reasonLabel(reasonFilter)}</span>
                 <ChevronDown size={18} className={cn('shrink-0 text-stone-400 transition-transform', reasonOpen && 'rotate-180')} />
               </button>
               <AnimatePresence>
@@ -425,7 +459,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-stone-200 bg-white py-1.5 shadow-xl"
+                    className="absolute left-0 top-full z-50 mt-1.5 max-h-60 w-80 max-w-[calc(100vw-3rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white py-1.5 shadow-xl"
                   >
                     <button
                       type="button"
@@ -448,7 +482,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                           reasonFilter === reason ? 'bg-stone-50 font-semibold text-stone-900' : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900'
                         )}
                       >
-                        <span className="truncate">{reason}</span>
+                        <span className="whitespace-normal break-words pr-3">{reasonLabel(reason)}</span>
                         {reasonFilter === reason && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />}
                       </button>
                     ))}
@@ -568,7 +602,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
             <EmptyState
               icon={Flag}
               title={t('pages.moderation.emptyTitle')}
-              description={t('pages.moderation.emptyDesc')}
+              description={emptyDescription}
               action={
                 <Button variant="secondary" onClick={() => toast.info(t('pages.moderation.demoRefresh'))}>
                   <Search size={18} />
@@ -616,7 +650,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                         </div>
                         <div className="mt-1 text-sm text-stone-600 truncate">{r.reason}</div>
                         <div className="mt-2 flex items-center gap-2 text-xs text-stone-400">
-                          <span>{t('moderationFlow.typeLabel', { type: r.targetType })}</span>
+                          <span>{t('moderationFlow.typeLabel', { type: moderationTargetLabel(r.targetType) })}</span>
                           {(r.status === ModerationReportStatus.OPEN || r.status === ModerationReportStatus.IN_REVIEW) && (
                             <span className="tabular-nums">· {t('pages.moderation.slaHours', { hours })}</span>
                           )}
@@ -671,7 +705,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                   {selected.assignedToUserId && (
                     <div className="mt-2 flex items-center gap-1.5 text-xs text-stone-500">
                       <UserPlus size={12} />
-                      {t('pages.moderation.assignedTo')}: {users.find((u) => u.id === selected.assignedToUserId)?.name ?? selected.assignedToUserId}
+                      {t('pages.moderation.assignedTo')}: {moderationAssigneeName(users.find((u) => u.id === selected.assignedToUserId)?.name) || selected.assignedToUserId}
                     </div>
                   )}
                 </div>
@@ -700,7 +734,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                             onClick={() => { assignModerationReport(selected.id, u.id); setAssignOpen(false); }}
                             className={cn('w-full px-4 py-2 text-left text-sm', selected.assignedToUserId === u.id ? 'bg-stone-50 font-semibold' : 'text-stone-600 hover:bg-stone-50')}
                           >
-                            {u.name}
+                            {moderationAssigneeName(u.name)}
                           </button>
                         ))}
                       </div>
@@ -743,7 +777,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                           {h.action === 'ASSIGNED' ? (
                             <> → {h.note ?? t('pages.moderation.unassigned')}</>
                           ) : (
-                            <> · {h.fromStatus && h.toStatus ? `${h.fromStatus} → ${h.toStatus}` : h.action}</>
+                            <> · {h.fromStatus && h.toStatus ? `${moderationStatusLabel(h.fromStatus)} → ${moderationStatusLabel(h.toStatus)}` : moderationStatusLabel(h.action)}</>
                           )}
                           {h.note && h.action !== 'ASSIGNED' && <span className="block mt-0.5 text-stone-500">{h.note}</span>}
                           <span className="block text-stone-400 tabular-nums">{new Date(h.createdAt).toLocaleString()}</span>
@@ -825,7 +859,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -6 }}
                             transition={{ duration: 0.15 }}
-                            className="absolute left-0 right-0 top-full z-50 mt-1.5 rounded-2xl border border-stone-200 bg-white py-1.5 shadow-xl"
+                            className="absolute left-0 top-full z-50 mt-1.5 w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-stone-200 bg-white py-1.5 shadow-xl"
                           >
                             <button
                               type="button"
@@ -848,7 +882,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                                   resolveReasonKey === key ? 'bg-stone-50 font-semibold text-stone-900' : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900'
                                 )}
                               >
-                                {t(`pages.moderation.resolveReasons.${key}`)}
+                                <span className="whitespace-normal break-words pr-3">{t(`pages.moderation.resolveReasons.${key}`)}</span>
                                 {resolveReasonKey === key && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
                               </button>
                             ))}
@@ -876,7 +910,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -6 }}
                             transition={{ duration: 0.15 }}
-                            className="absolute left-0 right-0 top-full z-50 mt-1.5 rounded-2xl border border-stone-200 bg-white py-1.5 shadow-xl"
+                            className="absolute left-0 top-full z-50 mt-1.5 w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-stone-200 bg-white py-1.5 shadow-xl"
                           >
                             <button
                               type="button"
@@ -899,7 +933,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                                   rejectReasonKey === key ? 'bg-stone-50 font-semibold text-stone-900' : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900'
                                 )}
                               >
-                                {t(`pages.moderation.rejectReasons.${key}`)}
+                                <span className="whitespace-normal break-words pr-3">{t(`pages.moderation.rejectReasons.${key}`)}</span>
                                 {rejectReasonKey === key && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
                               </button>
                             ))}
@@ -1037,4 +1071,3 @@ export const ModerationPage: React.FC = () => {
     </PageContainer>
   );
 };
-

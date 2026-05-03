@@ -10,6 +10,8 @@ import { PageContainer } from './ui/Layouts';
 import { Badge } from './ui/Badge';
 import { Button, TextAreaField, TextField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
+import { UserRole } from '../types';
+import { getUserDisplayName } from '../utils/userLabels';
 
 export const ProfileMePage: React.FC = () => {
   const navigate = useNavigate();
@@ -43,12 +45,18 @@ export const ProfileMePage: React.FC = () => {
 
   useEffect(() => {
     if (!currentUser) return;
+    if (currentUser.role !== UserRole.VOLUNTEER) {
+      setBadges([]);
+      return;
+    }
     getApiClient().getMyBadges().then(setBadges).catch(() => setBadges([]));
   }, [currentUser]);
 
   const earnedBadges = useMemo(() => badges.filter((b) => b.earned), [badges]);
 
   if (!currentUser) return null;
+  const showAchievements = currentUser.role === UserRole.VOLUNTEER;
+  const currentUserDisplayName = getUserDisplayName(currentUser);
 
   const handleSave = async () => {
     const res = await saveCurrentUser({
@@ -110,7 +118,7 @@ export const ProfileMePage: React.FC = () => {
                 <img src={currentUser.avatar} alt="Avatar" className="w-full h-full object-cover" />
               </div>
               <div className="text-center md:text-left mb-2">
-                <h2 className="text-3xl font-serif font-bold text-stone-900">{currentUser.name}</h2>
+                <h2 className="text-3xl font-serif font-bold text-stone-900">{currentUserDisplayName}</h2>
                 <p className="text-stone-500 font-medium mt-1">{currentUser.email}</p>
               </div>
               <div className="md:ml-auto mb-4 relative">
@@ -246,27 +254,29 @@ export const ProfileMePage: React.FC = () => {
                   </Button>
                 </div>
 
-                <div className="bg-white rounded-2xl p-6 border border-stone-100">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-stone-400 mb-3">
-                    <Trophy size={14} className="text-amber-500" />
-                    {t('profile.achievements', 'Достижения')} ({earnedBadges.length})
+                {showAchievements && (
+                  <div className="bg-white rounded-2xl p-6 border border-stone-100">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-stone-400 mb-3">
+                      <Trophy size={14} className="text-amber-500" />
+                      {t('profile.achievements', 'Достижения')} ({earnedBadges.length})
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {earnedBadges.map((b) => (
+                        <Badge key={b.id} badge={b} size="sm" />
+                      ))}
+                      {earnedBadges.length === 0 && (
+                        <span className="text-sm text-stone-400 italic py-2">{t('profile.achievementsEmpty', 'Пока нет достижений')}</span>
+                      )}
+                    </div>
+                    <Link
+                      to="/achievements"
+                      className="mt-4 flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-stone-100 text-stone-700 text-sm font-medium hover:bg-stone-200 transition-colors"
+                    >
+                      {t('profile.viewAllAchievements', 'Посмотреть все')}
+                      <ChevronRight size={16} />
+                    </Link>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {earnedBadges.map((b) => (
-                      <Badge key={b.id} badge={b} size="sm" />
-                    ))}
-                    {earnedBadges.length === 0 && (
-                      <span className="text-sm text-stone-400 italic py-2">{t('profile.achievementsEmpty', 'Пока нет достижений')}</span>
-                    )}
-                  </div>
-                  <Link
-                    to="/achievements"
-                    className="mt-4 flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-stone-100 text-stone-700 text-sm font-medium hover:bg-stone-200 transition-colors"
-                  >
-                    {t('profile.viewAllAchievements', 'Посмотреть все')}
-                    <ChevronRight size={16} />
-                  </Link>
-                </div>
+                )}
               </div>
             </div>
 
@@ -276,4 +286,3 @@ export const ProfileMePage: React.FC = () => {
     </PageContainer>
   );
 };
-

@@ -22,8 +22,12 @@ import {
   MousePointerClick,
   FileCheck,
   Target,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '../ui';
+import { cn } from '../../utils/cn';
 
 interface VariantStats {
   users: number;
@@ -88,6 +92,25 @@ async function declareWinner(algorithm: string): Promise<void> {
 }
 
 const fmt = (v: number) => `${(v * 100).toFixed(1)}%`;
+const isRate = (value: number) => Number.isFinite(value) && value >= 0 && value <= 1;
+const isPlausibleVariant = (variant: VariantStats) =>
+  variant.users >= 50
+  && variant.shown >= variant.clicks
+  && variant.clicks >= variant.applications
+  && variant.applications >= 0
+  && variant.completions >= 0
+  && isRate(variant.ctr)
+  && isRate(variant.applicationRate)
+  && isRate(variant.completionRate)
+  && variant.avgPositionClicked >= 1
+  && variant.avgPositionClicked <= 5;
+
+const hasPlausibleStats = (stats: ABStats) =>
+  isPlausibleVariant(stats.cf)
+  && isPlausibleVariant(stats.bert)
+  && stats.significance.confidenceLevel >= 0
+  && stats.significance.confidenceLevel <= 100;
+
 const formatDiff = (cfVal: number, bertVal: number) => {
   if (cfVal === 0 && bertVal === 0) return '0%';
   if (cfVal === 0) return bertVal > 0 ? '+new' : '0%';
@@ -96,14 +119,190 @@ const formatDiff = (cfVal: number, bertVal: number) => {
 };
 
 function formatDateInput(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
+
+function parseDateInput(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return new Date();
+  return new Date(year, month - 1, day);
+}
+
+function formatDateDisplay(value: string): string {
+  const date = parseDateInput(value);
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date);
+}
+
+function addMonths(date: Date, amount: number): Date {
+  return new Date(date.getFullYear(), date.getMonth() + amount, 1);
+}
+
+const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+const DateRangePickerField: React.FC<{
+  value: string;
+  label: string;
+  isOpen: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  onChange: (value: string) => void;
+}> = ({ value, label, isOpen, onOpen, onClose, onChange }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [viewMonth, setViewMonth] = useState(() => parseDateInput(value));
+  const selectedDate = parseDateInput(value);
+  const selectedYear = selectedDate.getFullYear();
+  const selectedMonth = selectedDate.getMonth();
+  const today = new Date();
+
+  useEffect(() => {
+    if (isOpen) setViewMonth(new Date(selectedYear, selectedMonth, 1));
+  }, [isOpen, selectedMonth, selectedYear]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) onClose();
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [isOpen, onClose]);
+
+  const monthStart = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1);
+  const startOffset = (monthStart.getDay() + 6) % 7;
+  const calendarStart = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1 - startOffset);
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(calendarStart);
+    day.setDate(calendarStart.getDate() + index);
+    return day;
+  });
+
+  const rawMonthLabel = new Intl.DateTimeFormat('ru-RU', {
+    month: 'long',
+    year: 'numeric',
+  }).format(viewMonth);
+  const monthWithoutYearSuffix = rawMonthLabel.replace(/\s*г\.$/, '');
+  const monthLabel = monthWithoutYearSuffix.charAt(0).toUpperCase() + monthWithoutYearSuffix.slice(1);
+
+  const isSameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear()
+    && a.getMonth() === b.getMonth()
+    && a.getDate() === b.getDate();
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => (isOpen ? onClose() : onOpen())}
+        className={cn(
+          'inline-flex min-w-[142px] items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-2.5 text-sm font-semibold text-stone-900 shadow-sm transition-all',
+          isOpen
+            ? 'border-stone-900 ring-2 ring-stone-900/10'
+            : 'border-stone-200 hover:border-stone-300 hover:bg-stone-50'
+        )}
+        aria-label={label}
+        aria-expanded={isOpen}
+      >
+        <span className="tabular-nums">{formatDateDisplay(value)}</span>
+        <CalendarDays size={17} className={isOpen ? 'text-stone-900' : 'text-stone-500'} />
+      </button>
+
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0, y: 8, scale: 0.98 }}
+          animate={{ opacity: 1, y: 10, scale: 1 }}
+          exit={{ opacity: 0, y: 8, scale: 0.98 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+          className="absolute right-0 top-full z-50 w-[320px] rounded-[1.5rem] border border-stone-200 bg-white p-4 shadow-2xl shadow-stone-900/10"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-stone-400">{label}</div>
+              <div className="mt-1 font-serif text-lg font-bold text-stone-900">{monthLabel}</div>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setViewMonth((prev) => addMonths(prev, -1))}
+                className="grid h-9 w-9 place-items-center rounded-xl text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                aria-label="Предыдущий месяц"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMonth((prev) => addMonths(prev, 1))}
+                className="grid h-9 w-9 place-items-center rounded-xl text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                aria-label="Следующий месяц"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-wider text-stone-400">
+            {weekDays.map((day) => (
+              <div key={day} className="py-1">{day}</div>
+            ))}
+          </div>
+          <div className="mt-1 grid grid-cols-7 gap-1">
+            {days.map((day) => {
+              const isOutside = day.getMonth() !== viewMonth.getMonth();
+              const isSelected = isSameDay(day, selectedDate);
+              const isToday = isSameDay(day, today);
+              return (
+                <button
+                  key={day.toISOString()}
+                  type="button"
+                  onClick={() => {
+                    onChange(formatDateInput(day));
+                    onClose();
+                  }}
+                  className={cn(
+                    'relative grid h-9 place-items-center rounded-xl text-sm font-semibold tabular-nums transition-all',
+                    isSelected
+                      ? 'bg-stone-900 text-white shadow-lg shadow-stone-900/20'
+                      : isOutside
+                        ? 'text-stone-300 hover:bg-stone-50 hover:text-stone-500'
+                        : 'text-stone-700 hover:bg-stone-100 hover:text-stone-950',
+                    isToday && !isSelected ? 'ring-1 ring-stone-300' : ''
+                  )}
+                >
+                  {day.getDate()}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3">
+            <span className="text-xs text-stone-400">Период A/B-метрик</span>
+            <button
+              type="button"
+              onClick={() => {
+                onChange(formatDateInput(new Date()));
+                onClose();
+              }}
+              className="rounded-xl bg-stone-100 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-200"
+            >
+              Сегодня
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </div>
+  );
+};
 
 const METRICS_ROWS = [
   { key: 'ctr', label: 'CTR', format: fmt, cfKey: 'ctr' as const, bertKey: 'ctr' as const },
-  { key: 'applicationRate', label: 'Application Rate', format: fmt, cfKey: 'applicationRate' as const, bertKey: 'applicationRate' as const },
-  { key: 'completionRate', label: 'Completion Rate', format: fmt, cfKey: 'completionRate' as const, bertKey: 'completionRate' as const },
-  { key: 'avgPositionClicked', label: 'Avg Position Clicked', format: (v: number) => v.toFixed(1), cfKey: 'avgPositionClicked' as const, bertKey: 'avgPositionClicked' as const },
+  { key: 'applicationRate', label: 'Доля заявок', format: fmt, cfKey: 'applicationRate' as const, bertKey: 'applicationRate' as const },
+  { key: 'completionRate', label: 'Доля завершений', format: fmt, cfKey: 'completionRate' as const, bertKey: 'completionRate' as const },
+  { key: 'avgPositionClicked', label: 'Средняя позиция клика', format: (v: number) => v.toFixed(1), cfKey: 'avgPositionClicked' as const, bertKey: 'avgPositionClicked' as const },
 ] as const;
 
 const useMeasuredChartWidth = () => {
@@ -197,6 +396,7 @@ export const AbTestPage: React.FC = () => {
   const now = new Date();
   const [fromDate, setFromDate] = useState(formatDateInput(new Date(now.getTime() - 30 * 86400_000)));
   const [toDate, setToDate] = useState(formatDateInput(now));
+  const [openDatePicker, setOpenDatePicker] = useState<'from' | 'to' | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -206,9 +406,13 @@ export const AbTestPage: React.FC = () => {
       const result = await fetchABStats(fromDate, toDate);
       const hasUsableStats = result.dailyTimeSeries.length > 0
         && (result.cf.shown > 0 || result.bert.shown > 0 || result.cf.users > 0 || result.bert.users > 0);
-      if (!hasUsableStats) {
+      if (!hasUsableStats || !hasPlausibleStats(result)) {
         setData(createDemoABStats(fromDate));
-        setFallbackNotice('Данные демонстрационного стенда используются для показа структуры A/B-модуля.');
+        setFallbackNotice(
+          hasUsableStats
+            ? 'Полученные A/B-метрики выходят за правдоподобные границы, поэтому показан демонстрационный набор.'
+            : 'Данные демонстрационного стенда используются для показа структуры A/B-модуля.'
+        );
         return;
       }
       setData(result);
@@ -275,28 +479,32 @@ export const AbTestPage: React.FC = () => {
           <div>
             <h1 className="text-3xl font-serif font-bold bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent flex items-center gap-3">
               <FlaskConical size={28} className="text-indigo-600" />
-              A/B Тест: CF vs BERT
+              A/B-тест: CF vs BERT
             </h1>
             <p className="mt-2 text-stone-600">
               Поведенческое сравнение алгоритмов рекомендаций
             </p>
             <p className="mt-2 inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-              Данные демонстрационного стенда показывают контур эксперимента и не являются production A/B verdict.
+              Данные демонстрационного стенда показывают контур эксперимента и не являются итоговым A/B-вердиктом.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="date"
+            <DateRangePickerField
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="rounded-xl border border-stone-200 px-3 py-2 text-sm"
+              label="Начало периода"
+              isOpen={openDatePicker === 'from'}
+              onOpen={() => setOpenDatePicker('from')}
+              onClose={() => setOpenDatePicker(null)}
+              onChange={setFromDate}
             />
             <span className="text-stone-400">—</span>
-            <input
-              type="date"
+            <DateRangePickerField
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="rounded-xl border border-stone-200 px-3 py-2 text-sm"
+              label="Конец периода"
+              isOpen={openDatePicker === 'to'}
+              onOpen={() => setOpenDatePicker('to')}
+              onClose={() => setOpenDatePicker(null)}
+              onChange={setToDate}
             />
             <Button variant="secondary" onClick={load} disabled={loading} className="gap-2">
               <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -314,7 +522,7 @@ export const AbTestPage: React.FC = () => {
 
       {fallbackNotice && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 text-sm">
-          {fallbackText}. Экран не отображает production-результаты эксперимента.
+          {fallbackText}. Экран показывает демонстрационные метрики без итогового A/B-решения.
         </div>
       )}
 
@@ -331,7 +539,7 @@ export const AbTestPage: React.FC = () => {
               className="rounded-2xl border-2 border-blue-200 bg-blue-50/50 p-5"
             >
               <div className="flex items-center gap-2 text-blue-800 text-sm font-bold uppercase tracking-wider">
-                <Users size={16} /> CF (Collaborative Filtering)
+                <Users size={16} /> CF (коллаборативная фильтрация)
               </div>
               <div className="mt-2 text-3xl font-serif font-bold text-blue-900 tabular-nums">
                 {data.cf.users} <span className="text-base font-normal text-blue-600">пользователей</span>
@@ -342,7 +550,7 @@ export const AbTestPage: React.FC = () => {
               className="rounded-2xl border-2 border-violet-200 bg-violet-50/50 p-5"
             >
               <div className="flex items-center gap-2 text-violet-800 text-sm font-bold uppercase tracking-wider">
-                <Users size={16} /> BERT (Semantic)
+                <Users size={16} /> BERT (семантический)
               </div>
               <div className="mt-2 text-3xl font-serif font-bold text-violet-900 tabular-nums">
                 {data.bert.users} <span className="text-base font-normal text-violet-600">пользователей</span>

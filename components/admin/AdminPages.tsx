@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, FileText, Flag, Settings, ShieldCheck, Users, Search, UserCog, MoreVertical, Copy, ExternalLink, Plus, Trash2, Activity, RefreshCw } from 'lucide-react';
+import { BarChart3, FileText, Flag, Settings, ShieldCheck, Users, Search, UserCog, MoreVertical, Copy, ExternalLink, Plus, Trash2, Activity, RefreshCw, Check } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip,
   PieChart, Pie, Cell, Legend,
@@ -17,6 +17,7 @@ import { ApiError } from '../../api';
 import { DEFAULT_MODERATION_SETTINGS, PLATFORM_SETTINGS } from '../../constants';
 import { ModerationPanel } from '../Moderation';
 import { ModerationStatsContent } from '../ModerationStatsPage';
+import { getCategoryLabel } from '../../utils/categoryLabels';
 
 const Card = ({
   to,
@@ -48,6 +49,13 @@ const DemoNotice = ({ title, children }: { title: string; children: React.ReactN
     <div className="mt-1 text-amber-900/90">{children}</div>
   </div>
 );
+
+const moderationReportTargetLabel = (value: string) => {
+  if (value === 'OPPORTUNITY') return 'Инициативы';
+  if (value === 'USER') return 'Пользователи';
+  if (value === 'MESSAGE') return 'Сообщения';
+  return value;
+};
 
 const useMeasuredChartWidth = () => {
   const observerRef = useRef<ResizeObserver | null>(null);
@@ -88,7 +96,7 @@ export const AdminHomePage: React.FC = () => {
         <Card to="/admin/settings" icon={Settings} title={t('admin.cards.settingsTitle')} desc={t('admin.cards.settingsDesc')} />
         <Card to="/admin/audit" icon={FileText} title={t('admin.cards.auditTitle')} desc={t('admin.cards.auditDesc')} />
         <Card to="/admin/analytics" icon={BarChart3} title={t('admin.cards.analyticsTitle')} desc={t('admin.cards.analyticsDesc')} />
-        <Card to="/admin/performance" icon={Activity} title="Производительность API" desc="Графики латентности, статусов и uptime из /metrics" />
+        <Card to="/admin/performance" icon={Activity} title="Производительность API" desc="Графики латентности, статусов и времени работы из /metrics" />
       </div>
     </div>
   );
@@ -197,20 +205,20 @@ export const AdminPerformancePage: React.FC = () => {
     const totals: Record<string, number> = {};
     Object.values(metrics.requests).forEach(({ byStatus }) => {
       Object.entries(byStatus).forEach(([status, count]) => {
-        const group = status.startsWith('2') ? '2xx' : status.startsWith('4') ? '4xx' : status.startsWith('5') ? '5xx' : 'other';
+        const group = status.startsWith('2') ? '2xx' : status.startsWith('4') ? '4xx' : status.startsWith('5') ? '5xx' : 'прочее';
         totals[group] = (totals[group] ?? 0) + Number(count);
       });
     });
     return Object.entries(totals).map(([name, value]) => ({ name, value }));
   }, [metrics]);
 
-  const PIE_COLORS: Record<string, string> = { '2xx': '#4ade80', '4xx': '#fbbf24', '5xx': '#f87171', other: '#a8a29e' };
+  const PIE_COLORS: Record<string, string> = { '2xx': '#4ade80', '4xx': '#fbbf24', '5xx': '#f87171', прочее: '#a8a29e' };
 
   const formatUptime = (s: number) => {
     const d = Math.floor(s / 86400);
     const h = Math.floor((s % 86400) / 3600);
     const m = Math.floor((s % 3600) / 60);
-    return d > 0 ? `${d}д ${h}ч ${m}м` : h > 0 ? `${h}ч ${m}м` : `${m}м`;
+    return d > 0 ? `${d} д ${h} ч ${m} мин` : h > 0 ? `${h} ч ${m} мин` : `${m} мин`;
   };
 
   return (
@@ -245,7 +253,7 @@ export const AdminPerformancePage: React.FC = () => {
       {metrics && (
         <>
           <div className="bg-white rounded-[2rem] border border-stone-200 p-6">
-            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-2">Uptime</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-2">Время работы</div>
             <div className="text-4xl font-serif text-stone-900">{formatUptime(metrics.uptimeSeconds)}</div>
             <div className="text-sm text-stone-500 mt-1">{metrics.uptimeSeconds.toLocaleString('ru')} сек.</div>
           </div>
@@ -404,7 +412,7 @@ export const AdminUsersPage: React.FC = () => {
   const canEdit = (userId: string) => {
     if (!currentUser) return false;
     if (currentUser.role !== UserRole.ADMIN) return false;
-    if (currentUser.id === userId) return false; // избегаем UX-ловушки, всё равно запрещено в mock
+    if (currentUser.id === userId) return false; // избегаем UX-ловушки, всё равно запрещено в demo-режиме
     return true;
   };
 
@@ -669,12 +677,21 @@ export const AdminUsersPage: React.FC = () => {
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div className="min-w-0">
                   <div className="flex items-center gap-3">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 rounded border-stone-300 text-stone-900 focus:ring-stone-400"
-                      checked={selectedIds.has(u.id)}
-                      onChange={() => toggleSelect(u.id)}
-                    />
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={selectedIds.has(u.id)}
+                      aria-label={t('admin.users.selectUserAria', { name: u.name })}
+                      onClick={() => toggleSelect(u.id)}
+                      className={cn(
+                        'w-5 h-5 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-stone-300',
+                        selectedIds.has(u.id)
+                          ? 'border-stone-900 bg-stone-900 text-white shadow-sm'
+                          : 'border-stone-300 bg-white text-transparent hover:border-stone-500'
+                      )}
+                    >
+                      <Check size={13} strokeWidth={3} />
+                    </button>
                     <img src={u.avatar} alt="" className="w-10 h-10 rounded-full object-cover border border-stone-200" />
                     <div className="min-w-0">
                       <div className="font-serif text-lg text-stone-900 truncate">
@@ -752,7 +769,7 @@ export const AdminUsersPage: React.FC = () => {
                   <span>{t('admin.users.hint')}</span>
                 </div>
                 <div className="flex flex-wrap gap-2 justify-end">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full sm:w-auto">
+                  <div className="grid grid-cols-1 sm:grid-cols-[minmax(140px,1fr)_minmax(168px,1fr)] gap-2 w-full sm:w-auto">
                     <SelectField
                       label={t('admin.users.filters.role')}
                       options={roleEditOptions}
@@ -781,6 +798,7 @@ export const AdminUsersPage: React.FC = () => {
                     <SelectField
                       label={t('admin.users.filters.status')}
                       options={statusEditOptions}
+                      className="min-w-[168px]"
                       value={
                         status === UserStatus.ACTIVE
                           ? t('admin.users.status.active')
@@ -1137,19 +1155,24 @@ export const AdminSettingsPage: React.FC = () => {
       <div className="text-2xl font-serif text-stone-900">{t('admin.settings.title')}</div>
       <div className="mt-2 text-stone-600">{t('admin.settings.subtitle')}</div>
       <div className="mt-4">
-        <DemoNotice title="Демо-настройки v1">
-          Основные параметры сохраняются через текущий demo-контур приложения, а ML-веса используют backend API в HTTP-режиме. Экран показывает управляемую конфигурацию без обещания полноценной enterprise-панели.
+        <DemoNotice title="Параметры стенда">
+          Параметры демонстрационного стенда. Экран показывает управляемую конфигурацию платформы.
         </DemoNotice>
       </div>
 
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <TextAreaField
-          label={t('admin.settings.categories')}
-          value={categories}
-          onChange={(e) => setCategories(e.target.value)}
-          rows={8}
-          className="!px-3 !py-2.5"
-        />
+        <div>
+          <TextAreaField
+            label={t('admin.settings.categories')}
+            value={categories}
+            onChange={(e) => setCategories(e.target.value)}
+            rows={8}
+            className="!px-3 !py-2.5"
+          />
+          <p className="mt-2 text-xs text-stone-500">
+            Публичные названия: {categories.split('\n').map((s) => getCategoryLabel(s)).filter(Boolean).join(', ')}
+          </p>
+        </div>
         <TextAreaField
           label={t('admin.settings.allowedMimeTypes')}
           value={mimeTypes}
@@ -1417,7 +1440,7 @@ export const AdminAuditPage: React.FC = () => {
       <div className="mt-2 text-stone-600">{t('admin.audit.subtitle')}</div>
       <div className="mt-4">
         <DemoNotice title="Демо-журнал действий">
-          Это демонстрационная лента audit-событий для защиты: она показывает формат, фильтры и экспорт. Production audit trail можно подключать к backend-хранилищу отдельным этапом.
+          Демонстрационная лента audit-событий показывает формат журнала действий, фильтры и экспорт.
         </DemoNotice>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-stone-500">
@@ -1904,19 +1927,22 @@ export const AdminAnalyticsPage: React.FC = () => {
 
   const typeCounts = useMemo(() => {
     const map = new Map<string, number>();
-    opportunities.forEach((o) => map.set(o.type, (map.get(o.type) ?? 0) + 1));
+    opportunities.forEach((o) => map.set(getCategoryLabel(o.type), (map.get(getCategoryLabel(o.type)) ?? 0) + 1));
     return Array.from(map.entries());
   }, [opportunities]);
 
   const topCategories = useMemo(() => {
     const map = new Map<string, number>();
-    opportunities.forEach((o) => map.set(o.category, (map.get(o.category) ?? 0) + 1));
+    opportunities.forEach((o) => map.set(getCategoryLabel(o.category), (map.get(getCategoryLabel(o.category)) ?? 0) + 1));
     return Array.from(map.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
   }, [opportunities]);
 
   const reportTypes = useMemo(() => {
     const map = new Map<string, number>();
-    moderationReports.forEach((r) => map.set(r.targetType, (map.get(r.targetType) ?? 0) + 1));
+    moderationReports.forEach((r) => {
+      const label = moderationReportTargetLabel(r.targetType);
+      map.set(label, (map.get(label) ?? 0) + 1);
+    });
     return Array.from(map.entries());
   }, [moderationReports]);
 
@@ -2055,8 +2081,8 @@ export const AdminAnalyticsPage: React.FC = () => {
           <div className="mt-2 text-xs text-stone-500">{t('admin.analytics.cards.active')}: {activeUsers}</div>
         </div>
         <div className="rounded-[2rem] border border-stone-200 p-5 bg-white">
-          <div className="text-xs font-bold uppercase tracking-widest text-stone-500">{t('admin.analytics.cards.opportunities')}</div>
-          <div className={`mt-3 font-serif text-stone-900 tabular-nums ${presentationMode ? 'text-4xl' : 'text-3xl'}`}>{opportunities.length}</div>
+          <div className="text-xs font-bold uppercase tracking-widest text-stone-500">{t('admin.analytics.cards.opportunitiesPeriod')}</div>
+          <div className={`mt-3 font-serif text-stone-900 tabular-nums ${presentationMode ? 'text-4xl' : 'text-3xl'}`}>{newOppsInRange}</div>
           <div className="mt-2 text-xs text-stone-500">{t('admin.analytics.cards.live')}: {liveOpps}</div>
         </div>
         <div className="rounded-[2rem] border border-stone-200 p-5 bg-white">

@@ -80,7 +80,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
               animate={{ opacity: 1, y: 4, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.98 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="absolute left-0 right-0 top-full z-50 mt-1 bg-white border border-stone-100 rounded-2xl shadow-2xl overflow-hidden"
+              className="absolute left-0 top-full z-50 mt-1 min-w-full w-max max-w-[min(20rem,calc(100vw-2rem))] bg-white border border-stone-100 rounded-2xl shadow-2xl overflow-hidden"
               role="listbox"
             >
               <div className="max-h-60 overflow-y-auto custom-scrollbar py-2">
@@ -93,7 +93,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
                       setIsOpen(false);
                     }}
                     className={cn(
-                      'w-full text-left px-6 py-3 text-sm transition-colors flex items-center justify-between group',
+                      'w-full text-left px-6 py-3 text-sm transition-colors flex items-center justify-between gap-3 group whitespace-nowrap',
                       value === option.value
                         ? 'bg-stone-50 text-stone-900 font-bold'
                         : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900'
@@ -101,7 +101,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
                     role="option"
                     aria-selected={value === option.value}
                   >
-                    {option.label}
+                    <span className="min-w-0">{option.label}</span>
                     {value === option.value && <div className="w-2 h-2 rounded-full bg-amber-500" />}
                   </button>
                 ))}

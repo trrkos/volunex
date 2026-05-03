@@ -16,6 +16,11 @@ import type { RealtimeActivity, RealtimeMetric, RealtimeSystemHealth } from '../
 const ConnectionBadge = ({ status }: { status: string }) => {
   const isLive = status === 'LIVE';
   const isDemo = status === 'СТЕНД';
+  const statusLabel = status === 'Reconnecting...'
+    ? 'Переподключение'
+    : status === 'Offline'
+      ? 'Офлайн'
+      : status;
   return (
     <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border border-stone-200 shadow-sm">
       <div className="relative flex h-3 w-3">
@@ -28,7 +33,7 @@ const ConnectionBadge = ({ status }: { status: string }) => {
           }`}
         ></span>
       </div>
-      <span className="text-sm font-semibold text-stone-700">{status}</span>
+      <span className="text-sm font-semibold text-stone-700">{statusLabel}</span>
     </div>
   );
 };
@@ -47,7 +52,7 @@ const LastUpdatedCounter = ({ lastUpdated }: { lastUpdated: number }) => {
     <div className="flex items-center gap-2 text-stone-500 text-sm">
       <Clock size={14} />
       <span>
-        {lastUpdated === 0 ? 'Waiting for data...' : `Last updated ${seconds} seconds ago`}
+        {lastUpdated === 0 ? 'Ожидаем данные...' : `Обновлено ${seconds} сек. назад`}
       </span>
     </div>
   );
@@ -111,18 +116,18 @@ const SystemHealthCard = ({ health }: { health?: RealtimeSystemHealth | null }) 
     <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm h-full">
       <h3 className="text-lg font-semibold text-stone-900 mb-4 flex items-center gap-2">
         <Server size={20} className="text-stone-400" />
-        System Health
+        Состояние системы
       </h3>
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-stone-600 font-medium">
-            <Database size={16} /> Database Response
+            <Database size={16} /> Ответ базы данных
           </div>
           <span className={`font-semibold ${dbColor}`}>{health.dbResponseMs}ms</span>
         </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-stone-600 font-medium">
-            <Cpu size={16} /> ML Service
+            <Cpu size={16} /> ML-сервис
           </div>
           {health.mlServiceUp ? (
             <CheckCircle2 size={20} className="text-emerald-500" />
@@ -132,10 +137,10 @@ const SystemHealthCard = ({ health }: { health?: RealtimeSystemHealth | null }) 
         </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-stone-600 font-medium">
-            <Activity size={16} /> Redis Cache
+            <Activity size={16} /> Redis-кэш
           </div>
           <span className="text-sm font-semibold text-stone-700 bg-stone-100 px-2 py-1 rounded-md">
-            {health.redisConnected ? 'Connected' : 'Fallback (Memory)'}
+            {health.redisConnected ? 'Подключено' : 'Резервный режим'}
           </span>
         </div>
       </div>
@@ -163,21 +168,21 @@ const DEMO_REALTIME_HISTORY: RealtimeMetric[] = Array.from({ length: 12 }, (_, i
 const DEMO_REALTIME_FEED: RealtimeActivity[] = [
   {
     timestamp: DEMO_REALTIME_BASE + 11 * 30_000,
-    actorName: 'Anna Petrova',
+    actorName: 'Анна Петрова',
     type: 'new_application',
-    targetName: 'Food bank weekend shift',
+    targetName: 'Смена в городском пункте помощи',
   },
   {
     timestamp: DEMO_REALTIME_BASE + 10 * 30_000,
-    actorName: 'Sergey Ivanov',
+    actorName: 'Сергей Иванов',
     type: 'new_registration',
-    targetName: 'Volunteer onboarding',
+    targetName: 'Онбординг волонтёров',
   },
   {
     timestamp: DEMO_REALTIME_BASE + 9 * 30_000,
-    actorName: 'Maya Chen',
+    actorName: 'Майя Чернова',
     type: 'new_application',
-    targetName: 'Mentorship session',
+    targetName: 'Сессия наставничества',
   },
 ];
 
@@ -194,21 +199,26 @@ export const RealtimeAnalyticsPage = () => {
 
   const chartData = displayHistory.map((h) => ({
     time: new Date(h.timestamp).toLocaleTimeString([], { hour12: false }),
-    Registrations: h.newRegistrationsLastHour,
-    Applications: h.newApplicationsLastHour,
+    Регистрации: h.newRegistrationsLastHour,
+    Заявки: h.newApplicationsLastHour,
   }));
   const hasChartData = chartData.length > 0;
+  const activityActionLabel = (type: string) => {
+    if (type === 'new_application') return 'подал заявку';
+    if (type === 'new_registration') return 'зарегистрировался';
+    return 'совершил действие';
+  };
 
   return (
     <div className="space-y-6">
       {/* Row 1: Status */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-stone-900">Live Analytics</h2>
+          <h2 className="text-2xl font-bold text-stone-900">Живая аналитика</h2>
           <p className="mt-1 text-sm text-stone-500">
             {usingDemoRealtime
               ? 'Данные демонстрационного стенда используются для показа структуры модуля.'
-              : 'Метрики поступают из admin analytics socket.'}
+              : 'Метрики поступают из канала admin analytics.'}
           </p>
         </div>
         <div className="flex items-center gap-4">
@@ -219,22 +229,22 @@ export const RealtimeAnalyticsPage = () => {
 
       {/* Row 2: Metrics */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <LiveMetricCard title="Active Users" value={displayMetrics?.activeUsers ?? 0} />
-        <LiveMetricCard title="Online Organizers" value={displayMetrics?.onlineOrganizers ?? 0} />
-        <LiveMetricCard title="Registrations (1h)" value={displayMetrics?.newRegistrationsLastHour ?? 0} />
-        <LiveMetricCard title="Applications (1h)" value={displayMetrics?.newApplicationsLastHour ?? 0} />
+        <LiveMetricCard title="Активные пользователи" value={displayMetrics?.activeUsers ?? 0} />
+        <LiveMetricCard title="Организаторы онлайн" value={displayMetrics?.onlineOrganizers ?? 0} />
+        <LiveMetricCard title="Регистрации за час" value={displayMetrics?.newRegistrationsLastHour ?? 0} />
+        <LiveMetricCard title="Заявки за час" value={displayMetrics?.newApplicationsLastHour ?? 0} />
         <LiveMetricCard 
-          title="Pending Moderation" 
+          title="На модерации"
           value={displayMetrics?.pendingModeration ?? 0}
           redPulse={(displayMetrics?.pendingModeration ?? 0) > 10}
         />
-        <LiveMetricCard title="Active Chats" value={displayMetrics?.activeConversations ?? 0} />
+        <LiveMetricCard title="Активные чаты" value={displayMetrics?.activeConversations ?? 0} />
       </div>
 
       {/* Row 3: Charts & Health */}
       <div className="grid grid-cols-1 gap-6">
         <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm min-w-0 overflow-hidden">
-          <h3 className="text-lg font-semibold text-stone-900 mb-4">Activity (Last 5 Minutes)</h3>
+          <h3 className="text-lg font-semibold text-stone-900 mb-4">Активность за последние 5 минут</h3>
           {hasChartData ? (
             <div ref={activityChartRef} className="h-[440px] min-w-0 w-full">
               {activityChartWidth > 0 && (
@@ -257,17 +267,17 @@ export const RealtimeAnalyticsPage = () => {
                     contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                   />
                   <Legend verticalAlign="top" height={44} />
-                  <Line type="monotone" dataKey="Registrations" stroke="#6366F1" strokeWidth={3.5} dot={false} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="Applications" stroke="#10B981" strokeWidth={3.5} dot={false} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="Регистрации" stroke="#6366F1" strokeWidth={3.5} dot={false} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="Заявки" stroke="#10B981" strokeWidth={3.5} dot={false} isAnimationActive={false} />
                 </ComposedChart>
               )}
             </div>
           ) : (
             <div className="h-[440px] rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 flex flex-col items-center justify-center text-center px-6">
               <Activity size={28} className="text-stone-300" />
-              <div className="mt-3 text-sm font-semibold text-stone-700">Waiting for realtime activity</div>
+              <div className="mt-3 text-sm font-semibold text-stone-700">Ожидаем live-активность</div>
               <div className="mt-1 max-w-sm text-xs text-stone-500">
-                The chart will appear after the backend publishes live registration or application events.
+                График появится после live-событий регистрации или подачи заявки.
               </div>
             </div>
           )}
@@ -279,11 +289,11 @@ export const RealtimeAnalyticsPage = () => {
 
       {/* Row 4: Activity Feed */}
       <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm">
-        <h3 className="text-lg font-semibold text-stone-900 mb-4">Live Activity Feed</h3>
+        <h3 className="text-lg font-semibold text-stone-900 mb-4">Лента активности</h3>
         <div className="space-y-3">
           <AnimatePresence>
             {displayActivityFeed.length === 0 ? (
-              <div className="text-center text-stone-500 py-8">Waiting for activity...</div>
+              <div className="text-center text-stone-500 py-8">Ожидаем события...</div>
             ) : (
               displayActivityFeed.map((activity, index) => (
                 <motion.div
@@ -303,9 +313,9 @@ export const RealtimeAnalyticsPage = () => {
                   )}
                   <div className="flex-1">
                     <div className="text-sm font-medium text-stone-900">
-                      <span className="font-bold">{activity.actorName ?? 'Unknown user'}</span> triggered {activity.type.replace('new_', '')}
+                      <span className="font-bold">{activity.actorName ?? 'Неизвестный пользователь'}</span> {activityActionLabel(activity.type)}
                     </div>
-                    <div className="text-xs text-stone-500">Target: {activity.targetName ?? 'Unknown target'}</div>
+                    <div className="text-xs text-stone-500">Объект: {activity.targetName ?? 'Неизвестный объект'}</div>
                   </div>
                   <div className="text-xs text-stone-400 whitespace-nowrap">
                     {new Date(activity.timestamp).toLocaleTimeString()}

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../../store';
 
 /* ─── Types ─────────────────────────────────── */
@@ -204,6 +204,7 @@ const SendIcon: React.FC = () => (
 export const ChatAssistant: React.FC = () => {
   const { currentUser } = useAppStore();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [isOpen, setIsOpen] = useState(false);
   const [showPulse, setShowPulse] = useState(false);
@@ -217,6 +218,14 @@ export const ChatAssistant: React.FC = () => {
   const hasOpenedRef = useRef(false);
 
   const userId = currentUser?.id;
+  const isAdminSurface = location.pathname.startsWith('/admin') || location.pathname.startsWith('/moderation');
+
+  useEffect(() => {
+    if (isAdminSurface) {
+      setIsOpen(false);
+      setShowPulse(false);
+    }
+  }, [isAdminSurface]);
 
   useEffect(() => {
     if (userId) {
@@ -249,6 +258,7 @@ export const ChatAssistant: React.FC = () => {
   }, [isOpen]);
 
   useEffect(() => {
+    if (isAdminSurface) return;
     const handler = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.code === 'Space') {
         e.preventDefault();
@@ -266,7 +276,7 @@ export const ChatAssistant: React.FC = () => {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [isOpen]);
+  }, [isAdminSurface, isOpen]);
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -325,7 +335,7 @@ export const ChatAssistant: React.FC = () => {
     });
   };
 
-  if (!currentUser) return null;
+  if (!currentUser || isAdminSurface) return null;
 
   return (
     <>
