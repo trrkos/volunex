@@ -81,7 +81,7 @@ import type {
   ListProductEventsResult,
 } from './contracts';
 import type { Notification, Opportunity, User } from '../types';
-import { NOTIFICATIONS } from '../constants';
+import { NOTIFICATIONS, USERS } from '../constants';
 import { ApiError } from './errors';
 import {
   mockAddHourEntry,
@@ -193,6 +193,7 @@ export interface ApiClient {
   getAbComparison: (volunteerId?: string) => Promise<GetAbComparisonResult>;
 
   getMyBadges: () => Promise<GetMyBadgesResult>;
+  getUser: (userId: string) => Promise<User>;
   getUserBadges: (userId: string) => Promise<GetUserBadgesResult>;
   markBadgesSeen: () => Promise<{ ok: boolean }>;
   getNewBadgeCount: () => Promise<GetNewBadgeCountResult>;
@@ -462,6 +463,11 @@ function createMockClient(): ApiClient {
     listProductEvents: async (snapshot, currentUser, req) => mockListProductEvents(snapshot, currentUser, req),
     getAbComparison: async (volunteerId) => mockGetAbComparison(volunteerId),
     getMyBadges: async () => mockGetMyBadges(),
+    getUser: async (userId) => {
+      const user = USERS.find((u) => u.id === userId);
+      if (!user) throw new ApiError('User not found', 'NOT_FOUND', { status: 404 });
+      return user;
+    },
     getUserBadges: async (userId) => mockGetUserBadges(userId),
     markBadgesSeen: async () => mockMarkBadgesSeen(),
     getNewBadgeCount: async () => mockGetNewBadgeCount(),
@@ -823,6 +829,7 @@ function createHttpClient(): ApiClient {
     getAbComparison: async (volunteerId) =>
       restGet<GetAbComparisonResult>('/analytics/ab-comparison', volunteerId ? { volunteerId } : undefined),
     getMyBadges: async () => restGet<GetMyBadgesResult>('/badges/my'),
+    getUser: async (userId) => mapBackendUser(await restGet<User>(`/users/${userId}`)),
     getUserBadges: async (userId) => restGet<GetUserBadgesResult>(`/badges/user/${userId}`),
     markBadgesSeen: async () => restPost<{ ok: boolean }>('/badges/mark-seen', {}),
     getNewBadgeCount: async () => restGet<GetNewBadgeCountResult>('/badges/new-count'),

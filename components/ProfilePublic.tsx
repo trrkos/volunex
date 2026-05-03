@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { getApiClient } from '../api';
 import type { BadgeItem } from '../api';
-import { ApplicationStatus, ModerationTargetType, ReviewTargetType, UserRole } from '../types';
+import { ApplicationStatus, ModerationTargetType, ReviewTargetType, type User, UserRole } from '../types';
 import { ReportModal } from './ReportModal';
 import { PageContainer } from './ui/Layouts';
 import { Badge } from './ui/Badge';
@@ -18,8 +18,41 @@ export const ProfilePublicPage: React.FC = () => {
   const { users, opportunities, reviews, applications, currentUser } = useAppStore();
   const [reportOpen, setReportOpen] = useState(false);
   const [profileBadges, setProfileBadges] = useState<BadgeItem[]>([]);
+  const [fetchedProfile, setFetchedProfile] = useState<User | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileLoadFailed, setProfileLoadFailed] = useState(false);
 
-  const profile = useMemo(() => users.find(u => u.id === id), [users, id]);
+  const storeProfile = useMemo(() => users.find(u => u.id === id), [users, id]);
+  const profile = storeProfile ?? fetchedProfile;
+
+  useEffect(() => {
+    if (!id || storeProfile) {
+      setFetchedProfile(null);
+      setProfileLoading(false);
+      setProfileLoadFailed(false);
+      return;
+    }
+
+    let active = true;
+    setFetchedProfile(null);
+    setProfileLoading(true);
+    setProfileLoadFailed(false);
+    getApiClient()
+      .getUser(id)
+      .then((user) => {
+        if (active) setFetchedProfile(user);
+      })
+      .catch(() => {
+        if (active) setProfileLoadFailed(true);
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id, storeProfile]);
 
   useEffect(() => {
     if (profile?.role === UserRole.VOLUNTEER && profile.id) {
@@ -69,7 +102,24 @@ export const ProfilePublicPage: React.FC = () => {
     [initiatives],
   );
 
-  if (!profile) {
+  if (!profile && profileLoading) {
+    return (
+      <PageContainer>
+        <div className="max-w-3xl">
+          <Button variant="ghost" onClick={() => navigate(-1)} className="px-0 rounded-none text-stone-500 hover:text-stone-900">
+            <ArrowLeft size={16} />
+            {t('common.back')}
+          </Button>
+          <div className="mt-8 rounded-3xl border border-stone-200 bg-white p-8 shadow-sm">
+            <div className="h-7 w-56 rounded-full bg-stone-200 animate-pulse" />
+            <div className="mt-4 h-4 w-80 max-w-full rounded-full bg-stone-100 animate-pulse" />
+          </div>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  if (!profile || profileLoadFailed) {
     return (
       <PageContainer>
         <div className="max-w-3xl">
@@ -96,7 +146,7 @@ export const ProfilePublicPage: React.FC = () => {
 
         <div className="bg-white rounded-[3rem] border border-stone-200 shadow-xl shadow-stone-200/20 overflow-hidden">
           <div className="h-48 bg-stone-100 border-b border-stone-100 relative">
-            <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20"></div>
+            <div className="absolute inset-0 bg-stone-200/30" />
             <div className="absolute inset-0 bg-gradient-to-r from-stone-200/50 to-stone-100/50" />
           </div>
 
@@ -356,4 +406,3 @@ export const ProfilePublicPage: React.FC = () => {
     </PageContainer>
   );
 };
-
