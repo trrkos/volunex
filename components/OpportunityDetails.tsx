@@ -8,7 +8,7 @@ import { PageContainer } from './ui/Layouts';
 import { Button, EmptyState, SkeletonBox, SkeletonText, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 import type { ApiError } from '../api';
-import { ApplicationStatus, ModerationTargetType, ReviewTargetType, UserRole } from '../types';
+import { ApplicationStatus, ModerationTargetType, UserRole } from '../types';
 import type { Opportunity } from '../types';
 import { ReportModal } from './ReportModal';
 import { getVolunteerOpportunityMatch } from '../utils/matching';
@@ -56,7 +56,7 @@ export const OpportunityDetailsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { opportunities, currentUser, applications, applyToOpportunity, cancelApplication, reviews, loadOpportunity, loadOpportunitySentiment, isLoading } = useAppStore();
+  const { opportunities, currentUser, applications, applyToOpportunity, cancelApplication, loadOpportunity, loadOpportunitySentiment, isLoading } = useAppStore();
   const [reportOpen, setReportOpen] = useState(false);
   const [isLoadingOpportunity, setIsLoadingOpportunity] = useState(false);
   const [loadOpportunityError, setLoadOpportunityError] = useState<ApiError | null>(null);
@@ -110,18 +110,9 @@ export const OpportunityDetailsPage: React.FC = () => {
     });
   }, [id, opportunity, loadOpportunity]);
 
-  const organizerReviews = useMemo(() => {
-    if (!opportunity) return [];
-    return reviews.filter(
-      (r) => r.targetId === opportunity.organizerId && r.targetType === ReviewTargetType.ORGANIZATION
-    );
-  }, [opportunity, reviews]);
-
-  const organizerAvg = useMemo(() => {
-    if (!organizerReviews.length) return 0;
-    const sum = organizerReviews.reduce((acc, r) => acc + r.rating, 0);
-    return Math.round((sum / organizerReviews.length) * 10) / 10;
-  }, [organizerReviews]);
+  const organizerAvg = opportunity?.orgAvgRating ?? 0;
+  const organizerReviewCount = opportunity?.orgReviewCount ?? 0;
+  const organizerDisplayRating = organizerAvg > 0 ? organizerAvg.toFixed(1) : '0.0';
 
   const matchResult = useMemo(
     () => (currentUser && opportunity ? getVolunteerOpportunityMatch(currentUser, opportunity) : null),
@@ -295,11 +286,12 @@ export const OpportunityDetailsPage: React.FC = () => {
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <div className="text-2xl font-serif text-stone-900 dark:text-gray-100">{opportunity.organization}</div>
-                {organizerReviews.length > 0 && (
+                {organizerReviewCount > 0 && (
                   <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-gray-400">
+                    <span>Рейтинг организатора:</span>
                     {renderStars(Math.round(organizerAvg))}
-                    <span className="font-semibold text-stone-700 dark:text-gray-300 tabular-nums">{organizerAvg}</span>
-                    <span>({organizerReviews.length})</span>
+                    <span className="font-semibold text-stone-700 dark:text-gray-300 tabular-nums">{organizerDisplayRating}</span>
+                    <span>· {organizerReviewCount} отзывов</span>
                   </div>
                 )}
               </div>

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { getApiClient } from '../api';
 import type { BadgeItem } from '../api';
-import { ApplicationStatus, ModerationTargetType, ReviewTargetType, type User, UserRole } from '../types';
+import { ApplicationStatus, ModerationTargetType, ReviewTargetType, type Opportunity, type User, UserRole } from '../types';
 import { ReportModal } from './ReportModal';
 import { PageContainer } from './ui/Layouts';
 import { Badge } from './ui/Badge';
@@ -19,6 +19,7 @@ export const ProfilePublicPage: React.FC = () => {
   const [reportOpen, setReportOpen] = useState(false);
   const [profileBadges, setProfileBadges] = useState<BadgeItem[]>([]);
   const [fetchedProfile, setFetchedProfile] = useState<User | null>(null);
+  const [fetchedInitiatives, setFetchedInitiatives] = useState<Opportunity[]>([]);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
 
@@ -35,12 +36,26 @@ export const ProfilePublicPage: React.FC = () => {
 
     let active = true;
     setFetchedProfile(null);
+    setFetchedInitiatives([]);
     setProfileLoading(true);
     setProfileLoadFailed(false);
     getApiClient()
       .getUser(id)
       .then((user) => {
-        if (active) setFetchedProfile(user);
+        if (!active) return;
+        setFetchedProfile(user);
+        if (user.role === UserRole.ORGANIZER) {
+          const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+          const params = new URLSearchParams({ organizerId: user.id, limit: '100' });
+          fetch(`${baseUrl}/opportunities?${params.toString()}`, { credentials: 'include' })
+            .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+            .then((page: { items?: Opportunity[] }) => {
+              if (active) setFetchedInitiatives(page.items ?? []);
+            })
+            .catch(() => {
+              if (active) setFetchedInitiatives([]);
+            });
+        }
       })
       .catch(() => {
         if (active) setProfileLoadFailed(true);
@@ -79,8 +94,9 @@ export const ProfilePublicPage: React.FC = () => {
   const initiatives = useMemo(() => {
     if (!profile) return [];
     if (profile.role !== UserRole.ORGANIZER) return [];
-    return opportunities.filter(o => o.organizerId === profile.id);
-  }, [opportunities, profile]);
+    const owned = opportunities.filter(o => o.organizerId === profile.id);
+    return owned.length > 0 ? owned : fetchedInitiatives;
+  }, [fetchedInitiatives, opportunities, profile]);
 
   const orgOppIds = useMemo(() => new Set(initiatives.map((o) => o.id)), [initiatives]);
 
@@ -101,6 +117,41 @@ export const ProfilePublicPage: React.FC = () => {
     () => initiatives.some((o) => o.orgIsVerified),
     [initiatives],
   );
+
+  useEffect(() => {
+    setFetchedInitiatives([]);
+  }, [profile?.id]);
+
+  useEffect(() => {
+    if (!profile || profile.role !== UserRole.ORGANIZER || initiatives.length > 0) return;
+    let active = true;
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    const params = new URLSearchParams({ organizerId: profile.id, limit: '100' });
+    fetch(`${baseUrl}/opportunities?${params.toString()}`, { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((page: { items?: Opportunity[] }) => {
+        if (active) setFetchedInitiatives(page.items ?? []);
+      })
+      .catch(() => {
+        if (active) setFetchedInitiatives([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [initiatives.length, profile]);
+
+  const primaryOrganization = useMemo(() => {
+    if (!profile || profile.role !== UserRole.ORGANIZER) return null;
+    return initiatives.find((o) => o.organization) ?? null;
+  }, [initiatives, profile]);
+
+  const profileDisplayName = profile?.role === UserRole.ORGANIZER && primaryOrganization
+    ? primaryOrganization.organization
+    : profile?.name ?? '';
+  const displayReviewCount = primaryOrganization?.orgReviewCount ?? reviewItems.length;
+  const displayRating = primaryOrganization?.orgAvgRating ?? avgRating;
+  const displayRatingValue = displayRating ?? 0;
+  const hasOrganizerReviews = profile?.role === UserRole.ORGANIZER && displayReviewCount > 0 && displayRating != null;
 
   if (!profile && profileLoading) {
     return (
@@ -153,10 +204,15 @@ export const ProfilePublicPage: React.FC = () => {
           <div className="px-10 pb-12">
             <div className="relative -mt-20 mb-10 flex flex-col md:flex-row items-center md:items-end gap-8">
               <div className="w-40 h-40 rounded-[2rem] bg-stone-200 overflow-hidden shadow-xl">
-                <img src={profile.avatar} alt={profile.name} className="w-full h-full object-cover" />
+                <img src={profile.avatar} alt={profileDisplayName} className="w-full h-full object-cover" />
               </div>
               <div className="text-center md:text-left mb-2">
-                <h1 className="text-4xl md:text-5xl font-serif font-bold text-stone-900 tracking-tight">{profile.name}</h1>
+                <h1 className="text-4xl md:text-5xl font-serif font-bold text-stone-900 tracking-tight">{profileDisplayName}</h1>
+                {profile.role === UserRole.ORGANIZER && primaryOrganization && (
+                  <p className="mt-2 text-sm text-stone-500">
+                    Публичный профиль организатора · {initiatives.length} инициатив
+                  </p>
+                )}
                 <div className="mt-2 flex flex-wrap items-center gap-2 justify-center md:justify-start">
                   <span className="px-3 py-1.5 rounded-full bg-stone-100 text-stone-700 text-xs font-bold uppercase tracking-wider">
                     {profile.role === UserRole.ORGANIZER ? t('roles.organizer') : t('roles.volunteer')}
@@ -217,12 +273,12 @@ export const ProfilePublicPage: React.FC = () => {
                 </Button>
               </div>
               {reportOpen && (
-                <ReportModal
-                  targetType={ModerationTargetType.USER}
-                  targetId={profile.id}
-                  targetLabel={profile.name}
-                  onClose={() => setReportOpen(false)}
-                />
+                  <ReportModal
+                    targetType={ModerationTargetType.USER}
+                    targetId={profile.id}
+                    targetLabel={profileDisplayName}
+                    onClose={() => setReportOpen(false)}
+                  />
               )}
             </div>
 
@@ -351,46 +407,52 @@ export const ProfilePublicPage: React.FC = () => {
                 {profile.role === UserRole.ORGANIZER && (
                   <div className="bg-white border border-stone-200 rounded-2xl p-6">
                     <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-3">
-                      {t('profile.reviewsTitle')}
+                      Отзывы об организаторе
                     </div>
-                    {reviewItems.length ? (
+                    {hasOrganizerReviews ? (
                       <>
                         <div className="flex items-center justify-between">
-                          <div className="text-3xl font-serif text-stone-900 tabular-nums">{avgRating}</div>
+                          <div className="text-3xl font-serif text-stone-900 tabular-nums">{displayRatingValue.toFixed(1)}</div>
                           <div className="flex items-center gap-1">
                             {[1, 2, 3, 4, 5].map((v) => (
                               <Star
                                 key={v}
                                 size={16}
-                                className={v <= Math.round(avgRating) ? 'text-amber-500 fill-amber-500' : 'text-stone-300'}
+                                className={v <= Math.round(displayRatingValue) ? 'text-amber-500 fill-amber-500' : 'text-stone-300'}
                               />
                             ))}
                           </div>
                         </div>
                         <div className="mt-2 text-xs text-stone-500">
-                          {t('profile.reviewsCount', { count: reviewItems.length })}
+                          {t('profile.reviewsCount', { count: displayReviewCount })}
                         </div>
-                        <div className="mt-4 space-y-3">
-                          {reviewItems.slice(0, 3).map((r) => (
-                            <div key={r.id} className="bg-stone-50 border border-stone-100 rounded-xl p-3">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-0.5">
-                                  {[1, 2, 3, 4, 5].map((v) => (
-                                    <Star
-                                      key={v}
-                                      size={12}
-                                      className={v <= r.rating ? 'text-amber-500 fill-amber-500' : 'text-stone-300'}
-                                    />
-                                  ))}
+                        {reviewItems.length ? (
+                          <div className="mt-4 space-y-3">
+                            {reviewItems.slice(0, 3).map((r) => (
+                              <div key={r.id} className="bg-stone-50 border border-stone-100 rounded-xl p-3">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-0.5">
+                                    {[1, 2, 3, 4, 5].map((v) => (
+                                      <Star
+                                        key={v}
+                                        size={12}
+                                        className={v <= r.rating ? 'text-amber-500 fill-amber-500' : 'text-stone-300'}
+                                      />
+                                    ))}
+                                  </div>
+                                  <div className="text-[10px] text-stone-400 uppercase tracking-widest">
+                                    {new Date(r.createdAt).toLocaleDateString()}
+                                  </div>
                                 </div>
-                                <div className="text-[10px] text-stone-400 uppercase tracking-widest">
-                                  {new Date(r.createdAt).toLocaleDateString()}
-                                </div>
+                                {r.text && <div className="mt-2 text-xs text-stone-600">{r.text}</div>}
                               </div>
-                              {r.text && <div className="mt-2 text-xs text-stone-600">{r.text}</div>}
-                            </div>
-                          ))}
-                        </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="mt-4 text-sm text-stone-500">
+                            Отзывы учтены в рейтинге организатора и связаны с завершёнными инициативами.
+                          </div>
+                        )}
                       </>
                     ) : (
                       <div className="text-sm text-stone-500">{t('profile.reviewsEmpty')}</div>

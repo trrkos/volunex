@@ -59,11 +59,11 @@ const SEED_USERS: {
   {
     email: 'organizer@volunex.local',
     password: 'VolunexOrg2026!',
-    name: 'Test Organizer',
+    name: 'Добрый город',
     role: UserRole.ORGANIZER,
     city: 'Москва',
-    skills: ['координация', 'управление проектами', 'работа с волонтёрами'],
-    bio: 'Демо-организатор VOLUNEX для локальной проверки.',
+    skills: ['координация', 'городские проекты', 'работа с волонтёрами'],
+    bio: 'Публичный демо-профиль организации «Добрый город»: городские, экологические и образовательные инициативы.',
     settings: DEMO_ONBOARDING_SETTINGS,
   },
   {
@@ -80,8 +80,46 @@ const SEED_USERS: {
 
 const SALT_ROUNDS = 12;
 const SEED_VOL_PASSWORD = 'Seed2026Volunteer!';
+const SEED_ORG_PASSWORD = 'VolunexOrg2026!';
 
-/** 10 волонтёров: целевые часы для лидерборда (разброс 5–120) */
+const SEED_ORGANIZERS: {
+  email: string;
+  name: string;
+  city: string;
+  skills: string[];
+  bio: string;
+}[] = [
+  {
+    email: 'rkk.organizer@dobro.local',
+    name: 'Российский Красный Крест',
+    city: 'Москва',
+    skills: ['здоровье', 'донорство', 'первая помощь'],
+    bio: 'Демо-профиль Российского Красного Креста: донорские, медицинские и обучающие инициативы.',
+  },
+  {
+    email: 'victory.organizer@dobro.local',
+    name: 'Волонтёры Победы',
+    city: 'Москва',
+    skills: ['события', 'история', 'городские команды'],
+    bio: 'Демо-профиль движения «Волонтёры Победы»: городские события, культура и работа с командами.',
+  },
+  {
+    email: 'animals.organizer@dobro.local',
+    name: 'Фонд помощи животным',
+    city: 'Казань',
+    skills: ['животные', 'приюты', 'забота'],
+    bio: 'Демо-профиль фонда помощи животным: приюты, уход, выгул и адаптация питомцев.',
+  },
+  {
+    email: 'teplo.organizer@dobro.local',
+    name: 'Тепло рядом',
+    city: 'Екатеринбург',
+    skills: ['социальная помощь', 'пожилые', 'документы НКО'],
+    bio: 'Демо-профиль городской помощи «Тепло рядом»: поддержка пожилых, семей и небольших НКО.',
+  },
+];
+
+/** 21 волонтёр: целевые часы для лидерборда и demo-flow (разброс 5–120) */
 const SEED_VOLUNTEERS: {
   email: string;
   name: string;
@@ -99,6 +137,17 @@ const SEED_VOLUNTEERS: {
   { email: 'vol.seed8@dobro.local', name: 'Павел Новиков', city: 'Казань', skills: ['IT', 'верстка', 'тестирование'], targetHours: 18 },
   { email: 'vol.seed9@dobro.local', name: 'Татьяна Романова', city: 'Екатеринбург', skills: ['педагогика', 'логопедия'], targetHours: 12 },
   { email: 'vol.seed10@dobro.local', name: 'Николай Смирнов', city: 'Новосибирск', skills: ['экология', 'фотография'], targetHours: 5 },
+  { email: 'vol.seed11@dobro.local', name: 'Вера Алексеева', city: 'Москва', skills: ['пожилые', 'сопровождение', 'эмпатия'], targetHours: 42 },
+  { email: 'vol.seed12@dobro.local', name: 'Руслан Ганиев', city: 'Казань', skills: ['животные', 'логистика', 'фото'], targetHours: 36 },
+  { email: 'vol.seed13@dobro.local', name: 'Ксения Белова', city: 'Санкт-Петербург', skills: ['дети', 'образование', 'наставничество'], targetHours: 54 },
+  { email: 'vol.seed14@dobro.local', name: 'Артём Захаров', city: 'Москва', skills: ['IT', 'документы', 'аналитика'], targetHours: 27 },
+  { email: 'vol.seed15@dobro.local', name: 'Лилия Сафарова', city: 'Казань', skills: ['медицина', 'регистрация', 'первая помощь'], targetHours: 63 },
+  { email: 'vol.seed16@dobro.local', name: 'Георгий Орлов', city: 'Екатеринбург', skills: ['склад', 'логистика', 'социальная помощь'], targetHours: 21 },
+  { email: 'vol.seed17@dobro.local', name: 'Алина Зайцева', city: 'Новосибирск', skills: ['экология', 'природа', 'карты'], targetHours: 16 },
+  { email: 'vol.seed18@dobro.local', name: 'Михаил Карпов', city: 'Москва', skills: ['спорт', 'координация', 'регистрация'], targetHours: 31 },
+  { email: 'vol.seed19@dobro.local', name: 'Дарья Мельникова', city: 'Санкт-Петербург', skills: ['культура', 'архив', 'тексты'], targetHours: 24 },
+  { email: 'vol.seed20@dobro.local', name: 'Степан Никитин', city: 'Москва', skills: ['наставничество', 'подростки', 'проекты'], targetHours: 19 },
+  { email: 'vol.seed21@dobro.local', name: 'Юлия Осипова', city: 'Екатеринбург', skills: ['НКО', 'дизайн', 'презентации'], targetHours: 9 },
 ];
 
 /** Топ-3: id бейджей из таблицы BADGES ниже */
@@ -108,13 +157,14 @@ const TOP3_BADGES: [number, string[]][] = [
   [2, ['hours_50', 'categories_3']],
 ];
 
-const ORGANIZATIONS: { id: string; name: string; address: string; contactEmail: string; contactPhone?: string }[] = [
+const ORGANIZATIONS: { id: string; name: string; address: string; contactEmail: string; contactPhone?: string; ownerEmail: string }[] = [
   {
-    id: 'seed-org-podari',
-    name: 'Фонд «Подари жизнь»',
-    address: 'Москва, ул. Рочдельская, 15',
-    contactEmail: 'info@podari-zhizn.ru',
+    id: 'seed-org-rkk',
+    name: 'Российский Красный Крест',
+    address: 'Москва, Никитский бульвар, 9',
+    contactEmail: 'volunteer@redcross.ru',
     contactPhone: '+7 (495) 000-00-01',
+    ownerEmail: 'rkk.organizer@dobro.local',
   },
   {
     id: 'seed-org-pobedy',
@@ -122,58 +172,48 @@ const ORGANIZATIONS: { id: string; name: string; address: string; contactEmail: 
     address: 'Москва, Поклонная гора',
     contactEmail: 'volunteer@victorymuseum.ru',
     contactPhone: '+7 (495) 000-00-02',
+    ownerEmail: 'victory.organizer@dobro.local',
   },
   {
     id: 'seed-org-dobry-gorod',
     name: 'Добрый город',
     address: 'Санкт-Петербург, Невский пр., 28',
     contactEmail: 'hello@dobrygorod.ru',
+    ownerEmail: 'organizer@volunex.local',
   },
   {
-    id: 'seed-org-rkk',
-    name: 'Российский Красный Крест',
-    address: 'Москва, Никитский бульвар, 9',
-    contactEmail: 'volunteer@redcross.ru',
-    contactPhone: '+7 (495) 000-00-04',
+    id: 'seed-org-teplo',
+    name: 'Тепло рядом',
+    address: 'Екатеринбург, ул. Малышева, 44',
+    contactEmail: 'hello@teploryadom.ru',
+    contactPhone: '+7 (343) 000-00-04',
+    ownerEmail: 'teplo.organizer@dobro.local',
   },
   {
     id: 'seed-org-animals',
     name: 'Фонд помощи животным',
     address: 'Казань, ул. Баумана, 1',
     contactEmail: 'help@animals-fund.ru',
-  },
-  {
-    id: 'seed-org-silver-age',
-    name: 'Центр «Серебряный возраст»',
-    address: 'Екатеринбург, ул. Малышева, 44',
-    contactEmail: 'hello@silver-age.ru',
-    contactPhone: '+7 (343) 000-00-06',
-  },
-  {
-    id: 'seed-org-open-school',
-    name: 'Открытая школа',
-    address: 'Новосибирск, Красный проспект, 21',
-    contactEmail: 'team@open-school.ru',
-  },
-  {
-    id: 'seed-org-culture-bridge',
-    name: 'Культурный мост',
-    address: 'Санкт-Петербург, наб. Фонтанки, 12',
-    contactEmail: 'volunteers@culture-bridge.ru',
-  },
-  {
-    id: 'seed-org-digital-help',
-    name: 'Digital Help НКО',
-    address: 'Москва, Берсеневская наб., 6',
-    contactEmail: 'projects@digitalhelp.ru',
-  },
-  {
-    id: 'seed-org-sport-city',
-    name: 'Спорт рядом',
-    address: 'Казань, Кремлёвская наб., 5',
-    contactEmail: 'start@sport-city.ru',
+    ownerEmail: 'animals.organizer@dobro.local',
   },
 ];
+
+const ORG_INDEX_MAP: Record<number, number> = {
+  0: 0,
+  1: 1,
+  2: 2,
+  3: 3,
+  4: 4,
+  5: 3,
+  6: 2,
+  7: 1,
+  8: 3,
+  9: 1,
+};
+
+function organizationForSeedIndex(orgIndex: number) {
+  return ORGANIZATIONS[ORG_INDEX_MAP[orgIndex] ?? orgIndex] ?? ORGANIZATIONS[2];
+}
 
 type OppSeed = {
   id: string;
@@ -397,7 +437,7 @@ const CORE_OPPORTUNITIES: OppSeed[] = [
   {
     id: 'seed-opp-014',
     title: 'Школа волонтёров Красного Креста',
-    orgIndex: 3,
+    orgIndex: 0,
     location: 'Екатеринбург, учебный класс',
     cityIdx: 3,
     date: '2026-05-24',
@@ -453,7 +493,7 @@ const CORE_OPPORTUNITIES: OppSeed[] = [
   {
     id: 'seed-opp-018',
     title: 'Помощь в мобильном пункте вакцинации',
-    orgIndex: 3,
+    orgIndex: 0,
     location: 'Казань, ТЦ (уточняется)',
     cityIdx: 2,
     date: '2026-06-12',
@@ -514,7 +554,7 @@ const ENRICHED_OPPORTUNITIES: OppSeed[] = [
   {
     id: 'seed-opp-022',
     title: 'День донора в университетском кампусе',
-    orgIndex: 3,
+    orgIndex: 0,
     location: 'Санкт-Петербург, кампус Политеха',
     cityIdx: 1,
     date: '2026-05-21',
@@ -866,6 +906,17 @@ const COMPLETED_OPP_INDICES_BY_VOL: number[][] = [
   [5, 6, 8],
   [2, 3, 9],
   [0, 8],
+  [3, 6, 9],
+  [2, 5, 7],
+  [1, 8, 9],
+  [0, 6],
+  [4, 5],
+  [3, 9],
+  [0, 7],
+  [5, 8],
+  [1, 6],
+  [8, 9],
+  [6, 7],
 ];
 
 /** Отзывы: для возможности pastOppIndex — тексты и sentiment (3 волонтёра-автора по индексам) */
@@ -1077,9 +1128,44 @@ async function main(): Promise<void> {
     return;
   }
 
+  const organizerUsersByEmail = new Map<string, NonNullable<typeof organizer>>();
+  organizerUsersByEmail.set(organizer.email, organizer);
+  for (const seedOrganizer of SEED_ORGANIZERS) {
+    const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(seedOrganizer.name.replace(/\s+/, '+'))}&background=0f766e&color=ffffff&size=128`;
+    const passwordHash = await bcrypt.hash(SEED_ORG_PASSWORD, SALT_ROUNDS);
+    const user = await prisma.user.upsert({
+      where: { email: seedOrganizer.email },
+      create: {
+        email: seedOrganizer.email,
+        passwordHash,
+        name: seedOrganizer.name,
+        role: UserRole.ORGANIZER,
+        status: UserStatus.ACTIVE,
+        avatar: avatarUrl,
+        city: seedOrganizer.city,
+        skills: seedOrganizer.skills,
+        bio: seedOrganizer.bio,
+        settings: DEMO_ONBOARDING_SETTINGS,
+      },
+      update: {
+        name: seedOrganizer.name,
+        role: UserRole.ORGANIZER,
+        status: UserStatus.ACTIVE,
+        avatar: avatarUrl,
+        city: seedOrganizer.city,
+        skills: seedOrganizer.skills,
+        bio: seedOrganizer.bio,
+        settings: DEMO_ONBOARDING_SETTINGS,
+      },
+    });
+    organizerUsersByEmail.set(user.email, user);
+  }
+  console.log(`Upserted ${organizerUsersByEmail.size} demo organizer profiles`);
+
   const imageUrls = Array.from({ length: OPPORTUNITIES.length }, (_, i) => `https://picsum.photos/seed/dobro${i}/800/500`);
 
   for (const org of ORGANIZATIONS) {
+    const owner = organizerUsersByEmail.get(org.ownerEmail) ?? organizer;
     await prisma.organization.upsert({
       where: { id: org.id },
       create: {
@@ -1098,10 +1184,10 @@ async function main(): Promise<void> {
       },
     });
     await prisma.orgMember.upsert({
-      where: { organizationId_userId: { organizationId: org.id, userId: organizer.id } },
+      where: { organizationId_userId: { organizationId: org.id, userId: owner.id } },
       create: {
         organizationId: org.id,
-        userId: organizer.id,
+        userId: owner.id,
         role: OrgMemberRole.OWNER,
         addedAt: new Date(),
       },
@@ -1143,7 +1229,8 @@ async function main(): Promise<void> {
 
   for (let i = 0; i < OPPORTUNITIES.length; i++) {
     const o = OPPORTUNITIES[i];
-    const org = ORGANIZATIONS[o.orgIndex];
+    const org = organizationForSeedIndex(o.orgIndex);
+    const owner = organizerUsersByEmail.get(org.ownerEmail) ?? organizer;
     const filled = o.spotsFilled ?? (o.isPast ? Math.min(o.spotsTotal, 12 + (i % 5) * 2) : Math.min(o.spotsTotal, 3 + (i % 4)));
     const isRemote = o.type === OpportunityType.Remote && o.location === 'Удалённо';
     const coords = isRemote ? null : oppCoords(o.cityIdx, i - 10);
@@ -1152,7 +1239,7 @@ async function main(): Promise<void> {
       create: {
         id: o.id,
         title: o.title,
-        organizerId: organizer.id,
+        organizerId: owner.id,
         organizationId: org.id,
         organizationName: org.name,
         location: o.location,
@@ -1174,6 +1261,7 @@ async function main(): Promise<void> {
       },
       update: {
         title: o.title,
+        organizerId: owner.id,
         organizationId: org.id,
         organizationName: org.name,
         location: o.location,
@@ -1206,7 +1294,10 @@ async function main(): Promise<void> {
 
     for (let j = 0; j < oppIndices.length; j++) {
       const oppIdx = oppIndices[j];
-      const oppId = OPPORTUNITIES[oppIdx].id;
+      const completedOpportunity = OPPORTUNITIES[oppIdx];
+      const oppId = completedOpportunity.id;
+      const completedOrg = organizationForSeedIndex(completedOpportunity.orgIndex);
+      const completedOwner = organizerUsersByEmail.get(completedOrg.ownerEmail) ?? organizer;
       const hrs = hoursParts[j] ?? targetH / oppIndices.length;
 
       await prisma.application.upsert({
@@ -1228,9 +1319,9 @@ async function main(): Promise<void> {
           id: heId,
           volunteerId: vol.id,
           opportunityId: oppId,
-          opportunityTitle: OPPORTUNITIES[oppIdx].title,
-          organizerId: organizer.id,
-          date: new Date(OPPORTUNITIES[oppIdx].date),
+          opportunityTitle: completedOpportunity.title,
+          organizerId: completedOwner.id,
+          date: new Date(completedOpportunity.date),
           hours: new Prisma.Decimal(hrs.toFixed(2)),
           note: 'Подтверждено организатором (seed).',
           status: HourEntryStatus.VERIFIED,
@@ -1238,6 +1329,7 @@ async function main(): Promise<void> {
           updatedAt: new Date(),
         },
         update: {
+          organizerId: completedOwner.id,
           hours: new Prisma.Decimal(hrs.toFixed(2)),
           status: HourEntryStatus.VERIFIED,
         },
@@ -1551,7 +1643,7 @@ async function main(): Promise<void> {
       where: { id: s.id },
       create: {
         id: s.id,
-        organizationId: ORGANIZATIONS[s.orgIdx].id,
+        organizationId: organizationForSeedIndex(s.orgIdx).id,
         authorId: volunteerUsers[s.authorIdx].id,
         title: s.title,
         content: s.content,
@@ -1560,7 +1652,7 @@ async function main(): Promise<void> {
         images: [],
         isPublished: true,
       },
-      update: { title: s.title, content: s.content },
+      update: { title: s.title, content: s.content, organizationId: organizationForSeedIndex(s.orgIdx).id },
     });
   }
   console.log(`Seeded ${SEED_STORIES.length} stories`);
@@ -1610,7 +1702,7 @@ async function main(): Promise<void> {
     { orgIdx: 2, skillName: 'Графический дизайн', description: 'Дизайн плакатов для экоакции', hoursNeeded: 10 },
   ];
   for (const sr of SKILL_REQUESTS) {
-    const orgId = ORGANIZATIONS[sr.orgIdx].id;
+    const orgId = organizationForSeedIndex(sr.orgIdx).id;
     const existing = await prisma.skillRequest.findFirst({ where: { orgId, skillName: sr.skillName } });
     if (!existing) {
       await prisma.skillRequest.create({
@@ -1621,7 +1713,7 @@ async function main(): Promise<void> {
   console.log('Seeded skill offers and requests');
 
   console.log('');
-  console.log('Demo data: 5 orgs, 20 opportunities (with geo), 10 volunteers, hours, reviews, badges, 5 challenges, 3 stories, 3 DNA, skills — OK');
+  console.log(`Demo data: ${ORGANIZATIONS.length} orgs, ${OPPORTUNITIES.length} opportunities, ${SEED_VOLUNTEERS.length} volunteers, hours, reviews, badges, 5 challenges, stories, DNA, skills — OK`);
 }
 
 main()
