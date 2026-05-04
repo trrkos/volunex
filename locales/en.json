@@ -1206,8 +1206,8 @@
         "inbox": "Inbox",
         "interview": "Interview",
         "team": "In team",
-        "addManual": "Add manually",
-        "addManualToast": "Manual add (demo).",
+        "addManual": "Open applicants",
+        "addManualToast": "Opening applicants.",
         "showMore": "Show more",
         "showingCount": "Showing {{visible}} of {{total}}"
       },
@@ -1675,12 +1675,12 @@
   },
   "orgTeam": {
     "title": "Organization team",
-    "subtitle": "No shared logins: email invites, roles, and audit. Add staff safely and control access.",
+    "subtitle": "Core staff joins by email invite; assign application owners in Messages and the org inbox.",
     "accessDenied": "This section is available only for organizers.",
 
     "membersKicker": "Core team",
     "membersTitle": "Members",
-    "membersHint": "Each staff member signs in with their own account — safer and gives a clear audit trail.",
+    "membersHint": "These are organization staff with workspace access. Volunteers for initiatives stay in applicants and messages.",
     "unknownUser": "User",
     "you": "You",
     "privateProfile": "Private profile",

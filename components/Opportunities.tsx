@@ -2,12 +2,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Filter, MapPin, ArrowRight, Search, Sparkles, SlidersHorizontal, Star } from 'lucide-react';
+import { Filter, MapPin, ArrowRight, Search, Sparkles, Star } from 'lucide-react';
 import { ApplicationStatus, Opportunity, OpportunityType, UserRole } from '../types';
 import { PageContainer } from './ui/Layouts';
 import { useAppStore } from '../store';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, IconButton, Input, SelectField, SkeletonBox, SkeletonCard, toast } from './ui';
+import { Button, EmptyState, Input, SelectField, SkeletonBox, SkeletonCard, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import type { ApiError } from '../api';
@@ -441,17 +441,6 @@ export const OpportunitiesPage: React.FC = () => {
                                         </Button>
                                     ))}
                             </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                            <IconButton
-                                aria-label={t('common.filters')}
-                                variant="secondary"
-                                className="p-2.5 rounded-xl text-stone-500 hover:text-stone-900 hover:border-stone-400"
-                                onClick={() => setParams({ cat: 'all', q: '', sort: 'relevance' })}
-                            >
-                                <SlidersHorizontal size={20} />
-                            </IconButton>
                         </div>
                     </div>
 

@@ -1,8 +1,8 @@
 /* eslint-disable react-hooks/exhaustive-deps -- see LINT-WARNINGS.md */
-import React, { useMemo, useState, useEffect, useRef } from 'react';
+import React, { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { useAppStore } from '../store';
 import { UserRole, Conversation, Message, ApplicationStatus, Attachment, OrgMemberRole, OrgConversationState } from '../types';
-import { Send, CheckCircle, XCircle, Search, ChevronLeft, MoreHorizontal, MessageCircle, Paperclip, Smile, FileText, Image, Loader2, X, AlertTriangle, Clock, Zap, UserCircle2 } from 'lucide-react';
+import { Send, CheckCircle, XCircle, Search, ChevronLeft, MessageCircle, Paperclip, Smile, FileText, Image, Loader2, X, AlertTriangle, Clock, Zap, UserCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, IconButton, Input, SelectField, SkeletonAvatar, SkeletonText, TextAreaField, toast } from './ui';
@@ -81,7 +81,7 @@ const ChatListItem: React.FC<{
             onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') onClick();
             }}
-            className={`w-full p-4 rounded-2xl flex items-center gap-4 transition-all text-left group border outline-none ${
+            className={`w-full p-4 rounded-2xl flex items-start gap-3 transition-all text-left group border outline-none ${
                 isActive 
                     ? 'bg-stone-50 dark:bg-gray-800 text-stone-700 border-stone-500/80 dark:border-gray-500 shadow-sm' 
                     : 'bg-stone-50/70 dark:bg-gray-800/70 border-stone-300/50 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-700 hover:border-stone-300/70 hover:shadow-sm text-stone-600'
@@ -93,17 +93,17 @@ const ChatListItem: React.FC<{
                     <div className="absolute top-0 right-0 w-3 h-3 bg-stone-400 rounded-full border-2 border-stone-50" />
                 )}
             </div>
-            <div className="min-w-0 flex-grow">
-                <div className="flex justify-between items-baseline mb-0.5">
-                    <span className={`font-serif font-medium truncate ${isActive ? 'text-stone-900 dark:text-gray-100' : 'text-stone-900 dark:text-gray-100'}`}>{displayName}</span>
-                    <span className={`text-[10px] ${isActive ? 'text-stone-400 dark:text-gray-500' : 'text-stone-400 dark:text-gray-500'}`}>
+            <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-start justify-between gap-3 mb-0.5">
+                    <span className={`min-w-0 flex-1 font-serif font-medium truncate leading-tight ${isActive ? 'text-stone-900 dark:text-gray-100' : 'text-stone-900 dark:text-gray-100'}`}>{displayName}</span>
+                    <span className={`shrink-0 text-right text-[10px] leading-tight tabular-nums ${isActive ? 'text-stone-400 dark:text-gray-500' : 'text-stone-400 dark:text-gray-500'}`}>
                         {formatMessageTimestamp(lastMsg?.timestamp)}
                     </span>
                 </div>
-                <div className={`text-xs truncate mb-1 ${isActive ? 'text-stone-900 dark:text-gray-100 font-medium' : 'text-stone-900 dark:text-gray-100 font-medium'}`}>
+                <div className={`text-xs line-clamp-2 break-words mb-1 ${isActive ? 'text-stone-900 dark:text-gray-100 font-medium' : 'text-stone-900 dark:text-gray-100 font-medium'}`}>
                     {conversation.opportunityTitle}
                 </div>
-                <p className={`text-xs truncate ${isActive ? 'text-stone-500 dark:text-gray-400' : 'text-stone-400 dark:text-gray-500'}`}>
+                <p className={`text-xs line-clamp-2 break-words ${isActive ? 'text-stone-500 dark:text-gray-400' : 'text-stone-400 dark:text-gray-500'}`}>
                     {preview}
                 </p>
                 {(badges?.sla || badges?.stateLabel) && (
@@ -142,27 +142,23 @@ const ChatListItem: React.FC<{
                         )}
                     </div>
                 )}
+                {action && (
+                    <div className="mt-3">
+                        <button
+                            type="button"
+                            className="inline-flex max-w-full items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-stone-700 transition-colors hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            disabled={action.disabled}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                action.onClick();
+                            }}
+                        >
+                            <Zap size={14} className="shrink-0 text-stone-500" />
+                            <span className="truncate">{action.label}</span>
+                        </button>
+                    </div>
+                )}
             </div>
-            {action && (
-                <div className="shrink-0">
-                    <button
-                        type="button"
-                        className={`px-3 py-2 rounded-xl text-[10px] font-bold uppercase tracking-widest border transition-colors ${
-                            isActive
-                                ? 'border-white/10 bg-white/5 text-stone-200 hover:bg-white/10'
-                                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
-                        }`}
-                        disabled={action.disabled}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            action.onClick();
-                        }}
-                    >
-                        <Zap size={14} className={`inline -mt-0.5 mr-2 ${isActive ? 'text-stone-400' : 'text-stone-500'}`} />
-                        {action.label}
-                    </button>
-                </div>
-            )}
         </div>
     );
 }
@@ -249,7 +245,7 @@ const _copyToClipboard = async (text: string) => {
 };
 
 export const MessagesPage = () => {
-    const { currentUser, conversations, users, listConversations, sendMessage, updateApplicationStatusInChat, markConversationAsRead, markAllConversationsRead, orgMembers, orgQuickReplies, orgAssignments, setConversationAssignment, orgConversationMetas, updateOrgConversationMeta } = useAppStore();
+    const { currentUser, conversations, users, listConversations, listMessages, sendMessage, updateApplicationStatusInChat, markConversationAsRead, markAllConversationsRead, orgMembers, orgQuickReplies, orgAssignments, setConversationAssignment, orgConversationMetas, updateOrgConversationMeta } = useAppStore();
     const location = useLocation();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
@@ -266,7 +262,6 @@ export const MessagesPage = () => {
     const scrollRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const menuRef = useRef<HTMLDivElement>(null);
     const emojiRef = useRef<HTMLDivElement>(null);
 
     const isVolunteer = currentUser?.role === UserRole.VOLUNTEER;
@@ -436,7 +431,7 @@ export const MessagesPage = () => {
 
     const unreadCount = useMemo(() => listItems.filter((c) => c.unread).length, [listItems]);
 
-    const activeConversation = accessibleConversations.find(c => c.id === activeId) ?? listItems.find((c) => c.id === activeId);
+    const activeConversation = listItems.find((c) => c.id === activeId) ?? accessibleConversations.find(c => c.id === activeId);
     const isUploading = pendingAttachments.some(a => a.status === 'uploading');
     const hasFailedUploads = pendingAttachments.some(a => a.status === 'failed');
 
@@ -470,23 +465,11 @@ export const MessagesPage = () => {
     const [noteDraft, setNoteDraft] = useState('');
     const [showOrgPanel, setShowOrgPanel] = useState(false);
     const [showTemplates, setShowTemplates] = useState(false);
-    const canAssignActive = isOrg && canOrgWrite && !activeAssignment?.assignedToUserId;
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
     useEffect(() => {
         setNoteDraft(activeMeta?.internalNote ?? '');
     }, [activeMeta?.id]);
-
-    useEffect(() => {
-        if (!isMenuOpen) return;
-        const onClick = (e: MouseEvent) => {
-            if (!menuRef.current || menuRef.current.contains(e.target as Node)) return;
-            setIsMenuOpen(false);
-        };
-        document.addEventListener('mousedown', onClick);
-        return () => document.removeEventListener('mousedown', onClick);
-    }, [isMenuOpen]);
 
     useEffect(() => {
         if (!showEmojiPicker) return;
@@ -529,6 +512,19 @@ export const MessagesPage = () => {
         else toast.success(t('messages.assignment.updated'));
     };
 
+    const mergeConversationMessages = useCallback((conversationId: string, messages: Message[]) => {
+        setListItems((prev) =>
+            prev.map((c) => (c.id === conversationId ? { ...c, messages, unread: false } : c))
+        );
+    }, []);
+
+    const refreshConversationMessages = useCallback(async (conversationId: string) => {
+        const res = await listMessages({ conversationId, page: { limit: 100, cursor: null } });
+        if ('error' in res) return;
+        mergeConversationMessages(conversationId, res.page.items);
+        markConversationAsRead(conversationId);
+    }, [listMessages, markConversationAsRead, mergeConversationMessages]);
+
     // Initial Load / Navigation Handling
     useEffect(() => {
         const queryId = searchParams.get('c');
@@ -552,12 +548,26 @@ export const MessagesPage = () => {
     // Mark as read when active
     useEffect(() => {
         if (activeId) {
-            markConversationAsRead(activeId);
+            void refreshConversationMessages(activeId);
         }
-    }, [activeId]);
+    }, [activeId, refreshConversationMessages]);
+
+    useEffect(() => {
+        if (!activeId) return undefined;
+        const id = window.setInterval(() => {
+            void refreshConversationMessages(activeId);
+        }, 5000);
+        const refreshOnFocus = () => {
+            void refreshConversationMessages(activeId);
+        };
+        window.addEventListener('focus', refreshOnFocus);
+        return () => {
+            window.clearInterval(id);
+            window.removeEventListener('focus', refreshOnFocus);
+        };
+    }, [activeId, refreshConversationMessages]);
     
     useEffect(() => {
-        setIsMenuOpen(false);
         setShowEmojiPicker(false);
     }, [activeId]);
 
@@ -597,9 +607,20 @@ export const MessagesPage = () => {
             .filter(a => a.status === 'ready')
             .map(({ status: _st, progress: _pr, error: _er, file: _fl, ...rest }) => rest);
 
-        await sendMessage(activeId, inputText.trim(), currentUser.id, toSend.length ? toSend : undefined);
+        const trimmed = inputText.trim();
+        const res = await sendMessage(activeId, trimmed, currentUser.id, toSend.length ? toSend : undefined);
+        if ('error' in res) {
+            toast.error(getApiErrorMessage(t, res.error));
+            return;
+        }
+        setListItems((prev) =>
+            prev.map((c) =>
+                c.id === activeId ? { ...c, messages: [...c.messages, res.message], unread: false } : c
+            )
+        );
         setInputText('');
         setPendingAttachments([]);
+        void refreshConversationMessages(activeId);
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -959,32 +980,6 @@ export const MessagesPage = () => {
                                                 <Zap size={14} className="text-stone-500" />
                                                 {t('messages.assignment.assignMe')}
                                             </button>
-                                        )}
-                                        {canAssignActive && (
-                                            <div className="relative" ref={menuRef}>
-                                                <IconButton
-                                                    aria-label={t('messages.menu.open')}
-                                                    variant="ghost"
-                                                    className="p-2 rounded-lg text-stone-300 hover:text-stone-600"
-                                                    onClick={() => setIsMenuOpen((prev) => !prev)}
-                                                >
-                                                    <MoreHorizontal size={20} />
-                                                </IconButton>
-                                                {isMenuOpen && activeConversation && (
-                                                    <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-stone-200 bg-white shadow-xl overflow-hidden z-30">
-                                                        <button
-                                                            type="button"
-                                                            className="w-full text-left px-4 py-3 text-sm text-stone-700 hover:bg-stone-50"
-                                                            onClick={() => {
-                                                                void handleAssign(currentUser?.id);
-                                                                setIsMenuOpen(false);
-                                                            }}
-                                                        >
-                                                            {t('messages.menu.assignMe')}
-                                                        </button>
-                                                    </div>
-                                                )}
-                                            </div>
                                         )}
                                         <IconButton
                                             aria-label={t('messages.menu.closeChat')}

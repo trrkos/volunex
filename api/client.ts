@@ -28,6 +28,9 @@ import type {
   RevokeOrgInviteResult,
   SendMessageRequest,
   SendMessageResult,
+  ListMessagesRequest,
+  ListMessagesResult,
+  MarkConversationReadResult,
   SetModerationStatusRequest,
   SetModerationStatusResult,
   SetOrgVerificationStatusRequest,
@@ -113,6 +116,8 @@ import {
   mockGetOpportunitySentiment,
   mockListApplications,
   mockListConversations,
+  mockListMessages,
+  mockMarkConversationRead,
   mockListAuditEvents,
   mockTrackEvent,
   mockListProductEvents,
@@ -136,6 +141,8 @@ export interface ApiClient {
   updateOpportunity: (snapshot: ApiSnapshot, currentUser: User | null, req: UpdateOpportunityRequest) => Promise<UpdateOpportunityResult>;
 
   sendMessage: (snapshot: ApiSnapshot, req: SendMessageRequest) => Promise<SendMessageResult>;
+  listMessages: (snapshot: ApiSnapshot, currentUser: User | null, req: ListMessagesRequest) => Promise<ListMessagesResult>;
+  markConversationRead: (snapshot: ApiSnapshot, currentUser: User | null, conversationId: string) => Promise<MarkConversationReadResult>;
   updateMe: (snapshot: ApiSnapshot, currentUser: User | null, patch: UpdateMeRequest) => Promise<UpdateMeResult>;
   requestPasswordReset: (req: RequestPasswordResetRequest) => Promise<RequestPasswordResetResult>;
   resetPassword: (req: ResetPasswordRequest) => Promise<ResetPasswordResult>;
@@ -423,6 +430,8 @@ function createMockClient(): ApiClient {
     createOpportunity: async (snapshot, currentUser, req) => mockCreateOpportunity(snapshot, currentUser, req),
     updateOpportunity: async (snapshot, currentUser, req) => mockUpdateOpportunity(snapshot, currentUser, req),
     sendMessage: async (snapshot, req) => mockSendMessage(snapshot, req),
+    listMessages: async (snapshot, currentUser, req) => mockListMessages(snapshot, currentUser, req),
+    markConversationRead: async (snapshot, currentUser, conversationId) => mockMarkConversationRead(snapshot, currentUser, conversationId),
     updateMe: async (snapshot, currentUser, patch) => mockUpdateMe(snapshot, currentUser, patch),
     requestPasswordReset: async (req) => mockRequestPasswordReset(req),
     resetPassword: async (req) => mockResetPassword(req),
@@ -702,6 +711,16 @@ function createHttpClient(): ApiClient {
     },
     sendMessage: async (_snapshot, req) =>
       restPost<SendMessageResult>(`/conversations/${req.conversationId}/messages`, { text: req.text, attachments: req.attachments }),
+    listMessages: async (_snapshot, _currentUser, req) => {
+      const params: Record<string, string | number | undefined | null> = {
+        limit: req.page?.limit ?? undefined,
+        cursor: req.page?.cursor ?? undefined,
+      };
+      const data = await restGet<{ items: ListMessagesResult['items']; nextCursor?: string | null }>(`/conversations/${req.conversationId}/messages`, params);
+      return { items: data.items, nextCursor: data.nextCursor ?? null };
+    },
+    markConversationRead: async (_snapshot, _currentUser, conversationId) =>
+      restPatch<MarkConversationReadResult>(`/conversations/${conversationId}/read`, {}),
     updateMe: async (_snapshot, _currentUser, patch) =>
       restPatch<UpdateMeResult>('/users/me', patch),
     requestPasswordReset: async (req) => authFetch<RequestPasswordResetResult>('/auth/request-password-reset', { email: req.email }),

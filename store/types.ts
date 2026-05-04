@@ -9,6 +9,7 @@ import type {
   Opportunity,
   ApplicationStatus,
   Conversation,
+  Message,
   Attachment,
   OrgVerificationRequest,
   OrgVerificationStatus,
@@ -33,6 +34,8 @@ import type { ApiError } from '../api';
 import type {
   ListConversationsRequest,
   ListConversationsResult,
+  ListMessagesRequest,
+  ListMessagesResult,
   ListApplicationsRequest,
   ListApplicationsResult,
   ListOpportunitiesRequest,
@@ -123,6 +126,7 @@ export interface AppState {
   createReview: (req: CreateReviewRequest) => Promise<{ ok: true; result: CreateReviewResult } | { ok: false; error: ApiError }>;
   loadOpportunitySentiment: (opportunityId: string) => Promise<{ ok: true; sentiment: OpportunitySentiment } | { ok: false; error: ApiError }>;
   listConversations: (req: ListConversationsRequest) => Promise<{ ok: true; page: ListConversationsResult } | { ok: false; error: ApiError }>;
+  listMessages: (req: ListMessagesRequest) => Promise<{ ok: true; page: ListMessagesResult } | { ok: false; error: ApiError }>;
   createOpportunity: (opp: Omit<Opportunity, 'id' | 'spotsFilled'> & { organizationId?: string }) => Promise<{ ok: true; opportunity: Opportunity } | { ok: false; error: ApiError }>;
   updateOpportunity: (
     id: string,
@@ -164,7 +168,7 @@ export interface AppState {
   generateCertificate: (periodLabel: string) => Promise<Certificate | null>;
 
   // Chat Actions
-  sendMessage: (conversationId: string, text: string, senderId: string, attachments?: Attachment[]) => Promise<void>;
+  sendMessage: (conversationId: string, text: string, senderId: string, attachments?: Attachment[]) => Promise<{ ok: true; message: Message } | { ok: false; error: ApiError }>;
   updateApplicationStatusInChat: (conversationId: string, status: ApplicationStatus) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
   markConversationAsRead: (conversationId: string) => void;
   markAllConversationsRead: () => void;

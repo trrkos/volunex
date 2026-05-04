@@ -616,18 +616,16 @@ function FormBuilder({ fields, onChange }: FormBuilderProps) {
                     className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest text-stone-400 mb-1.5">Тип поля</label>
-                  <select
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value as FormField['type'])}
-                    className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 bg-white"
-                  >
-                    {(Object.entries(FIELD_TYPE_LABELS) as [FormField['type'], string][]).map(([val, lbl]) => (
-                      <option key={val} value={val}>{lbl}</option>
-                    ))}
-                  </select>
-                </div>
+                <SelectField
+                  label="Тип поля"
+                  value={newType}
+                  onChange={(value) => setNewType(value as FormField['type'])}
+                  options={(Object.entries(FIELD_TYPE_LABELS) as [FormField['type'], string][])
+                    .map(([value, label]) => ({ value, label }))}
+                  buttonClassName="rounded-xl bg-white px-4 py-2.5 pr-10 pl-4 text-sm font-normal border-stone-200 text-stone-800 focus:ring-2 focus:ring-stone-900/10"
+                  menuClassName="rounded-xl"
+                  labelClassName="mb-1.5 ml-0 tracking-widest"
+                />
               </div>
 
               <div>

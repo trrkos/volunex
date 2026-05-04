@@ -71,6 +71,16 @@ export type SendMessageResult = {
   message: Message;
 };
 
+export type ListMessagesRequest = {
+  conversationId: Id;
+  page?: PageRequest;
+};
+export type ListMessagesResult = PageResult<Message>;
+
+export type MarkConversationReadResult = {
+  ok: boolean;
+};
+
 export type UpdateApplicationStatusRequest = {
   applicationId: Id;
   status: ApplicationStatus;

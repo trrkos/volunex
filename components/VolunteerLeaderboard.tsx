@@ -201,7 +201,9 @@ const CityFilterDropdown: React.FC<{
 export const VolunteerLeaderboardPage: React.FC = () => {
     const { t } = useTranslation();
     const { currentUser, users, applications, opportunities, listOpportunities, isLoading } = useAppStore();
-    const [activeTab, setActiveTab] = useState<'volunteers' | 'organizations'>('volunteers');
+    const [activeTab, setActiveTab] = useState<'volunteers' | 'organizations'>(
+        currentUser?.role === UserRole.ORGANIZER ? 'organizations' : 'volunteers'
+    );
     const [search, setSearch] = useState('');
     const [sortBy, setSortBy] = useState<'hours' | 'missions' | 'streak'>('hours');
     const [selectedCity, setSelectedCity] = useState<string>('all');
@@ -225,6 +227,10 @@ export const VolunteerLeaderboardPage: React.FC = () => {
             active = false;
         };
     }, [activeTab, listOpportunities]);
+
+    useEffect(() => {
+        if (currentUser?.role === UserRole.ORGANIZER) setActiveTab('organizations');
+    }, [currentUser?.role]);
 
     const localTopOrgs = useMemo(() => buildTopOrganizations(opportunities), [opportunities]);
     const topOrgs = useMemo(
@@ -293,21 +299,15 @@ export const VolunteerLeaderboardPage: React.FC = () => {
     }
 
     if (!currentUser) return null;
-    if (currentUser.role !== UserRole.VOLUNTEER) {
-        return (
-            <PageContainer>
-                <h1 className="text-3xl font-serif text-stone-900">{t('common.accessDenied')}</h1>
-            </PageContainer>
-        );
-    }
 
     const currentRow = rows.find((r) => r.isCurrentUser);
+    const backPath = currentUser.role === UserRole.VOLUNTEER ? '/app' : '/org';
 
     return (
         <PageContainer>
             <div className="mb-8">
                 <Link
-                    to="/app"
+                    to={backPath}
                     className="inline-flex items-center gap-2 text-sm font-medium text-stone-600 dark:text-gray-400 hover:text-stone-900 dark:hover:text-gray-100 mb-6 transition-colors"
                 >
                     <ArrowLeft size={18} /> {t('nav.dashboard')}

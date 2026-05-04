@@ -323,7 +323,7 @@ const App: React.FC = () => {
                   <Route
                     path="/app/leaderboard"
                     element={
-                      <RoleRoute allow={[UserRole.VOLUNTEER]}>
+                      <RoleRoute allow={[UserRole.VOLUNTEER, UserRole.ORGANIZER, UserRole.ADMIN, UserRole.MODERATOR]}>
                         <VolunteerLeaderboardPage />
                       </RoleRoute>
                     }

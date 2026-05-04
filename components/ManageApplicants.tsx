@@ -169,13 +169,19 @@ export const ManageApplicantsPage: React.FC = () => {
             />
           </div>
           <div className="w-full md:max-w-[720px] grid grid-cols-1 md:grid-cols-3 gap-3">
-            <Input
-              aria-label={t('orgApplicants.searchAria')}
-              icon={Search}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t('orgApplicants.searchPlaceholder')}
-            />
+            <div>
+              <label className="block text-xs font-bold uppercase text-stone-400 mb-2 ml-1">
+                {t('common.search')}
+              </label>
+              <Input
+                aria-label={t('orgApplicants.searchAria')}
+                icon={Search}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={t('orgApplicants.searchPlaceholder')}
+                className="h-[58px] rounded-2xl bg-white"
+              />
+            </div>
             <SelectField
               label={t('orgApplicants.methodFilter')}
               options={[t('orgApplicants.methodAll'), t('orgApplicants.methodOneClick'), t('orgApplicants.methodForm')]}

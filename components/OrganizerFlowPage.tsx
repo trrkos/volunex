@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAppStore } from '../store';
 import { PageContainer } from './ui/Layouts';
 import { Application, ApplicationMethod, ApplicationStatus, UserRole } from '../types';
-import { Button, Input, PillTabs, SelectField, toast } from './ui';
+import { Button, Input, SelectField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 import { getApplicantMatch } from '../utils/matching';
 
@@ -53,7 +53,7 @@ const ApplicantCard = ({ name, role, matchScore, matchReason, status, onProfileC
         <motion.div exit={{ opacity: 0, height: 0 }} className="bg-white p-5 rounded-[2rem] border border-stone-100 shadow-sm mb-4 cursor-pointer hover:shadow-xl hover:border-amber-200 transition-all group relative overflow-hidden">
             <div className="flex justify-between items-start mb-4">
                 <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-[1rem] bg-stone-100 overflow-hidden">
+                    <div className="h-12 w-12 shrink-0 rounded-full bg-stone-100 overflow-hidden">
                         <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`} alt="" className="w-full h-full object-cover" />
                     </div>
                     <div>
@@ -104,12 +104,13 @@ const ApplicantCard = ({ name, role, matchScore, matchReason, status, onProfileC
     );
 };
 
-const KanbanColumn = ({ title, count, children = null, color = "bg-stone-100", onAdd, showVisible, showTotal, onShowMore, emptyMessage }: {
+const KanbanColumn = ({ title, count, children = null, color = "bg-stone-100", onAdd, addLabel, showVisible, showTotal, onShowMore, emptyMessage }: {
     title: string;
     count: number;
     children?: React.ReactNode;
     color?: string;
-    onAdd: () => void;
+    onAdd?: () => void;
+    addLabel?: string;
     showVisible?: number;
     showTotal?: number;
     onShowMore?: () => void;
@@ -142,13 +143,15 @@ const KanbanColumn = ({ title, count, children = null, color = "bg-stone-100", o
                         {t('dashboard.org.kanban.showMore')} (+{Math.min(FLOW_PAGE_SIZE, showTotal - showVisible)})
                     </button>
                 )}
-                <button
-                    type="button"
-                    onClick={onAdd}
-                    className="w-full py-5 border-2 border-dashed border-stone-300/50 rounded-[2rem] text-stone-400 text-sm font-medium hover:border-stone-400 hover:text-stone-600 transition-colors flex items-center justify-center gap-2 mt-2 bg-white/30 backdrop-blur-sm"
-                >
-                    <Plus size={18} /> {t('dashboard.org.kanban.addManual')}
-                </button>
+                {onAdd && (
+                    <button
+                        type="button"
+                        onClick={onAdd}
+                        className="w-full py-5 border-2 border-dashed border-stone-300/50 rounded-[2rem] text-stone-400 text-sm font-medium hover:border-stone-400 hover:text-stone-600 transition-colors flex items-center justify-center gap-2 mt-2 bg-white/30 backdrop-blur-sm"
+                    >
+                        <Plus size={18} /> {addLabel ?? t('dashboard.org.kanban.addManual')}
+                    </button>
+                )}
             </div>
         </div>
     );
@@ -259,8 +262,9 @@ export const OrganizerFlowPage: React.FC = () => {
         navigate('/messages', { state: { applicationId } });
     };
 
-    const handleAddManual = () => {
-        toast.info(t('dashboard.org.kanban.addManualToast'));
+    const handleOpenApplicants = (initialTab: 'pending' | 'approved' | 'rejected' | 'waitlist' = 'pending') => {
+        if (!effectiveOppId) return;
+        navigate(`/org/opportunities/${effectiveOppId}/applicants`, { state: { initialTab } });
     };
 
     const selectedOpportunity = useMemo(() => opportunities.find(o => o.id === effectiveOppId), [opportunities, effectiveOppId]);
@@ -300,10 +304,11 @@ export const OrganizerFlowPage: React.FC = () => {
         );
     }
 
-    const projectTabs = myOpportunities.map(o => {
-        const counts = appCountsByOpp[o.id] ?? { pending: 0, approved: 0 };
-        const label = counts.pending > 0 ? `${o.title} (${counts.pending})` : o.title;
-        return { id: o.id, label };
+    const projectOptions = myOpportunities.map(o => {
+        const counts = appCountsByOpp[o.id] ?? { pending: 0, approved: 0, rejected: 0 };
+        const total = counts.pending + counts.approved + (counts.rejected ?? 0);
+        const label = total > 0 ? `${o.title} (${total})` : o.title;
+        return { value: o.id, label };
     });
 
     return (
@@ -321,15 +326,28 @@ export const OrganizerFlowPage: React.FC = () => {
                 <p className="mt-2 text-stone-600 font-light">{t('dashboard.org.flowSubtitle')}</p>
             </div>
 
-            <p className="text-sm font-medium text-stone-500 mb-3">{t('dashboard.org.flowPickProject')}</p>
-            <div className="mb-8 overflow-x-auto">
-                <PillTabs
-                    tabs={projectTabs}
-                    value={effectiveOppId ?? ''}
-                    onChange={(id) => setSelectedOppId(id)}
-                    layoutId="orgFlowProject"
-                    className="w-full max-w-full"
-                />
+            <div className="mb-8 rounded-[1.5rem] border border-stone-200 bg-white p-4 shadow-sm">
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                    <SelectField
+                        label={t('dashboard.org.flowPickProject')}
+                        ariaLabel={t('dashboard.org.flowPickProject')}
+                        options={projectOptions}
+                        value={effectiveOppId ?? ''}
+                        onChange={(id) => setSelectedOppId(id)}
+                        className="min-w-0"
+                        buttonClassName="min-h-[56px] rounded-2xl bg-stone-50 pr-12 text-base"
+                        menuClassName="w-full max-w-full rounded-2xl"
+                        optionClassName="whitespace-normal py-3 leading-snug"
+                    />
+                    <div className="flex flex-wrap gap-2 lg:justify-end">
+                        <span className="inline-flex items-center rounded-full bg-stone-100 px-3 py-2 text-xs font-bold uppercase tracking-wider text-stone-500">
+                            {t('dashboard.org.flowSummaryInbox', { count: incoming.length })}
+                        </span>
+                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
+                            {t('dashboard.org.flowSummaryTeam', { count: approved.length })}
+                        </span>
+                    </div>
+                </div>
             </div>
 
             {selectedOpportunity && (
@@ -409,7 +427,7 @@ export const OrganizerFlowPage: React.FC = () => {
                     </div>
 
                     <div className="flex gap-8 overflow-x-auto pb-12 -mx-4 px-4 scrollbar-thin">
-                        <KanbanColumn title={t('dashboard.org.kanban.inbox')} count={incomingFiltered.length} color="bg-stone-100" onAdd={handleAddManual} showVisible={visibleInbox} showTotal={incomingFiltered.length} onShowMore={() => setVisibleInbox(v => v + FLOW_PAGE_SIZE)} emptyMessage={t('dashboard.org.flowColumnEmpty')}>
+                        <KanbanColumn title={t('dashboard.org.kanban.inbox')} count={incomingFiltered.length} color="bg-stone-100" onAdd={() => handleOpenApplicants('pending')} showVisible={visibleInbox} showTotal={incomingFiltered.length} onShowMore={() => setVisibleInbox(v => v + FLOW_PAGE_SIZE)} emptyMessage={t('dashboard.org.flowColumnEmpty')}>
                             {incomingFiltered.slice(0, visibleInbox).map((app) => {
                                 const opp = opportunities.find(o => o.id === app.opportunityId);
                                 const volunteer = users.find(u => u.id === app.volunteerId) ?? null;
@@ -440,10 +458,10 @@ export const OrganizerFlowPage: React.FC = () => {
                                 );
                             })}
                         </KanbanColumn>
-                        <KanbanColumn title={t('dashboard.org.kanban.interview')} count={0} color="bg-amber-50/50" onAdd={handleAddManual} emptyMessage={t('dashboard.org.flowColumnEmpty')}>
+                        <KanbanColumn title={t('dashboard.org.kanban.interview')} count={0} color="bg-amber-50/50" onAdd={() => handleOpenApplicants('pending')} emptyMessage={t('dashboard.org.flowColumnEmpty')}>
                             {/* reserved for future */}
                         </KanbanColumn>
-                        <KanbanColumn title={t('dashboard.org.kanban.team')} count={approvedFiltered.length} color="bg-emerald-50/50" onAdd={handleAddManual} showVisible={visibleTeam} showTotal={approvedFiltered.length} onShowMore={() => setVisibleTeam(v => v + FLOW_PAGE_SIZE)} emptyMessage={t('dashboard.org.flowColumnEmpty')}>
+                        <KanbanColumn title={t('dashboard.org.kanban.team')} count={approvedFiltered.length} color="bg-emerald-50/50" onAdd={() => handleOpenApplicants('approved')} showVisible={visibleTeam} showTotal={approvedFiltered.length} onShowMore={() => setVisibleTeam(v => v + FLOW_PAGE_SIZE)} emptyMessage={t('dashboard.org.flowColumnEmpty')}>
                             {approvedFiltered.slice(0, visibleTeam).map((app) => {
                                 const opp = opportunities.find(o => o.id === app.opportunityId);
                                 const volunteer = users.find(u => u.id === app.volunteerId) ?? null;

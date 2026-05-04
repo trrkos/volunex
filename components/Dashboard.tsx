@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store';
 import { PageContainer } from './ui/Layouts';
-import { ApplicationStatus, UserRole, OrgVerificationStatus } from '../types';
+import { ApplicationStatus, UserRole, OrgVerificationStatus, ReviewTargetType } from '../types';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button, SkeletonCard, SkeletonTable } from './ui';
@@ -294,7 +294,7 @@ const TeamMemberCard: React.FC<{ member: TeamMember }> = ({ member }) => (
 const OrganizerDashboard = () => {
     const navigate = useNavigate();
     const { t } = useTranslation();
-    const { applications, opportunities, orgMembers, users, loadOrgMembers, loadOrganizerOpportunities, loadApplications, orgVerifications } = useAppStore();
+    const { applications, opportunities, orgMembers, users, reviews, loadOrgMembers, loadOrganizerOpportunities, loadApplications, orgVerifications } = useAppStore();
     const currentUser = useAppStore((s) => s.currentUser);
 
     useEffect(() => {
@@ -323,6 +323,35 @@ const OrganizerDashboard = () => {
         [currentUser?.id, orgVerifications]
     );
     const orgVerificationStatus = orgVerificationLatest?.status ?? OrgVerificationStatus.NOT_SUBMITTED;
+    const orgTrust = useMemo(() => {
+        const uid = currentUser?.id;
+        if (!uid) return { rating: null as number | null, count: 0 };
+
+        const directRatings = reviews
+            .filter((r) =>
+                r.targetType === ReviewTargetType.ORGANIZATION &&
+                (r.targetId === uid || myOpportunityIds.has(r.opportunityId))
+            )
+            .map((r) => r.rating)
+            .filter((rating) => Number.isFinite(rating));
+
+        if (directRatings.length > 0) {
+            const sum = directRatings.reduce((acc, rating) => acc + rating, 0);
+            return { rating: Math.round((sum / directRatings.length) * 10) / 10, count: directRatings.length };
+        }
+
+        const ratedOpportunities = opportunities.filter(
+            (o) => o.organizerId === uid && o.orgAvgRating != null && o.orgReviewCount > 0
+        );
+        const totalReviews = ratedOpportunities.reduce((acc, o) => acc + o.orgReviewCount, 0);
+        if (totalReviews === 0) return { rating: null as number | null, count: 0 };
+
+        const weighted = ratedOpportunities.reduce(
+            (acc, o) => acc + (o.orgAvgRating ?? 0) * o.orgReviewCount,
+            0
+        );
+        return { rating: Math.round((weighted / totalReviews) * 10) / 10, count: totalReviews };
+    }, [currentUser?.id, myOpportunityIds, opportunities, reviews]);
     const myTeam: TeamMember[] = useMemo(() => {
         if (!orgId) return [];
         return orgMembers
@@ -394,13 +423,20 @@ const OrganizerDashboard = () => {
                             <div className="text-xs text-stone-400 dark:text-gray-500 font-medium uppercase tracking-wide">{t('dashboard.org.stats.fillRate')}</div>
                         </div>
                      </motion.div>
-                     <motion.div role="article" aria-label={`${t('dashboard.org.stats.trust')}`} whileHover={{y:-5}} className="bg-amber-100 p-8 rounded-[2.5rem] border border-amber-200 flex flex-col justify-between h-48 shadow-lg shadow-amber-100/50">
+                     <motion.div role="article" aria-label={`${t('dashboard.org.stats.trust')}: ${orgTrust.rating != null ? orgTrust.rating.toFixed(1) : '—'}`} whileHover={{y:-5}} className="bg-amber-100 p-8 rounded-[2.5rem] border border-amber-200 flex flex-col justify-between h-48 shadow-lg shadow-amber-100/50">
                         <div className="flex justify-between items-start">
                              <div className="p-3 bg-amber-200 rounded-2xl text-amber-800"><Star size={24} /></div>
                         </div>
                         <div>
-                            <div className="text-5xl font-serif text-amber-900 mb-1">—</div>
+                            <div className="text-5xl font-serif text-amber-900 mb-1 tabular-nums">
+                                {orgTrust.rating != null ? orgTrust.rating.toFixed(1) : '—'}
+                            </div>
                             <div className="text-xs text-amber-800 font-medium uppercase tracking-wide">{t('dashboard.org.stats.trust')}</div>
+                            {orgTrust.count > 0 && (
+                                <div className="mt-1 text-[10px] text-amber-800/70 font-semibold uppercase tracking-widest">
+                                    {t('profile.reviewsCount', { count: orgTrust.count })}
+                                </div>
+                            )}
                         </div>
                      </motion.div>
                 </div>

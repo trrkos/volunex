@@ -22,6 +22,9 @@ import {
   GenerateCertificateResult,
   SendMessageRequest,
   SendMessageResult,
+  ListMessagesRequest,
+  ListMessagesResult,
+  MarkConversationReadResult,
   SetHourEntryStatusRequest,
   SetHourEntryStatusResult,
   SetModerationStatusRequest,
@@ -327,6 +330,26 @@ export function mockListConversations(snapshot: ApiSnapshot, _currentUser: User 
     return String(bl).localeCompare(String(al));
   });
   return applyCursorPage(filtered, req.page);
+}
+
+export function mockListMessages(snapshot: ApiSnapshot, currentUser: User | null, req: ListMessagesRequest): ListMessagesResult {
+  if (!currentUser) throw new ApiError('Unauthorized', 'UNAUTHORIZED', { status: 401 });
+  const conv = snapshot.conversations.find((c) => c.id === req.conversationId);
+  if (!conv) throw new ApiError('Conversation not found', 'NOT_FOUND', { status: 404 });
+  if (conv.volunteerId !== currentUser.id && conv.organizerId !== currentUser.id) {
+    throw new ApiError('Forbidden', 'FORBIDDEN', { status: 403 });
+  }
+  return applyCursorPage([...conv.messages], req.page);
+}
+
+export function mockMarkConversationRead(snapshot: ApiSnapshot, currentUser: User | null, conversationId: string): MarkConversationReadResult {
+  if (!currentUser) throw new ApiError('Unauthorized', 'UNAUTHORIZED', { status: 401 });
+  const conv = snapshot.conversations.find((c) => c.id === conversationId);
+  if (!conv) throw new ApiError('Conversation not found', 'NOT_FOUND', { status: 404 });
+  if (conv.volunteerId !== currentUser.id && conv.organizerId !== currentUser.id) {
+    throw new ApiError('Forbidden', 'FORBIDDEN', { status: 403 });
+  }
+  return { ok: true };
 }
 
 export function mockListAuditEvents(snapshot: ApiSnapshot, currentUser: User | null, req: ListAuditEventsRequest): ListAuditEventsResult {
@@ -1006,4 +1029,3 @@ export function mockUpdateOrgConversationMeta(
 
   return { meta, auditEvent };
 }
-

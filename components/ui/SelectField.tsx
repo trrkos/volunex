@@ -6,12 +6,17 @@ import { cn } from '../../utils/cn';
 export type SelectOption = string | { value: string; label: React.ReactNode };
 
 export type SelectFieldProps = {
-  label: string;
+  label?: string;
+  ariaLabel?: string;
   options: SelectOption[];
   value: string;
   onChange: (value: string) => void;
   icon?: React.ElementType;
   className?: string;
+  buttonClassName?: string;
+  menuClassName?: string;
+  optionClassName?: string;
+  labelClassName?: string;
 };
 
 export const SelectField: React.FC<SelectFieldProps> = ({
@@ -21,6 +26,11 @@ export const SelectField: React.FC<SelectFieldProps> = ({
   onChange,
   icon: Icon,
   className,
+  ariaLabel,
+  buttonClassName,
+  menuClassName,
+  optionClassName,
+  labelClassName,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -41,9 +51,11 @@ export const SelectField: React.FC<SelectFieldProps> = ({
 
   return (
     <div className={cn('relative group', className)} ref={containerRef}>
-      <label className="block text-xs font-bold uppercase text-stone-400 mb-2 ml-1">
-        {label}
-      </label>
+      {label && (
+        <label className={cn('block text-xs font-bold uppercase text-stone-400 mb-2 ml-1', labelClassName)}>
+          {label}
+        </label>
+      )}
       <div className="relative">
         {Icon && (
           <Icon
@@ -58,8 +70,10 @@ export const SelectField: React.FC<SelectFieldProps> = ({
           className={cn(
             'w-full text-left bg-stone-50 border border-stone-200 rounded-2xl py-4 pr-10 focus:outline-none focus:border-stone-900 transition-all text-stone-900 font-medium',
             Icon ? 'pl-12' : 'pl-6',
+            buttonClassName,
             isOpen ? 'border-stone-900 ring-1 ring-stone-900 bg-white' : ''
           )}
+          aria-label={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
         >
@@ -80,7 +94,10 @@ export const SelectField: React.FC<SelectFieldProps> = ({
               animate={{ opacity: 1, y: 4, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.98 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="absolute left-0 top-full z-50 mt-1 min-w-full w-max max-w-[min(20rem,calc(100vw-2rem))] bg-white border border-stone-100 rounded-2xl shadow-2xl overflow-hidden"
+              className={cn(
+                'absolute left-0 top-full z-50 mt-1 min-w-full w-max max-w-[min(20rem,calc(100vw-2rem))] bg-white border border-stone-100 rounded-2xl shadow-2xl overflow-hidden',
+                menuClassName
+              )}
               role="listbox"
             >
               <div className="max-h-60 overflow-y-auto custom-scrollbar py-2">
@@ -96,7 +113,8 @@ export const SelectField: React.FC<SelectFieldProps> = ({
                       'w-full text-left px-6 py-3 text-sm transition-colors flex items-center justify-between gap-3 group whitespace-nowrap',
                       value === option.value
                         ? 'bg-stone-50 text-stone-900 font-bold'
-                        : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900'
+                        : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900',
+                      optionClassName
                     )}
                     role="option"
                     aria-selected={value === option.value}

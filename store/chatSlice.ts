@@ -58,8 +58,9 @@ export const createChatSlice: StateCreator<AppState, [], [], ChatSlice> = (set, 
         hasAttachments: !!(attachments && attachments.length),
         textLen: text?.length ?? 0,
       });
-    } catch {
-      // ignore (demo)
+      return { ok: true as const, message };
+    } catch (e) {
+      return { ok: false as const, error: asApiError(e) };
     }
   },
 

@@ -11,6 +11,7 @@ export type ConversationsSlice = Pick<
   AppState,
   | 'conversations'
   | 'listConversations'
+  | 'listMessages'
   | 'ensureConversationForApplication'
   | 'markConversationAsRead'
   | 'markAllConversationsRead'
@@ -39,6 +40,30 @@ export const createConversationsSlice: StateCreator<AppState, [], [], Conversati
           certificates: snapshot.certificates,
           auditEvents: snapshot.auditEvents,
           platformSettings: snapshot.platformSettings,
+        },
+        snapshot.currentUser,
+        req
+      );
+      return { ok: true as const, page };
+    } catch (e) {
+      return { ok: false as const, error: asApiError(e) };
+    }
+  },
+
+  listMessages: async (req) => {
+    const api = getApiClient();
+    const snapshot = get();
+    try {
+      const page = await api.listMessages(
+        {
+          users: snapshot.users,
+          opportunities: snapshot.opportunities,
+          applications: snapshot.applications,
+          conversations: snapshot.conversations,
+          orgVerifications: snapshot.orgVerifications,
+          moderationReports: snapshot.moderationReports,
+          hourEntries: snapshot.hourEntries,
+          certificates: snapshot.certificates,
         },
         snapshot.currentUser,
         req
@@ -85,6 +110,24 @@ export const createConversationsSlice: StateCreator<AppState, [], [], Conversati
   },
 
   markConversationAsRead: (conversationId) => {
+    const api = getApiClient();
+    const snapshot = get();
+    if (api.mode === 'http') {
+      void api.markConversationRead(
+        {
+          users: snapshot.users,
+          opportunities: snapshot.opportunities,
+          applications: snapshot.applications,
+          conversations: snapshot.conversations,
+          orgVerifications: snapshot.orgVerifications,
+          moderationReports: snapshot.moderationReports,
+          hourEntries: snapshot.hourEntries,
+          certificates: snapshot.certificates,
+        },
+        snapshot.currentUser,
+        conversationId
+      ).catch(() => {});
+    }
     set((state) => ({
       conversations: state.conversations.map((c) =>
         c.id === conversationId ? { ...c, unread: false } : c

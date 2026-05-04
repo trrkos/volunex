@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../../../store';
 import { UserRole } from '../../../types';
-import { toast } from '../../../components/ui';
+import { SelectField, toast } from '../../../components/ui';
 
 interface SkillOffer {
   id: string;
@@ -387,20 +387,15 @@ const PostOfferModal: React.FC<{ onClose: () => void; onCreated: (offer: SkillOf
                 onChange={(e) => setForm((prev) => ({ ...prev, hoursAvail: Number(e.target.value) }))}
               />
             </label>
-            <label>
-              <span className="mb-1 block text-xs font-medium text-stone-500 dark:text-gray-400">Категория</span>
-              <select
-                className={inputCls}
-                value={form.category}
-                onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
-              >
-                {CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {CATEGORY_LABELS[category]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              label="Категория"
+              value={form.category}
+              onChange={(category) => setForm((prev) => ({ ...prev, category }))}
+              options={CATEGORIES.map((category) => ({ value: category, label: CATEGORY_LABELS[category] }))}
+              buttonClassName="rounded-xl bg-white px-3 py-2 pr-9 pl-3 text-sm font-normal border-stone-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 dark:border-gray-700 dark:bg-gray-800"
+              menuClassName="rounded-xl"
+              labelClassName="mb-1 ml-0 normal-case tracking-normal font-medium text-stone-500 dark:text-gray-400"
+            />
           </div>
           <div className="flex items-center justify-between">
             <span className="text-sm text-stone-700 dark:text-gray-300">Удалённо</span>
@@ -560,18 +555,19 @@ export const MarketplacePage: React.FC = () => {
               onChange={(e) => setFilterSkill(e.target.value)}
             />
           </div>
-          <select
-            className="rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-sm focus:outline-none dark:border-gray-700 dark:bg-gray-900"
+          <SelectField
+            ariaLabel="Категория"
             value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-          >
-            <option value="">Все категории</option>
-            {CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {CATEGORY_LABELS[category]}
-              </option>
-            ))}
-          </select>
+            onChange={setFilterCategory}
+            options={[
+              { value: '', label: 'Все категории' },
+              ...CATEGORIES.map((category) => ({ value: category, label: CATEGORY_LABELS[category] })),
+            ]}
+            className="w-44"
+            buttonClassName="rounded-xl border-stone-200 bg-white py-1.5 pl-3 pr-9 text-sm font-normal focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 dark:border-gray-700 dark:bg-gray-900"
+            menuClassName="rounded-xl shadow-xl"
+            optionClassName="px-4 py-2.5"
+          />
           <div className="flex gap-1">
             {[
               ['all', 'Все'],
