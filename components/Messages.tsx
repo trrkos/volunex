@@ -23,6 +23,26 @@ function formatMessageTimestamp(value?: string): string {
     return `${date.toLocaleDateString('ru-RU')}, ${time}`;
 }
 
+const SYSTEM_MESSAGE_KEY_BY_TEXT: Record<string, string> = {
+    Applied: 'messages.system.applied',
+    'Application approved': 'messages.system.approved',
+    'Application rejected': 'messages.system.rejected',
+    'Application completed': 'messages.system.completed',
+    'Application pending': 'messages.system.pending',
+    'Application submitted': 'messages.system.submitted',
+    'Added to waitlist': 'messages.system.waitlisted',
+    'Status updated': 'messages.system.updated',
+};
+
+function localizeSystemMessageText(t: (key: string) => string, text: string): string {
+    const directKey = SYSTEM_MESSAGE_KEY_BY_TEXT[text.trim()];
+    if (directKey) return t(directKey);
+    const statusMatch = text.match(/^Status changed to (APPROVED|REJECTED|COMPLETED|PENDING|WAITLISTED|SUBMITTED)$/);
+    if (!statusMatch) return text;
+    const statusKey = statusMatch[1].toLowerCase();
+    return t(SYSTEM_MESSAGE_KEY_BY_TEXT[`Application ${statusKey}`] ?? 'messages.system.updated');
+}
+
 // --- Components ---
 
 const ChatListItem: React.FC<{
@@ -47,7 +67,7 @@ const ChatListItem: React.FC<{
     const { t } = useTranslation();
     const preview = lastMsg
         ? lastMsg.isSystem
-            ? t('messages.systemPreview', { text: lastMsg.text })
+            ? t('messages.systemPreview', { text: localizeSystemMessageText(t, lastMsg.text) })
             : !lastMsg.text && lastMsg.attachments?.length
               ? t('messages.attachmentsPreview', { count: lastMsg.attachments.length })
               : lastMsg.text
@@ -147,13 +167,16 @@ const ChatListItem: React.FC<{
     );
 }
 
-const SystemMessage = ({ text }: { text: string }) => (
-    <div className="flex justify-center my-6">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-stone-700 bg-stone-200/80 backdrop-blur-sm px-4 py-1.5 rounded-full border border-stone-300/70 shadow-sm flex items-center gap-2">
-            <CheckCircle size={10} className="text-stone-500"/> {text}
-        </span>
-    </div>
-);
+const SystemMessage = ({ text }: { text: string }) => {
+    const { t } = useTranslation();
+    return (
+        <div className="flex justify-center my-6">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-stone-700 bg-stone-200/80 backdrop-blur-sm px-4 py-1.5 rounded-full border border-stone-300/70 shadow-sm flex items-center gap-2">
+                <CheckCircle size={10} className="text-stone-500"/> {localizeSystemMessageText(t, text)}
+            </span>
+        </div>
+    );
+};
 
 const ChatBubble: React.FC<{ message: Message, isMe: boolean }> = ({ message, isMe }) => {
     if (message.isSystem) return <SystemMessage text={message.text} />;
@@ -1268,7 +1291,7 @@ export const MessagesPage = () => {
                                             onChange={(e) => setInputText(e.target.value)}
                                             onKeyDown={handleKeyDown}
                                             placeholder={t('messages.messagePlaceholder')}
-                                            aria-label={t('messages.typeMessage', 'Type a message')}
+                                            aria-label={t('messages.typeMessage', 'Написать сообщение')}
                                             rows={1}
                                             className="flex-grow py-3 bg-transparent border-none focus:ring-0 focus:outline-none focus-visible:outline-none placeholder:text-stone-400 dark:placeholder:text-gray-500 text-stone-900 dark:text-gray-100 max-h-32 resize-none custom-scrollbar leading-relaxed"
                                         />
@@ -1306,7 +1329,7 @@ export const MessagesPage = () => {
                                         </div>
 
                                         <IconButton
-                                            aria-label={t('messages.sendMessage', 'Send message')}
+                                            aria-label={t('messages.sendMessage', 'Отправить сообщение')}
                                             type="submit"
                                             variant="primary"
                                             disabled={(!inputText.trim() && pendingAttachments.length === 0) || isUploading || hasFailedUploads}

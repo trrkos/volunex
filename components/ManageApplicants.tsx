@@ -1,14 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- see LINT-WARNINGS.md */
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { ArrowLeft, MessageCircle, Search, FileText } from 'lucide-react';
+import { ArrowLeft, Award, MessageCircle, Search, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { getApiClient } from '../api';
 import type { BadgeItem } from '../api';
 import { ApplicationMethod, ApplicationStatus } from '../types';
 import { PageContainer } from './ui/Layouts';
-import { Badge } from './ui/Badge';
 import { Button, IconButton, Input, PillTabs, SelectField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 import { getApplicantMatch } from '../utils/matching';
@@ -28,7 +27,13 @@ const ApplicantBadges: React.FC<{ volunteerId: string }> = ({ volunteerId }) => 
   return (
     <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
       {show.map((b) => (
-        <Badge key={b.id} badge={b} size="sm" />
+        <span
+          key={b.id}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-stone-200 bg-stone-50 text-stone-600"
+          title={`${b.name}: ${b.description}`}
+        >
+          <Award size={16} aria-hidden />
+        </span>
       ))}
       {rest > 0 && (
         <span className="text-xs text-stone-500 font-medium ml-0.5" title={badges.slice(APPLICANT_BADGES_SHOW).map((b) => b.name).join(', ')}>
@@ -104,7 +109,7 @@ export const ManageApplicantsPage: React.FC = () => {
     return (
       <PageContainer>
         <div className="max-w-3xl">
-          <Button variant="ghost" onClick={() => navigate('/my-projects')} className="px-0 rounded-none text-stone-500 hover:text-stone-900">
+          <Button variant="ghost" onClick={() => navigate('/my-initiatives')} className="px-0 rounded-none text-stone-500 hover:text-stone-900">
             <ArrowLeft size={16} />
             {t('common.back')}
           </Button>
@@ -335,32 +340,32 @@ export const ManageApplicantsPage: React.FC = () => {
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                         {app.form?.phone && (
-                          <div><span className="text-stone-400">Phone:</span> <span className="text-stone-900 font-semibold">{app.form.phone}</span></div>
+                          <div><span className="text-stone-400">{t('orgApplicants.formLabels.phone')}:</span> <span className="text-stone-900 font-semibold">{app.form.phone}</span></div>
                         )}
                         {app.form?.telegram && (
                           <div><span className="text-stone-400">Telegram:</span> <span className="text-stone-900 font-semibold">{app.form.telegram}</span></div>
                         )}
                         {app.form?.availability && (
                           <div className="md:col-span-2">
-                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-1">Availability</div>
+                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-1">{t('orgApplicants.formLabels.availability')}</div>
                             <div className="text-stone-800">{app.form.availability}</div>
                           </div>
                         )}
                         {app.form?.motivation && (
                           <div className="md:col-span-2">
-                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-1">Motivation</div>
+                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-1">{t('orgApplicants.formLabels.motivation')}</div>
                             <div className="text-stone-800 whitespace-pre-wrap">{app.form.motivation}</div>
                           </div>
                         )}
                         {app.form?.experience && (
                           <div className="md:col-span-2">
-                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-1">Experience</div>
+                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-1">{t('orgApplicants.formLabels.experience')}</div>
                             <div className="text-stone-800 whitespace-pre-wrap">{app.form.experience}</div>
                           </div>
                         )}
                         {app.form?.attachments?.length ? (
                           <div className="md:col-span-2">
-                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-2">Attachments</div>
+                            <div className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-2">{t('orgApplicants.formLabels.attachments')}</div>
                             <div className="flex flex-wrap gap-2">
                               {app.form.attachments.map((a) => (
                                 <a
@@ -409,4 +414,3 @@ export const ManageApplicantsPage: React.FC = () => {
     </PageContainer>
   );
 };
-

@@ -1036,7 +1036,7 @@ export const CreateEventPage = () => {
         <PageContainer>
             <div className="max-w-6xl mx-auto mb-20">
                 <div className="mb-12">
-                    <Link to="/org" className="text-xs font-bold uppercase tracking-widest text-stone-400 hover:text-stone-900 mb-4 block transition-colors">← Вернуться в дэшборд</Link>
+                    <Link to="/org" className="text-xs font-bold uppercase tracking-widest text-stone-400 hover:text-stone-900 mb-4 block transition-colors">← Вернуться в панель организатора</Link>
                     <h1 className="text-5xl md:text-6xl font-serif text-stone-900 mb-4 tracking-tight">{editing ? t('createEvent.editTitle') : t('createEvent.createTitle')}</h1>
                     <p className="text-stone-500 font-light text-xl max-w-2xl">Заполните детали, чтобы найти единомышленников для вашего доброго дела.</p>
                 </div>

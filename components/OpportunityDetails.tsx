@@ -465,7 +465,7 @@ export const OpportunityDetailsPage: React.FC = () => {
                 ) : isFull ? (
                   <div className="space-y-3">
                     <Button
-                      aria-label={t('waitlist.joinAria', { title: opportunity.title, defaultValue: `Join waitlist for ${opportunity.title}` })}
+                      aria-label={t('waitlist.joinAria', { title: opportunity.title, defaultValue: `Встать в очередь на инициативу ${opportunity.title}` })}
                       onClick={async () => {
                         if (!currentUser) {
                           navigate('/login');
@@ -541,7 +541,7 @@ export const OpportunityDetailsPage: React.FC = () => {
                     )}
 
                     <Button
-                      aria-label={t('apply.applyAria', { title: opportunity.title, defaultValue: `Apply to ${opportunity.title}` })}
+                      aria-label={t('apply.applyAria', { title: opportunity.title, defaultValue: `Откликнуться на инициативу ${opportunity.title}` })}
                       onClick={async () => {
                         if (!currentUser) {
                           navigate('/login');

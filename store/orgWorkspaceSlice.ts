@@ -1,6 +1,6 @@
 import type { StateCreator } from 'zustand';
 import { OrgMemberRole, UserRole } from '../types';
-import type { OrgConversationAssignment, OrgQuickReply, AuditEvent } from '../types';
+import type { OrgConversationAssignment, OrgConversationMeta, OrgInvite, OrgMember, OrgQuickReply, AuditEvent, User } from '../types';
 import {
   ORG_MEMBERS,
   ORG_INVITES,
@@ -10,6 +10,46 @@ import {
 } from '../constants';
 import { ApiError, asApiError, fetchMyOrgMembers, getApiClient } from '../api';
 import type { AppState } from './types';
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const appendAuditEvent = (auditEvent: AuditEvent | undefined, events: AuditEvent[]) =>
+  auditEvent ? [auditEvent, ...events] : events;
+
+const normalizeInviteResult = (result: unknown): { invite: OrgInvite; auditEvent?: AuditEvent } => {
+  const wrapped = isRecord(result) && isRecord(result.invite);
+  const invite = (wrapped ? result.invite : result) as unknown as OrgInvite | undefined;
+  if (!invite?.id || !invite.organizationId) {
+    throw new ApiError('Invalid invite response', 'UNKNOWN', { details: result });
+  }
+  return {
+    invite,
+    auditEvent: wrapped && isRecord(result.auditEvent) ? (result.auditEvent as unknown as AuditEvent) : undefined,
+  };
+};
+
+const normalizeAcceptInviteResult = (result: unknown): { invite: OrgInvite; member: OrgMember; user: User; auditEvent?: AuditEvent } => {
+  if (!isRecord(result) || !isRecord(result.invite) || !isRecord(result.member) || !isRecord(result.user)) {
+    throw new ApiError('Invalid invite response', 'UNKNOWN', { details: result });
+  }
+  return {
+    invite: result.invite as unknown as OrgInvite,
+    member: result.member as unknown as OrgMember,
+    user: result.user as unknown as User,
+    auditEvent: isRecord(result.auditEvent) ? (result.auditEvent as unknown as AuditEvent) : undefined,
+  };
+};
+
+const normalizeMetaResult = (result: unknown): { meta: OrgConversationMeta; auditEvent?: AuditEvent } => {
+  if (!isRecord(result) || !isRecord(result.meta)) {
+    throw new ApiError('Invalid conversation meta response', 'UNKNOWN', { details: result });
+  }
+  return {
+    meta: result.meta as unknown as OrgConversationMeta,
+    auditEvent: isRecord(result.auditEvent) ? (result.auditEvent as unknown as AuditEvent) : undefined,
+  };
+};
 
 export type OrgWorkspaceSlice = Pick<
   AppState,
@@ -61,7 +101,7 @@ export const createOrgWorkspaceSlice: StateCreator<AppState, [], [], OrgWorkspac
       snapshot.orgMembers.find((m) => m.userId === snapshot.currentUser?.id)?.organizationId ??
       (snapshot.currentUser ? `org_${snapshot.currentUser.id}` : 'org_unknown');
     try {
-      const { invite, auditEvent } = await api.createOrgInvite(
+      const result = await api.createOrgInvite(
         {
           users: snapshot.users,
           opportunities: snapshot.opportunities,
@@ -79,9 +119,10 @@ export const createOrgWorkspaceSlice: StateCreator<AppState, [], [], OrgWorkspac
         snapshot.currentUser,
         { organizationId: orgId, email, role }
       );
+      const { invite, auditEvent } = normalizeInviteResult(result);
       set((state) => ({
-        orgInvites: [invite, ...state.orgInvites],
-        auditEvents: [auditEvent, ...state.auditEvents],
+        orgInvites: [invite, ...state.orgInvites.filter(Boolean)],
+        auditEvents: appendAuditEvent(auditEvent, state.auditEvents),
       }));
       return { ok: true as const, invite };
     } catch (e) {
@@ -93,7 +134,7 @@ export const createOrgWorkspaceSlice: StateCreator<AppState, [], [], OrgWorkspac
     const api = getApiClient();
     const snapshot = get();
     try {
-      const { invite, auditEvent } = await api.revokeOrgInvite(
+      const result = await api.revokeOrgInvite(
         {
           users: snapshot.users,
           opportunities: snapshot.opportunities,
@@ -111,9 +152,10 @@ export const createOrgWorkspaceSlice: StateCreator<AppState, [], [], OrgWorkspac
         snapshot.currentUser,
         { inviteId }
       );
+      const { invite, auditEvent } = normalizeInviteResult(result);
       set((state) => ({
-        orgInvites: state.orgInvites.map((i) => (i.id === invite.id ? invite : i)),
-        auditEvents: [auditEvent, ...state.auditEvents],
+        orgInvites: state.orgInvites.filter(Boolean).map((i) => (i.id === invite.id ? invite : i)),
+        auditEvents: appendAuditEvent(auditEvent, state.auditEvents),
       }));
       return { ok: true as const, invite };
     } catch (e) {
@@ -125,7 +167,7 @@ export const createOrgWorkspaceSlice: StateCreator<AppState, [], [], OrgWorkspac
     const api = getApiClient();
     const snapshot = get();
     try {
-      const { invite, member, user, auditEvent } = await api.acceptOrgInvite(
+      const result = await api.acceptOrgInvite(
         {
           users: snapshot.users,
           opportunities: snapshot.opportunities,
@@ -143,8 +185,9 @@ export const createOrgWorkspaceSlice: StateCreator<AppState, [], [], OrgWorkspac
         snapshot.currentUser,
         { token }
       );
+      const { invite, member, user, auditEvent } = normalizeAcceptInviteResult(result);
       set((state) => ({
-        orgInvites: state.orgInvites.map((i) => (i.id === invite.id ? invite : i)),
+        orgInvites: state.orgInvites.filter(Boolean).map((i) => (i.id === invite.id ? invite : i)),
         orgMembers: state.orgMembers.some(
           (m) => m.organizationId === member.organizationId && m.userId === member.userId
         )
@@ -154,7 +197,7 @@ export const createOrgWorkspaceSlice: StateCreator<AppState, [], [], OrgWorkspac
         currentUser: state.currentUser?.id === user.id
           ? { ...state.currentUser, ...user }
           : state.currentUser,
-        auditEvents: [auditEvent, ...state.auditEvents],
+        auditEvents: appendAuditEvent(auditEvent, state.auditEvents),
       }));
       return { ok: true } as const;
     } catch (e) {
@@ -309,7 +352,7 @@ export const createOrgWorkspaceSlice: StateCreator<AppState, [], [], OrgWorkspac
     const orgId =
       snapshot.orgMembers.find((m) => m.userId === me.id)?.organizationId ?? `org_${me.id}`;
     try {
-      const { meta, auditEvent } = await api.updateOrgConversationMeta(
+      const result = await api.updateOrgConversationMeta(
         {
           users: snapshot.users,
           opportunities: snapshot.opportunities,
@@ -328,11 +371,12 @@ export const createOrgWorkspaceSlice: StateCreator<AppState, [], [], OrgWorkspac
         me,
         { organizationId: orgId, conversationId, patch }
       );
+      const { meta, auditEvent } = normalizeMetaResult(result);
       set((state) => ({
         orgConversationMetas: state.orgConversationMetas.some((m) => m.id === meta.id)
           ? state.orgConversationMetas.map((m) => (m.id === meta.id ? meta : m))
           : [meta, ...state.orgConversationMetas],
-        auditEvents: [auditEvent, ...state.auditEvents],
+        auditEvents: appendAuditEvent(auditEvent, state.auditEvents),
       }));
       void get().trackEvent('CONVERSATION_META_UPDATE', {
         conversationId,

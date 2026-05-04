@@ -6,6 +6,17 @@ import { asApiError, clearAuthToken, getApiClient, logoutFromServer } from '../a
 import { getApiErrorMessage } from '../utils/apiError';
 import type { AppState } from './types';
 
+const syncI18nLocale = (input?: string | null) => {
+  const locale = normalizeLocale(input ?? 'ru');
+  if (i18n.language !== locale) void i18n.changeLanguage(locale);
+  try {
+    localStorage.setItem('volunex_locale', locale);
+  } catch {
+    // ignore
+  }
+  return locale;
+};
+
 export type AuthSlice = Pick<
   AppState,
   | 'currentUser'
@@ -38,7 +49,7 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
     if (api.mode === 'http') {
       try {
         const res = await api.login({ email: email.trim().toLowerCase(), password });
-        const locale = normalizeLocale(i18n.language);
+        const locale = syncI18nLocale(res.user.locale);
         const nextUser = { ...res.user, locale };
         set((state) => ({
           currentUser: nextUser,
@@ -94,7 +105,7 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
                       : emailNormalized.includes('org')
                         ? { ...MOCK_USER_ORGANIZER, email: emailNormalized }
                         : { ...MOCK_USER_VOLUNTEER, email: emailNormalized });
-        const locale = normalizeLocale(i18n.language);
+        const locale = syncI18nLocale(user.locale);
         const nextUser = { ...user, locale };
         set((state) => ({
           currentUser: nextUser,
@@ -118,7 +129,7 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
     if (api.mode === 'http') {
       try {
         const res = await api.register({ name, email: email.trim().toLowerCase(), password, role });
-        const locale = normalizeLocale(i18n.language);
+        const locale = syncI18nLocale(res.user.locale);
         const nextUser = { ...res.user, locale };
         set((state) => ({
           currentUser: nextUser,

@@ -22,6 +22,13 @@ function roleLabel(t: (k: string) => string, role: OrgMemberRole) {
   return found?.label ?? role;
 }
 
+function inviteStatusLabel(t: (k: string) => string, status: OrgInviteStatus) {
+  if (status === OrgInviteStatus.PENDING) return t('orgTeam.inviteStatuses.pending');
+  if (status === OrgInviteStatus.ACCEPTED) return t('orgTeam.inviteStatuses.accepted');
+  if (status === OrgInviteStatus.REVOKED) return t('orgTeam.inviteStatuses.revoked');
+  return t('orgTeam.inviteStatuses.expired');
+}
+
 function makeInviteLink(token: string) {
   return `${window.location.origin}${window.location.pathname}#/join/${token}`;
 }
@@ -67,6 +74,7 @@ export const OrgTeamPage: React.FC = () => {
 
   const invites = useMemo(() => {
     return orgInvites
+      .filter(Boolean)
       .filter((i) => i.organizationId === orgId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [orgId, orgInvites]);
@@ -199,7 +207,7 @@ export const OrgTeamPage: React.FC = () => {
                                     : 'border-stone-200 bg-stone-100 text-stone-700'
                               }`}
                             >
-                              {i.status}
+                              {inviteStatusLabel(t, i.status)}
                             </span>
                             <span className="text-xs text-stone-400 tabular-nums">{new Date(i.createdAt).toLocaleString()}</span>
                           </div>
@@ -407,4 +415,3 @@ export const JoinOrgPage: React.FC = () => {
     </PageContainer>
   );
 };
-

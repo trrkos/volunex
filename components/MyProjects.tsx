@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import { fetchOrganizerFunnel } from '../api';
 import { formatPublicDate } from '../utils/dateLabels';
+import { getCategoryLabel } from '../utils/categoryLabels';
 
 // --- Types ---
 interface ProjectTab {
@@ -35,6 +36,8 @@ const StatusBadge = ({ status }: { status: string }) => {
              return <span className="bg-stone-50 text-stone-500 border border-stone-200 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5"><XCircle size={12} /> {t('myProjects.status.rejected')}</span>;
         case 'COMPLETED':
              return <span className="bg-stone-100 text-stone-800 border border-stone-200 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5"><CheckCircle size={12} /> {t('myProjects.status.completed')}</span>;
+        case 'WAITLISTED':
+             return <span className="bg-sky-50 text-sky-700 border border-sky-100 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5"><Clock size={12} /> {t('myProjects.status.waitlisted')}</span>;
         default:
             return null;
     }
@@ -96,7 +99,7 @@ const VolunteerCard: React.FC<VolunteerCardProps> = ({
                          <p className="text-xs text-stone-500 font-medium">{item.opportunity?.organization}</p>
                     </div>
                     <div className="flex items-center justify-between md:justify-end gap-3 mt-1 md:mt-0">
-                        <span className="text-[10px] text-stone-400 tabular-nums">{item.appliedDate}</span>
+                        <span className="text-[10px] text-stone-400 tabular-nums">{formatPublicDate(item.appliedDate)}</span>
                         <StatusBadge status={item.status} />
                     </div>
                 </div>
@@ -224,7 +227,7 @@ const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, funnel, onArchive, 
                 <img src={item.imageUrl} alt="" className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity" />
                 <div className="absolute inset-0 flex items-center justify-center bg-stone-900/10">
                     <span className="bg-white/95 backdrop-blur px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider shadow-sm border border-white/50">
-                        {item.category}
+                        {getCategoryLabel(item.category)}
                     </span>
                 </div>
             </div>

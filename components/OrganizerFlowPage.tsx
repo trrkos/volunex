@@ -82,10 +82,10 @@ const ApplicantCard = ({ name, role, matchScore, matchReason, status, onProfileC
                                 <div className="text-stone-500">{t('orgApplicants.detailsEmpty')}</div>
                             ) : (
                                 <div className="grid grid-cols-1 gap-2">
-                                    {app?.form?.phone && <div><span className="text-stone-400">Tel:</span> <span className="text-stone-800">{app.form.phone}</span></div>}
+                                    {app?.form?.phone && <div><span className="text-stone-400">{t('orgApplicants.formLabels.phone')}:</span> <span className="text-stone-800">{app.form.phone}</span></div>}
                                     {app?.form?.telegram && <div><span className="text-stone-400">Telegram:</span> <span className="text-stone-800">{app.form.telegram}</span></div>}
-                                    {app?.form?.motivation && <div><span className="text-stone-400 block mb-1">Motivation</span><div className="text-stone-800 whitespace-pre-wrap">{app.form.motivation}</div></div>}
-                                    {app?.form?.availability && <div><span className="text-stone-400">Availability:</span> <span className="text-stone-800">{app.form.availability}</span></div>}
+                                    {app?.form?.motivation && <div><span className="text-stone-400 block mb-1">{t('orgApplicants.formLabels.motivation')}</span><div className="text-stone-800 whitespace-pre-wrap">{app.form.motivation}</div></div>}
+                                    {app?.form?.availability && <div><span className="text-stone-400">{t('orgApplicants.formLabels.availability')}:</span> <span className="text-stone-800">{app.form.availability}</span></div>}
                                 </div>
                             )}
                         </div>

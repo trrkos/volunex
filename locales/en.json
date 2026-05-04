@@ -11,6 +11,7 @@
     "save": "Save",
     "search": "Search",
     "filters": "Filters",
+    "hours": "hours",
     "back": "Back",
     "loading": "Loading…",
     "done": "Done",
@@ -90,7 +91,35 @@
     "empty": "No published initiatives",
     "tableTitle": "Initiative",
     "tableTotal": "Total",
-    "fillRate": "Fill rate %"
+    "fillRate": "Fill rate %",
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "funnelTitle": "Application funnel",
+    "funnelSubtitle": "Path from initiative view to review",
+    "funnelSelector": "Initiative",
+    "allOpportunities": "All initiatives",
+    "funnelStages": {
+      "views": "Views",
+      "applications": "Applications",
+      "accepted": "Accepted",
+      "attended": "Attended",
+      "reviewed": "Reviewed"
+    },
+    "percentOf": {
+      "views": "{{percent}}% of views",
+      "applications": "{{percent}}% of applications",
+      "accepted": "{{percent}}% of accepted",
+      "attended": "{{percent}}% of attendees"
+    },
+    "dropOffTitle": "Most drop-off happens at",
+    "dropOffTipViewApply": "Add more photos and make the task description clearer.",
+    "dropOffTipApplyAccept": "Speed up the first response and simplify screening.",
+    "dropOffTipAcceptAttend": "Send reminders and logistics details earlier.",
+    "dropOffTipAttendReview": "Ask for feedback right after participation ends.",
+    "funnelEmpty": "No funnel data yet"
   },
   "notifications": {
     "title": "Notifications",
@@ -542,6 +571,7 @@
     "subtitle": "Choose with your heart. We curated verified projects where your help is needed right now.",
     "searchPlaceholder": "Search initiatives...",
     "searchAria": "Search initiatives",
+    "filterLabel": "Filter opportunities",
     "sortLabel": "Sort",
     "results": "Found: {{count}}",
     "loadMore": "Load more",
@@ -641,6 +671,7 @@
     "title": "Fill in the form",
     "subtitle": "You’re applying to: {{title}}",
     "oneClick": "Apply now",
+    "applyAria": "Apply to {{title}}",
     "openForm": "Open the form",
     "phone": "Phone",
     "phonePlaceholder": "+1 555 123 4567",
@@ -688,6 +719,9 @@
     "goToMyProjects": "My projects",
     "backToDetails": "Back to details"
   },
+  "waitlist": {
+    "joinAria": "Join waitlist for {{title}}"
+  },
   "locale": {
     "language": "Language",
     "ru": "Русский",
@@ -713,6 +747,9 @@
     "uploading": "Uploading file...",
     "removeAttachment": "Remove attachment",
     "messagePlaceholder": "Write a message…",
+    "chatAreaLabel": "Chat messages",
+    "typeMessage": "Type a message",
+    "sendMessage": "Send message",
     "shortcuts": "Enter — send, Shift + Enter — new line",
     "startChat": "Start chatting",
     "inboxFilter": {
@@ -776,6 +813,10 @@
       "applied": "Applied",
       "approved": "Application approved",
       "rejected": "Application rejected",
+      "completed": "Application completed",
+      "pending": "Application pending",
+      "submitted": "Application submitted",
+      "waitlisted": "Added to waitlist",
       "updated": "Status updated"
     }
   },
@@ -817,6 +858,7 @@
     "conversation": "Conversation",
     "messages": "Messages: {{n}}",
     "openChat": "Open chat",
+    "noteBadge": "Note",
 
     "assignee": "Assignee",
     "unassigned": "Unassigned",
@@ -947,7 +989,8 @@
       "approved": "Approved",
       "pending": "Pending",
       "rejected": "Rejected",
-      "completed": "Completed"
+      "completed": "Completed",
+      "waitlisted": "Waitlisted"
     },
     "active": "Active",
     "publishedRecently": "Published recently",
@@ -1608,10 +1651,12 @@
     "tabs": {
       "pending": "Inbox ({{count}})",
       "approved": "In team ({{count}})",
-      "rejected": "Rejected ({{count}})"
+      "rejected": "Rejected ({{count}})",
+      "waitlist": "Waitlist ({{count}})"
     },
     "applicationId": "Application ID",
     "openChat": "Open chat",
+    "noteBadge": "Note",
     "unknownVolunteer": "Volunteer",
     "emptyTitle": "Nothing here yet",
     "emptyDesc": "No applications in this section yet.",
@@ -1619,7 +1664,14 @@
     "showingCount": "Showing {{visible}} of {{total}}",
     "notFoundTitle": "Opportunity not found",
     "notFoundDesc": "The link may be outdated or the opportunity no longer exists.",
-    "accessDeniedDesc": "This page is only available to the organizer of this opportunity."
+    "accessDeniedDesc": "This page is only available to the organizer of this opportunity.",
+    "formLabels": {
+      "phone": "Phone",
+      "availability": "Availability",
+      "motivation": "Motivation",
+      "experience": "Experience",
+      "attachments": "Attachments"
+    }
   },
   "orgTeam": {
     "title": "Organization team",
@@ -1680,6 +1732,12 @@
       "recruiter": "Recruiter",
       "content": "Content",
       "viewer": "Viewer"
+    },
+    "inviteStatuses": {
+      "pending": "Pending",
+      "accepted": "Accepted",
+      "revoked": "Revoked",
+      "expired": "Expired"
     }
   },
   "dna": {

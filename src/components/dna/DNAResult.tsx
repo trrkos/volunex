@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getAuthHeaders } from '../../../api';
 
 interface DNABadge {
@@ -15,10 +16,10 @@ const TYPE_BG: Record<string, string> = {
   MEDIATOR: 'bg-violet-100 text-violet-800',
 };
 
-const SIZE_CLASSES: Record<string, { badge: string; emoji: string; text: string }> = {
-  sm: { badge: 'px-2 py-0.5 rounded-lg gap-1', emoji: 'text-sm', text: 'text-[10px] font-bold' },
-  md: { badge: 'px-3 py-1 rounded-xl gap-1.5', emoji: 'text-base', text: 'text-xs font-bold' },
-  lg: { badge: 'px-4 py-2 rounded-2xl gap-2', emoji: 'text-xl', text: 'text-sm font-bold' },
+const SIZE_CLASSES: Record<string, { badge: string; text: string }> = {
+  sm: { badge: 'px-2 py-0.5 rounded-lg', text: 'text-[10px] font-bold' },
+  md: { badge: 'px-3 py-1 rounded-xl', text: 'text-xs font-bold' },
+  lg: { badge: 'px-4 py-2 rounded-2xl', text: 'text-sm font-bold' },
 };
 
 interface DNAResultProps {
@@ -27,6 +28,7 @@ interface DNAResultProps {
 }
 
 export const DNAResult: React.FC<DNAResultProps> = ({ userId, size = 'md' }) => {
+  const { t } = useTranslation();
   const [badge, setBadge] = useState<DNABadge | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -55,11 +57,11 @@ export const DNAResult: React.FC<DNAResultProps> = ({ userId, size = 'md' }) => 
 
   const s = SIZE_CLASSES[size] ?? SIZE_CLASSES.md;
   const bg = TYPE_BG[badge.type] ?? 'bg-stone-100 text-stone-800';
+  const title = t(`dna.types.${badge.type}`, { defaultValue: badge.title });
 
   return (
-    <div className={`inline-flex items-center ${bg} ${s.badge}`} title={`Volunteer DNA: ${badge.title}`}>
-      <span className={s.emoji}>{badge.emoji}</span>
-      <span className={s.text}>{badge.title}</span>
+    <div className={`inline-flex items-center ${bg} ${s.badge}`} title={`${t('dna.title')}: ${title}`}>
+      <span className={s.text}>{title}</span>
     </div>
   );
 };

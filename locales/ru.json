@@ -11,6 +11,7 @@
     "save": "Сохранить",
     "search": "Поиск",
     "filters": "Фильтры",
+    "hours": "часов",
     "back": "Назад",
     "loading": "Загрузка…",
     "done": "Готово",
@@ -58,7 +59,7 @@
     "login": "Войти",
     "signup": "Присоединиться",
     "profile": "Профиль",
-    "dashboard": "Дэшборд",
+    "dashboard": "Панель",
     "myProjects": "Мои проекты",
     "myApplications": "Мои заявки",
     "myInitiatives": "Инициативы",
@@ -91,7 +92,35 @@
     "empty": "Нет опубликованных инициатив",
     "tableTitle": "Инициатива",
     "tableTotal": "Всего",
-    "fillRate": "Заполняемость %"
+    "fillRate": "Заполняемость %",
+    "status": {
+      "pending": "На рассмотрении",
+      "approved": "Одобрено",
+      "rejected": "Отклонено"
+    },
+    "funnelTitle": "Воронка заявок",
+    "funnelSubtitle": "Путь от просмотра инициативы до отзыва",
+    "funnelSelector": "Инициатива",
+    "allOpportunities": "Все инициативы",
+    "funnelStages": {
+      "views": "Просмотры",
+      "applications": "Отклики",
+      "accepted": "Приняты",
+      "attended": "Участвовали",
+      "reviewed": "Оставили отзыв"
+    },
+    "percentOf": {
+      "views": "{{percent}}% от просмотров",
+      "applications": "{{percent}}% от откликов",
+      "accepted": "{{percent}}% от принятых",
+      "attended": "{{percent}}% от участников"
+    },
+    "dropOffTitle": "Больше всего теряется на этапе",
+    "dropOffTipViewApply": "Добавьте больше фотографий и конкретнее опишите задачу.",
+    "dropOffTipApplyAccept": "Ускорьте первый ответ и упростите первичный отбор.",
+    "dropOffTipAcceptAttend": "Заранее отправляйте напоминания и детали логистики.",
+    "dropOffTipAttendReview": "Попросите оставить отзыв сразу после завершения участия.",
+    "funnelEmpty": "Нет данных по воронке"
   },
   "notifications": {
     "title": "Уведомления",
@@ -545,6 +574,7 @@
     "subtitle": "Выбирайте сердцем. Мы собрали проверенные проекты, где ваша помощь нужна прямо сейчас.",
     "searchPlaceholder": "Поиск инициатив...",
     "searchAria": "Поиск инициатив",
+    "filterLabel": "Фильтры инициатив",
     "sortLabel": "Сортировка",
     "results": "Найдено: {{count}}",
     "loadMore": "Показать ещё",
@@ -644,6 +674,7 @@
     "title": "Заполните анкету",
     "subtitle": "Вы откликаетесь на: {{title}}",
     "oneClick": "Откликнуться сейчас",
+    "applyAria": "Откликнуться на инициативу {{title}}",
     "openForm": "Заполнить анкету",
     "phone": "Телефон",
     "phonePlaceholder": "+7 999 123‑45‑67",
@@ -691,6 +722,9 @@
     "goToMyProjects": "Мои заявки",
     "backToDetails": "К деталям"
   },
+  "waitlist": {
+    "joinAria": "Встать в очередь на инициативу {{title}}"
+  },
   "locale": {
     "language": "Язык",
     "ru": "Русский",
@@ -716,6 +750,9 @@
     "uploading": "Загрузка файла...",
     "removeAttachment": "Удалить вложение",
     "messagePlaceholder": "Напишите сообщение...",
+    "chatAreaLabel": "Лента сообщений",
+    "typeMessage": "Написать сообщение",
+    "sendMessage": "Отправить сообщение",
     "shortcuts": "Enter — отправить, Shift + Enter — перенос строки",
     "startChat": "Начните общение",
     "inboxFilter": {
@@ -779,6 +816,10 @@
       "applied": "Отклик отправлен",
       "approved": "Заявка одобрена",
       "rejected": "Заявка отклонена",
+      "completed": "Участие завершено",
+      "pending": "Заявка на рассмотрении",
+      "submitted": "Заявка отправлена",
+      "waitlisted": "Добавлено в очередь ожидания",
       "updated": "Статус обновлён"
     }
   },
@@ -820,6 +861,7 @@
     "conversation": "Диалог",
     "messages": "Сообщений: {{n}}",
     "openChat": "Открыть чат",
+    "noteBadge": "Заметка",
 
     "assignee": "Ответственный",
     "unassigned": "Не назначен",
@@ -845,7 +887,7 @@
     "wow1": "Назначайте ответственного на диалог — видно всей команде.",
     "wow2": "SLA подсвечивает просрочки и помогает держать качество сервиса.",
     "wow3": "Шаблоны ускоряют ответы и делают тон общения единым.",
-    "wowNote": "Дальше добавим автопредложения шаблонов и AI-резюме диалога (после бэкенда).",
+    "wowNote": "Дальше добавим автопредложения шаблонов и краткое резюме диалога (после бэкенда).",
 
     "security": "Безопасность",
     "securityDesc": "Каждый пишет под своим аккаунтом. В аудит-логе видно кто назначал ответственного и менял SLA.",
@@ -952,7 +994,8 @@
       "approved": "Принято",
       "pending": "На рассмотрении",
       "rejected": "Отклонено",
-      "completed": "Завершено"
+      "completed": "Завершено",
+      "waitlisted": "В очереди"
     },
     "active": "Активен",
     "publishedRecently": "Опубликовано недавно",
@@ -1581,7 +1624,7 @@
   },
   "hoursFlow": {
     "accessDeniedDesc": "Раздел доступен волонтёрам.",
-    "backToDashboard": "Дэшборд",
+    "backToDashboard": "Панель",
     "impactInRanking": "Ваш вклад в рейтинге",
     "impactInRankingDesc": "Эти часы учитываются в рейтинге волонтёров.",
     "yourPlaceInLeaderboard": "Ваше место: {{rank}} из {{total}}",
@@ -1633,7 +1676,8 @@
     "tabs": {
       "pending": "Входящие ({{count}})",
       "approved": "В команде ({{count}})",
-      "rejected": "Отклонённые ({{count}})"
+      "rejected": "Отклонённые ({{count}})",
+      "waitlist": "Очередь ({{count}})"
     },
     "applicationId": "ID заявки",
     "openChat": "Открыть чат",
@@ -1644,7 +1688,14 @@
     "showingCount": "Показано {{visible}} из {{total}}",
     "notFoundTitle": "Инициатива не найдена",
     "notFoundDesc": "Возможно, ссылка устарела или инициативы больше нет.",
-    "accessDeniedDesc": "Эта страница доступна только организатору данной инициативы."
+    "accessDeniedDesc": "Эта страница доступна только организатору данной инициативы.",
+    "formLabels": {
+      "phone": "Телефон",
+      "availability": "Доступность",
+      "motivation": "Мотивация",
+      "experience": "Опыт",
+      "attachments": "Вложения"
+    }
   },
   "orgTeam": {
     "title": "Команда организации",
@@ -1685,7 +1736,7 @@
     "sendInvite": "Создать инвайт",
     "invited": "Инвайт создан",
     "linkCopiedAuto": "Ссылку скопировал — можно отправлять",
-    "invitePermissionsHint": "Инвайты могут создавать только Owner/Manager (в демо: смотрите вашу роль в списке).",
+    "invitePermissionsHint": "Инвайты могут создавать только владелец или менеджер (в демо: смотрите вашу роль в списке).",
 
     "joined": "Вы присоединились к организации",
     "joinLoading": "Подключаю организацию…",
@@ -1700,11 +1751,17 @@
     "openTeam": "Открыть команду",
 
     "roles": {
-      "owner": "Owner",
-      "manager": "Manager",
-      "recruiter": "Recruiter",
-      "content": "Content",
-      "viewer": "Viewer"
+      "owner": "Владелец",
+      "manager": "Менеджер",
+      "recruiter": "Координатор набора",
+      "content": "Контент-роль",
+      "viewer": "Наблюдатель"
+    },
+    "inviteStatuses": {
+      "pending": "Ожидает",
+      "accepted": "Принят",
+      "revoked": "Отозван",
+      "expired": "Истёк"
     }
   },
   "dna": {

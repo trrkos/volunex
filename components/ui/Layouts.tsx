@@ -229,13 +229,13 @@ export const Navbar: React.FC = () => {
       href="#main-content"
       className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[9999] focus:px-4 focus:py-2 focus:bg-white focus:text-stone-900 focus:rounded-xl focus:shadow-lg focus:font-medium dark:focus:bg-gray-900 dark:focus:text-gray-100"
     >
-      Skip to main content
+      Перейти к основному содержимому
     </a>
     <OfflineBanner />
     <CrisisBanner />
     <motion.nav 
       role="navigation"
-      aria-label="Main navigation"
+      aria-label="Основная навигация"
       initial={{ y: -100, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}

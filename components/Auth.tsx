@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Mail, Lock, User, Loader2, Github, Globe, Heart, Briefcase, ShieldCheck, UserCircle, Briefcase as OrgIcon } from 'lucide-react';
+import { ArrowRight, ChevronDown, Mail, Lock, User, Loader2, Heart, Briefcase, ShieldCheck, UserCircle, Briefcase as OrgIcon } from 'lucide-react';
 import { useAppStore } from '../store';
 import { UserRole } from '../types';
 import { Button, TextField, FormError, BrandMark } from './ui';
@@ -85,19 +85,6 @@ const AuthLayout: React.FC<{
 
 // --- Components ---
 
-const SocialButton = ({ icon: Icon, label }: { icon: any, label: string }) => (
-    <Button
-        variant="secondary"
-        className="flex-1 py-3"
-        disabled
-        title="Будет добавлено позже"
-    >
-        <Icon size={18} />
-        <span>{label}</span>
-        <span className="text-[10px] uppercase tracking-widest text-stone-400">скоро</span>
-    </Button>
-);
-
 const RoleCard = ({ role, current, icon: Icon, title, desc, onSelect }: any) => (
     <button
         type="button"
@@ -118,11 +105,63 @@ const RoleCard = ({ role, current, icon: Icon, title, desc, onSelect }: any) => 
     </button>
 )
 
+type DemoAccount = {
+    email: string;
+    password: string;
+    name: string;
+    details: string;
+};
+
+type DemoAccountGroup = 'volunteer' | 'organizer';
+
+const DEMO_ADMIN_ACCOUNT: DemoAccount = {
+    email: 'admin@volunex.local',
+    password: 'AdminVolunex2026!',
+    name: 'Админ платформы',
+    details: 'Модерация, пользователи, настройки',
+};
+
+const DEMO_VOLUNTEER_PASSWORD = 'Seed2026Volunteer!';
+const DEMO_ORGANIZER_PASSWORD = 'VolunexOrg2026!';
+
+const DEMO_VOLUNTEERS: DemoAccount[] = [
+    { email: 'vol.seed1@dobro.local', name: 'Анна Иванова', details: 'Москва · 120 ч · медицина', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed2@dobro.local', name: 'Дмитрий Соколов', details: 'Санкт-Петербург · 95 ч · IT', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed3@dobro.local', name: 'Елена Морозова', details: 'Казань · 88 ч · экология', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed4@dobro.local', name: 'Игорь Волков', details: 'Екатеринбург · 65 ч · документы', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed5@dobro.local', name: 'Мария Кузнецова', details: 'Новосибирск · 48 ч · дети', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed6@dobro.local', name: 'Сергей Лебедев', details: 'Москва · 32 ч · экология', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed7@dobro.local', name: 'Ольга Фёдорова', details: 'Санкт-Петербург · 28 ч · психология', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed8@dobro.local', name: 'Павел Новиков', details: 'Казань · 18 ч · верстка', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed9@dobro.local', name: 'Татьяна Романова', details: 'Екатеринбург · 12 ч · логопедия', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed10@dobro.local', name: 'Николай Смирнов', details: 'Новосибирск · 5 ч · фотография', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed11@dobro.local', name: 'Вера Алексеева', details: 'Москва · 42 ч · пожилые', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed12@dobro.local', name: 'Руслан Ганиев', details: 'Казань · 36 ч · животные', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed13@dobro.local', name: 'Ксения Белова', details: 'Санкт-Петербург · 54 ч · наставничество', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed14@dobro.local', name: 'Артём Захаров', details: 'Москва · 27 ч · аналитика', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed15@dobro.local', name: 'Лилия Сафарова', details: 'Казань · 63 ч · регистрация', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed16@dobro.local', name: 'Георгий Орлов', details: 'Екатеринбург · 21 ч · склад', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed17@dobro.local', name: 'Алина Зайцева', details: 'Новосибирск · 16 ч · карты', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed18@dobro.local', name: 'Михаил Карпов', details: 'Москва · 31 ч · спорт', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed19@dobro.local', name: 'Дарья Мельникова', details: 'Санкт-Петербург · 24 ч · тексты', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed20@dobro.local', name: 'Степан Никитин', details: 'Москва · 19 ч · подростки', password: DEMO_VOLUNTEER_PASSWORD },
+    { email: 'vol.seed21@dobro.local', name: 'Юлия Осипова', details: 'Екатеринбург · 9 ч · дизайн', password: DEMO_VOLUNTEER_PASSWORD },
+];
+
+const DEMO_ORGANIZERS: DemoAccount[] = [
+    { email: 'organizer@volunex.local', name: 'Добрый город', details: 'Городские инициативы · Москва', password: DEMO_ORGANIZER_PASSWORD },
+    { email: 'rkk.organizer@dobro.local', name: 'Российский Красный Крест', details: 'Здоровье и донорство · Москва', password: DEMO_ORGANIZER_PASSWORD },
+    { email: 'teplo.organizer@dobro.local', name: 'Тепло рядом', details: 'Социальная помощь · Екатеринбург', password: DEMO_ORGANIZER_PASSWORD },
+    { email: 'animals.organizer@dobro.local', name: 'Фонд помощи животным', details: 'Зооволонтёрство · Казань', password: DEMO_ORGANIZER_PASSWORD },
+    { email: 'victory.organizer@dobro.local', name: 'Волонтёры Победы', details: 'Память и события · Москва', password: DEMO_ORGANIZER_PASSWORD },
+];
+
 // --- Login Page ---
 
 export const LoginPage: React.FC = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [activeDemoGroup, setActiveDemoGroup] = useState<DemoAccountGroup | null>(null);
     const { login, isLoading, authError, clearError } = useAppStore();
     const navigate = useNavigate();
     const { t } = useTranslation();
@@ -160,18 +199,11 @@ export const LoginPage: React.FC = () => {
         }
     };
 
-    const QUICK_LOGIN_CREDENTIALS: Record<string, string> = {
-        'admin@volunex.local': 'AdminVolunex2026!',
-        'volunteer@volunex.local': 'VolunexVol2026!',
-        'organizer@volunex.local': 'VolunexOrg2026!',
-    };
-    const quickLogin = async (emailValue: string) => {
-        const passwordValue = QUICK_LOGIN_CREDENTIALS[emailValue];
-        if (!passwordValue) return;
+    const quickLogin = async (account: DemoAccount) => {
         clearError();
-        setEmail(emailValue);
-        setPassword(passwordValue);
-        await login(emailValue, passwordValue);
+        setEmail(account.email);
+        setPassword(account.password);
+        await login(account.email, account.password);
         const store = useAppStore.getState();
         if (store.currentUser) {
             let pending: string | null = null;
@@ -200,50 +232,68 @@ export const LoginPage: React.FC = () => {
             quote={t('auth.loginQuote')}
             author={t('auth.loginQuoteAuthor')}
         >
-            {/* Быстрый вход для локальной проверки seed-аккаунтов */}
-            <div className="mb-6 p-4 rounded-2xl border border-amber-200 bg-amber-50/80">
-                <div className="text-amber-800 text-sm font-semibold mb-3">Быстрый вход для проверки</div>
-                <p className="text-xs text-amber-700/90 mb-3">Один клик по тестовому аккаунту</p>
-                <div className="flex flex-wrap gap-2">
+            <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50/80 p-4">
+                <div className="text-sm font-semibold text-amber-900">Быстрый вход для проверки</div>
+                <p className="mt-1 text-xs text-amber-700/90">Выберите конкретный демо-профиль, чтобы открыть нужный сценарий.</p>
+                <div className="mt-4 grid gap-2 sm:grid-cols-3">
                     <button
                         type="button"
-                        onClick={() => quickLogin('admin@volunex.local')}
+                        onClick={() => quickLogin(DEMO_ADMIN_ACCOUNT)}
                         disabled={isLoading}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-50 text-amber-900 text-sm font-medium transition-colors disabled:opacity-60"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-white px-3 py-2.5 text-sm font-medium text-amber-950 transition-colors hover:bg-amber-50 disabled:opacity-60"
                     >
                         <ShieldCheck size={16} /> Админ
                     </button>
                     <button
                         type="button"
-                        onClick={() => quickLogin('volunteer@volunex.local')}
+                        onClick={() => setActiveDemoGroup(activeDemoGroup === 'volunteer' ? null : 'volunteer')}
                         disabled={isLoading}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-50 text-amber-900 text-sm font-medium transition-colors disabled:opacity-60"
+                        className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors disabled:opacity-60 ${
+                            activeDemoGroup === 'volunteer'
+                                ? 'border-stone-900 bg-stone-900 text-white'
+                                : 'border-amber-300 bg-white text-amber-950 hover:bg-amber-50'
+                        }`}
                     >
-                        <UserCircle size={16} /> Волонтёр
+                        <UserCircle size={16} /> Волонтёр <ChevronDown size={14} className={activeDemoGroup === 'volunteer' ? 'rotate-180 transition-transform' : 'transition-transform'} />
                     </button>
                     <button
                         type="button"
-                        onClick={() => quickLogin('organizer@volunex.local')}
+                        onClick={() => setActiveDemoGroup(activeDemoGroup === 'organizer' ? null : 'organizer')}
                         disabled={isLoading}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-50 text-amber-900 text-sm font-medium transition-colors disabled:opacity-60"
+                        className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors disabled:opacity-60 ${
+                            activeDemoGroup === 'organizer'
+                                ? 'border-stone-900 bg-stone-900 text-white'
+                                : 'border-amber-300 bg-white text-amber-950 hover:bg-amber-50'
+                        }`}
                     >
-                        <OrgIcon size={16} /> Организатор
+                        <OrgIcon size={16} /> Организатор <ChevronDown size={14} className={activeDemoGroup === 'organizer' ? 'rotate-180 transition-transform' : 'transition-transform'} />
                     </button>
                 </div>
+
+                {activeDemoGroup && (
+                    <div className="mt-3 max-h-72 overflow-y-auto rounded-2xl border border-amber-200 bg-white p-2 shadow-sm">
+                        {(activeDemoGroup === 'volunteer' ? DEMO_VOLUNTEERS : DEMO_ORGANIZERS).map((account) => (
+                            <button
+                                type="button"
+                                key={account.email}
+                                onClick={() => quickLogin(account)}
+                                disabled={isLoading}
+                                className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-stone-50 disabled:opacity-60"
+                            >
+                                <span>
+                                    <span className="block text-sm font-semibold text-stone-900">{account.name}</span>
+                                    <span className="block text-xs text-stone-500">{account.details}</span>
+                                </span>
+                                <span className="shrink-0 rounded-full bg-stone-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                                    Войти
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
 
             <form onSubmit={handleSubmit} className="mt-8">
-                 {/* Social Login Mock */}
-                 <div className="flex gap-4 mb-8">
-                    <SocialButton icon={Globe} label={t('auth.socialGoogle')} />
-                    <SocialButton icon={Github} label={t('auth.socialGithub')} />
-                </div>
-
-                <div className="relative flex items-center justify-center mb-8">
-                    <div className="absolute inset-x-0 h-px bg-stone-200"></div>
-                    <span className="relative bg-stone-50 px-4 text-xs uppercase tracking-widest text-stone-400">{t('auth.orEmail')}</span>
-                </div>
-
                 <TextField
                     label={t('auth.yourEmail')}
                     icon={Mail}
@@ -356,11 +406,6 @@ export const SignupPage: React.FC = () => {
                     />
                 </div>
 
-                <div className="flex gap-4 mb-6">
-                    <SocialButton icon={Globe} label={t('auth.socialGoogle')} />
-                    <SocialButton icon={Github} label={t('auth.socialGithub')} />
-                </div>
-                
                 <div className="space-y-1">
                     <TextField
                         label={t('auth.name')}

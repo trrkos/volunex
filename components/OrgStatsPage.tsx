@@ -4,7 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsive
 import { Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from './ui/Layouts';
-import { Button } from './ui';
+import { Button, SelectField } from './ui';
 import { useAppStore } from '../store';
 import {
   getApiClient,
@@ -20,6 +20,24 @@ type OpportunityStat = {
   byStatus: { pending: number; approved: number; rejected: number };
   fillRate: number | null;
 };
+
+const DROP_OFF_STAGE_LABELS: Record<string, string> = {
+  'View → Apply stage': 'Просмотр → отклик',
+  'Apply → Accept stage': 'Отклик → принятие',
+  'Accept → Attend stage': 'Принятие → участие',
+  'Attend → Review stage': 'Участие → отзыв',
+};
+
+function formatDropOffStage(stage: string) {
+  return DROP_OFF_STAGE_LABELS[stage] ?? stage;
+}
+
+function dropOffTipKey(stage: string) {
+  if (stage === 'View → Apply stage') return 'orgStats.dropOffTipViewApply';
+  if (stage === 'Apply → Accept stage') return 'orgStats.dropOffTipApplyAccept';
+  if (stage === 'Accept → Attend stage') return 'orgStats.dropOffTipAcceptAttend';
+  return 'orgStats.dropOffTipAttendReview';
+}
 
 export const OrgStatsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -146,7 +164,7 @@ export const OrgStatsPage: React.FC = () => {
 
     return {
       opportunityId: 'all',
-      title: 'All opportunities',
+      title: t('orgStats.allOpportunities'),
       funnel: {
         views: totals.views,
         applications: totals.applications,
@@ -159,48 +177,48 @@ export const OrgStatsPage: React.FC = () => {
         totals.acceptedTotal > 0 ? Math.round((totals.weightedTime / totals.acceptedTotal) * 10) / 10 : 0,
       dropOffStage,
     } satisfies OrganizerFunnelOpportunity;
-  }, [funnel, selectedOpportunityId]);
+  }, [funnel, selectedOpportunityId, t]);
 
   const funnelRows = useMemo(() => {
     if (!selectedFunnel) return [];
     return [
       {
         key: 'views',
-        label: 'Views',
+        label: t('orgStats.funnelStages.views'),
         count: selectedFunnel.funnel.views,
         percentText: '',
         colorClass: 'bg-emerald-300',
       },
       {
         key: 'applications',
-        label: 'Applications',
+        label: t('orgStats.funnelStages.applications'),
         count: selectedFunnel.funnel.applications,
-        percentText: `${selectedFunnel.conversionRates.viewToApply.toFixed(1)}% of views`,
+        percentText: t('orgStats.percentOf.views', { percent: selectedFunnel.conversionRates.viewToApply.toFixed(1) }),
         colorClass: 'bg-emerald-400',
       },
       {
         key: 'accepted',
-        label: 'Accepted',
+        label: t('orgStats.funnelStages.accepted'),
         count: selectedFunnel.funnel.accepted,
-        percentText: `${selectedFunnel.conversionRates.applyToAccept.toFixed(1)}% of applications`,
+        percentText: t('orgStats.percentOf.applications', { percent: selectedFunnel.conversionRates.applyToAccept.toFixed(1) }),
         colorClass: 'bg-emerald-500',
       },
       {
         key: 'attended',
-        label: 'Attended',
+        label: t('orgStats.funnelStages.attended'),
         count: selectedFunnel.funnel.attended,
-        percentText: `${selectedFunnel.conversionRates.acceptToAttend.toFixed(1)}% of accepted`,
+        percentText: t('orgStats.percentOf.accepted', { percent: selectedFunnel.conversionRates.acceptToAttend.toFixed(1) }),
         colorClass: 'bg-emerald-600',
       },
       {
         key: 'reviewed',
-        label: 'Reviewed',
+        label: t('orgStats.funnelStages.reviewed'),
         count: selectedFunnel.funnel.reviewed,
-        percentText: `${selectedFunnel.conversionRates.attendToReview.toFixed(1)}% of attended`,
+        percentText: t('orgStats.percentOf.attended', { percent: selectedFunnel.conversionRates.attendToReview.toFixed(1) }),
         colorClass: 'bg-emerald-700',
       },
     ];
-  }, [selectedFunnel]);
+  }, [selectedFunnel, t]);
 
   const maxFunnelValue = Math.max(...funnelRows.map((row) => row.count), 1);
 
@@ -266,9 +284,9 @@ export const OrgStatsPage: React.FC = () => {
                       labelFormatter={(_, payload) => payload[0]?.payload?.fullTitle ?? ''}
                     />
                     <Legend />
-                    <Bar dataKey="pending" name={t('opportunities.status.pending', 'На рассмотрении')} fill="#f59e0b" stackId="a" />
-                    <Bar dataKey="approved" name={t('opportunities.status.approved', 'Одобрено')} fill="#10b981" stackId="a" />
-                    <Bar dataKey="rejected" name={t('opportunities.status.rejected', 'Отклонено')} fill="#ef4444" stackId="a" />
+                    <Bar dataKey="pending" name={t('orgStats.status.pending')} fill="#f59e0b" stackId="a" />
+                    <Bar dataKey="approved" name={t('orgStats.status.approved')} fill="#10b981" stackId="a" />
+                    <Bar dataKey="rejected" name={t('orgStats.status.rejected')} fill="#ef4444" stackId="a" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -279,9 +297,9 @@ export const OrgStatsPage: React.FC = () => {
                     <tr className="border-b border-stone-200 bg-stone-50/80">
                       <th className="px-4 py-3 font-semibold text-stone-700">{t('orgStats.tableTitle', 'Инициатива')}</th>
                       <th className="px-4 py-3 font-semibold text-stone-700 tabular-nums">{t('orgStats.tableTotal', 'Всего')}</th>
-                      <th className="px-4 py-3 font-semibold text-stone-700 tabular-nums">{t('opportunities.status.pending', 'На рассмотрении')}</th>
-                      <th className="px-4 py-3 font-semibold text-stone-700 tabular-nums">{t('opportunities.status.approved', 'Одобрено')}</th>
-                      <th className="px-4 py-3 font-semibold text-stone-700 tabular-nums">{t('opportunities.status.rejected', 'Отклонено')}</th>
+                      <th className="px-4 py-3 font-semibold text-stone-700 tabular-nums">{t('orgStats.status.pending')}</th>
+                      <th className="px-4 py-3 font-semibold text-stone-700 tabular-nums">{t('orgStats.status.approved')}</th>
+                      <th className="px-4 py-3 font-semibold text-stone-700 tabular-nums">{t('orgStats.status.rejected')}</th>
                       <th className="px-4 py-3 font-semibold text-stone-700 tabular-nums">{t('orgStats.fillRate', 'Заполняемость %')}</th>
                     </tr>
                   </thead>
@@ -304,27 +322,22 @@ export const OrgStatsPage: React.FC = () => {
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h2 className="text-lg font-semibold text-stone-900">
-                      {t('orgStats.funnelTitle', 'Funnel')}
+                      {t('orgStats.funnelTitle')}
                     </h2>
                     <p className="text-sm text-stone-500">
                       {t('orgStats.funnelSubtitle', 'Путь от просмотра инициативы до отзыва')}
                     </p>
                   </div>
-                  <label className="text-sm text-stone-600">
-                    <span className="mb-1 block">{t('orgStats.funnelSelector', 'Инициатива')}</span>
-                    <select
-                      value={selectedOpportunityId}
-                      onChange={(e) => setSelectedOpportunityId(e.target.value)}
-                      className="w-64 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-700 focus:border-emerald-500 focus:outline-none"
-                    >
-                      <option value="all">{t('orgStats.allOpportunities', 'All opportunities')}</option>
-                      {funnel.map((item) => (
-                        <option key={item.opportunityId} value={item.opportunityId}>
-                          {item.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <SelectField
+                    label={t('orgStats.funnelSelector')}
+                    options={[
+                      { value: 'all', label: t('orgStats.allOpportunities') },
+                      ...funnel.map((item) => ({ value: item.opportunityId, label: item.title })),
+                    ]}
+                    value={selectedOpportunityId}
+                    onChange={setSelectedOpportunityId}
+                    className="w-full sm:w-72"
+                  />
                 </div>
 
                 {selectedFunnel ? (
@@ -354,16 +367,10 @@ export const OrgStatsPage: React.FC = () => {
 
                     <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
                       <p className="text-sm font-medium text-stone-900">
-                        {t('orgStats.dropOffTitle', 'Most drop-off happens at')}: {selectedFunnel.dropOffStage}
+                        {t('orgStats.dropOffTitle')}: {formatDropOffStage(selectedFunnel.dropOffStage)}
                       </p>
                       <p className="mt-1 text-sm text-stone-600">
-                        {selectedFunnel.dropOffStage === 'View → Apply stage'
-                          ? t('orgStats.dropOffTipViewApply', 'Tip: Add more photos and clearer description')
-                          : selectedFunnel.dropOffStage === 'Apply → Accept stage'
-                            ? t('orgStats.dropOffTipApplyAccept', 'Tip: Speed up first response and simplify screening')
-                            : selectedFunnel.dropOffStage === 'Accept → Attend stage'
-                              ? t('orgStats.dropOffTipAcceptAttend', 'Tip: Send reminders and logistics details earlier')
-                              : t('orgStats.dropOffTipAttendReview', 'Tip: Ask for feedback right after event completion')}
+                        {t(dropOffTipKey(selectedFunnel.dropOffStage))}
                       </p>
                     </div>
                   </>

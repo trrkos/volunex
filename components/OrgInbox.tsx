@@ -24,6 +24,30 @@ function dueLabel(t: (k: string, p?: any) => string, slaDueAt?: string) {
   return t('orgInbox.sla.inHours', { n: h });
 }
 
+function roleLabel(t: (k: string) => string, role: OrgMemberRole) {
+  return t(`orgTeam.roles.${role.toLowerCase()}`);
+}
+
+const SYSTEM_MESSAGE_KEY_BY_TEXT: Record<string, string> = {
+  Applied: 'messages.system.applied',
+  'Application approved': 'messages.system.approved',
+  'Application rejected': 'messages.system.rejected',
+  'Application completed': 'messages.system.completed',
+  'Application pending': 'messages.system.pending',
+  'Application submitted': 'messages.system.submitted',
+  'Added to waitlist': 'messages.system.waitlisted',
+  'Status updated': 'messages.system.updated',
+};
+
+function localizeSystemMessageText(t: (key: string) => string, text: string): string {
+  const directKey = SYSTEM_MESSAGE_KEY_BY_TEXT[text.trim()];
+  if (directKey) return t(directKey);
+  const statusMatch = text.match(/^Status changed to (APPROVED|REJECTED|COMPLETED|PENDING|WAITLISTED|SUBMITTED)$/);
+  if (!statusMatch) return text;
+  const statusKey = statusMatch[1].toLowerCase();
+  return t(SYSTEM_MESSAGE_KEY_BY_TEXT[`Application ${statusKey}`] ?? 'messages.system.updated');
+}
+
 export const OrgInboxPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -59,7 +83,10 @@ export const OrgInboxPage: React.FC = () => {
     return orgMembers.find((m) => m.organizationId === orgId && m.userId === currentUser.id)?.role ?? null;
   }, [currentUser, orgId, orgMembers]);
 
-  const ownerUserId = useMemo(() => (orgId.startsWith('org_') ? orgId.slice(4) : orgId), [orgId]);
+  const ownerUserId = useMemo(
+    () => orgMembers.find((m) => m.organizationId === orgId && m.role === OrgMemberRole.OWNER)?.userId ?? currentUser?.id ?? orgId,
+    [currentUser?.id, orgId, orgMembers],
+  );
 
   const canWrite = !!myRole && myRole !== OrgMemberRole.VIEWER;
 
@@ -173,6 +200,8 @@ export const OrgInboxPage: React.FC = () => {
   ];
 
   const templates = orgQuickReplies.filter((x) => x.organizationId === orgId);
+  const memberOptionLabel = ({ m, u }: { m: { role: OrgMemberRole }; u: { name?: string | null } | null }) =>
+    `${u?.name ?? t('orgTeam.unknownUser')} — ${roleLabel(t, m.role)}`;
 
   return (
     <PageContainer className="pb-20">
@@ -263,6 +292,13 @@ export const OrgInboxPage: React.FC = () => {
               )}
               {rows.map(({ c, a, assignedTo, overdue, meta, state }) => {
                 const last = c.messages.length ? c.messages[c.messages.length - 1] : null;
+                const preview = last
+                  ? last.isSystem
+                    ? t('messages.systemPreview', { text: localizeSystemMessageText(t, String(last.text ?? '')) })
+                    : !last.text && last.attachments?.length
+                      ? t('messages.attachmentsPreview', { count: last.attachments.length })
+                      : last.text
+                  : t('messages.startChat');
                 const stateLabel =
                   state === OrgConversationState.DONE
                     ? t('orgInbox.stateFilter.done')
@@ -309,13 +345,13 @@ export const OrgInboxPage: React.FC = () => {
                               <span className="text-stone-300">•</span>
                               <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-stone-200 bg-white text-[10px] font-bold uppercase tracking-widest text-stone-700">
                                 <FileText size={14} className="text-stone-500" />
-                                NOTE
+                                {t('orgInbox.noteBadge')}
                               </span>
                             </>
                           )}
                         </div>
                         <div className="mt-3 text-xs text-stone-500 truncate">
-                          {last ? last.text : t('messages.startChat')}
+                          {preview}
                         </div>
                         {!!(meta?.internalNote && meta.internalNote.trim()) && (
                           <div className="mt-2 text-xs text-stone-600 truncate" title={meta?.internalNote ?? ''}>
@@ -371,15 +407,15 @@ export const OrgInboxPage: React.FC = () => {
 
                       <SelectField
                         label={t('orgInbox.assignee')}
-                        options={[t('orgInbox.unassigned'), ...members.map(({ m, u }) => `${u?.name ?? 'User'} — ${m.role}`)]}
+                        options={[t('orgInbox.unassigned'), ...members.map(memberOptionLabel)]}
                         value={
                           assignedTo
-                            ? `${assignedTo.name} — ${orgMembers.find((m) => m.organizationId === orgId && m.userId === assignedTo.id)?.role ?? ''}`
+                            ? `${assignedTo.name} — ${roleLabel(t, orgMembers.find((m) => m.organizationId === orgId && m.userId === assignedTo.id)?.role ?? OrgMemberRole.VIEWER)}`
                             : t('orgInbox.unassigned')
                         }
                         onChange={(v) => {
                           // simple mapping: compare against members labels
-                          const pick = members.find(({ m, u }) => `${u?.name ?? 'User'} — ${m.role}` === v);
+                          const pick = members.find((member) => memberOptionLabel(member) === v);
                           void (async () => {
                             const res = await setConversationAssignment(c.id, pick?.u?.id, { slaDueAt: a?.slaDueAt, priority: a?.priority });
                             if ('error' in res) toast.error(getApiErrorMessage(t, res.error));
@@ -565,4 +601,3 @@ export const OrgInboxPage: React.FC = () => {
     </PageContainer>
   );
 };
-
