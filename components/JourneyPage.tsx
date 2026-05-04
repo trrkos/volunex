@@ -8,7 +8,7 @@ import {
 import {
   ArrowLeft, Clock, MapPin, Award, Leaf, Utensils,
   ClipboardList, Timer, Medal, ScrollText, Share2, Download, Copy, X,
-  TrendingUp, TrendingDown, Minus,
+  TrendingUp, TrendingDown, Minus, Activity, CalendarDays, Lightbulb, BarChart3,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -295,9 +295,15 @@ const EVENT_ICON: Record<string, { icon: React.ComponentType<{ size?: number; cl
   badge: { icon: Medal, color: 'bg-amber-100 text-amber-700' },
   certificate: { icon: ScrollText, color: 'bg-violet-100 text-violet-700' },
 };
+
+function stripLeadingDecorativeIcon(text: string): string {
+  return text.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+}
+
 const TimelineCard: React.FC<{ event: JourneyTimelineEvent; index: number }> = ({ event, index }) => {
   const isLeft = index % 2 === 0;
   const { icon: Icon, color } = EVENT_ICON[event.type] ?? EVENT_ICON.hours;
+  const title = stripLeadingDecorativeIcon(event.title);
 
   return (
     <motion.div
@@ -314,7 +320,7 @@ const TimelineCard: React.FC<{ event: JourneyTimelineEvent; index: number }> = (
         <p className="text-xs text-stone-400 mb-1">
           {new Date(event.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
-        <p className="text-sm font-semibold text-stone-800 leading-snug">{event.title}</p>
+        <p className="text-sm font-semibold text-stone-800 leading-snug">{title}</p>
         <p className="text-xs text-stone-500 mt-0.5">{event.description}</p>
       </div>
     </motion.div>
@@ -501,12 +507,17 @@ function buildChartData(
 }
 
 const TREND_CONFIG = {
-  growing: { label: '📈 Растёт', color: 'bg-green-100 text-green-800 border-green-200', icon: TrendingUp },
-  stable: { label: '➡️ Стабильно', color: 'bg-stone-100 text-stone-700 border-stone-200', icon: Minus },
-  declining: { label: '📉 Снижается', color: 'bg-red-100 text-red-700 border-red-200', icon: TrendingDown },
+  growing: { label: 'Растёт', color: 'bg-green-100 text-green-800 border-green-200', icon: TrendingUp },
+  stable: { label: 'Стабильно', color: 'bg-stone-100 text-stone-700 border-stone-200', icon: Minus },
+  declining: { label: 'Снижается', color: 'bg-red-100 text-red-700 border-red-200', icon: TrendingDown },
 };
 
-const INSIGHT_ICONS = ['🔮', '📅', '💡', '📊'];
+const INSIGHT_ICONS: React.ComponentType<{ size?: number; className?: string }>[] = [
+  Activity,
+  CalendarDays,
+  Lightbulb,
+  BarChart3,
+];
 
 const PredictionSection: React.FC<{
   heatmap: JourneyHeatmapDay[];
@@ -528,8 +539,9 @@ const PredictionSection: React.FC<{
       className="bg-white rounded-[2rem] border border-stone-200 p-6 space-y-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-bold uppercase tracking-widest text-stone-500">
-          Прогноз активности 🔮
+        <h3 className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-stone-500">
+          Прогноз активности
+          <Activity size={14} className="text-stone-400" aria-hidden="true" />
         </h3>
         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold border ${trendCfg.color}`}>
           <TrendIcon size={14} />
@@ -619,15 +631,20 @@ const PredictionSection: React.FC<{
 
       {forecast.insights.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {forecast.insights.map((insight, i) => (
-            <div
-              key={i}
-              className="flex items-start gap-2 bg-stone-50 border border-stone-100 rounded-2xl p-4"
-            >
-              <span className="text-lg shrink-0 mt-0.5">{INSIGHT_ICONS[i] ?? '💡'}</span>
+          {forecast.insights.map((insight, i) => {
+            const InsightIcon = INSIGHT_ICONS[i] ?? Lightbulb;
+            return (
+              <div
+                key={i}
+                className="flex items-start gap-3 bg-stone-50 border border-stone-100 rounded-2xl p-4"
+              >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white border border-stone-200 text-stone-500">
+                <InsightIcon size={15} />
+              </span>
               <p className="text-sm text-stone-600 leading-snug">{insight}</p>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </motion.div>
@@ -820,7 +837,7 @@ export const JourneyPage: React.FC = () => {
               </div>
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-sm font-semibold">
-                  <span>{dnaProfile.profile.emoji}</span>
+                  <Medal size={14} />
                   <span>{dnaProfile.dnaType}</span>
                 </div>
                 <p className="mt-3 text-stone-900 font-semibold">{dnaProfile.profile.title}</p>

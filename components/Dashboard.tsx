@@ -246,7 +246,7 @@ const VolunteerDashboard = () => {
                             action={
                             <button
                                 type="button"
-                                onClick={() => navigate('/hours')}
+                                onClick={() => navigate('/achievements')}
                                 className="text-xs font-bold uppercase tracking-widest text-stone-600 dark:text-gray-400 hover:text-stone-900 dark:hover:text-gray-100 border-b border-transparent hover:border-stone-900 dark:hover:border-gray-100 pb-0.5 transition-colors"
                             >
                                 {t('dashboard.vol.badgesAction')}

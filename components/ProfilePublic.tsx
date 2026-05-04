@@ -158,6 +158,8 @@ export const ProfilePublicPage: React.FC = () => {
   const displayRating = primaryOrganization?.orgAvgRating ?? avgRating;
   const displayRatingValue = displayRating ?? 0;
   const hasOrganizerReviews = profile?.role === UserRole.ORGANIZER && displayReviewCount > 0 && displayRating != null;
+  const isOwnProfile = Boolean(currentUser && profile && currentUser.id === profile.id);
+  const showPersonalRecommendations = Boolean(profile?.role === UserRole.VOLUNTEER && isOwnProfile);
 
   if (!profile && profileLoading) {
     return (
@@ -277,14 +279,16 @@ export const ProfilePublicPage: React.FC = () => {
                     {t('reportModal.reportButton')}
                   </button>
                 )}
-                <Button
-                  variant="secondary"
-                  onClick={() => navigate('/recommendations')}
-                  className="rounded-2xl"
-                >
-                  <Sparkles size={18} />
-                  {t('profile.seeRecommendations')}
-                </Button>
+                {showPersonalRecommendations && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate('/recommendations')}
+                    className="rounded-2xl"
+                  >
+                    <Sparkles size={18} />
+                    {t('profile.seeRecommendations')}
+                  </Button>
+                )}
               </div>
               {reportOpen && (
                   <ReportModal

@@ -1,13 +1,196 @@
 /* eslint-disable react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any -- see LINT-WARNINGS.md */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Award, Clock, Download, PlusCircle, Trophy, XCircle, ChevronRight, ArrowLeft } from 'lucide-react';
+import { Award, Clock, Download, PlusCircle, Trophy, XCircle, ChevronRight, ArrowLeft, CalendarDays, ChevronLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { HourEntryStatus, UserRole } from '../types';
 import { PageContainer } from './ui/Layouts';
 import { Button, PillTabs, SelectField, SkeletonTable, TextAreaField, TextField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
+import { cn } from '../utils/cn';
+
+function formatDateInput(dateValue: Date): string {
+  const year = dateValue.getFullYear();
+  const month = String(dateValue.getMonth() + 1).padStart(2, '0');
+  const day = String(dateValue.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function parseDateInput(value: string): Date | null {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const dateValue = new Date(year, month - 1, day);
+  return Number.isNaN(dateValue.getTime()) ? null : dateValue;
+}
+
+function formatDateDisplay(value: string): string {
+  const dateValue = parseDateInput(value);
+  if (!dateValue) return 'дд.мм.гггг';
+
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(dateValue);
+}
+
+function addMonths(dateValue: Date, amount: number): Date {
+  return new Date(dateValue.getFullYear(), dateValue.getMonth() + amount, 1);
+}
+
+const WEEK_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+const HoursDateField: React.FC<{
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}> = ({ label, value, onChange }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [viewMonth, setViewMonth] = useState(() => parseDateInput(value) ?? new Date());
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const selectedDate = parseDateInput(value);
+  const today = new Date();
+
+  useEffect(() => {
+    if (isOpen) setViewMonth(parseDateInput(value) ?? new Date());
+  }, [isOpen, value]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [isOpen]);
+
+  const monthStart = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1);
+  const startOffset = (monthStart.getDay() + 6) % 7;
+  const calendarStart = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1 - startOffset);
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(calendarStart);
+    day.setDate(calendarStart.getDate() + index);
+    return day;
+  });
+
+  const monthLabelRaw = new Intl.DateTimeFormat('ru-RU', {
+    month: 'long',
+    year: 'numeric',
+  }).format(viewMonth);
+  const monthLabel = monthLabelRaw.charAt(0).toUpperCase() + monthLabelRaw.slice(1).replace(/\s*г\.$/, '');
+  const isSameDay = (a: Date | null, b: Date) =>
+    !!a && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+  return (
+    <div ref={containerRef} className="relative mb-5">
+      <label className="block text-xs font-bold uppercase text-stone-400 mb-2 ml-1">
+        {label}
+      </label>
+      <button
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        className={cn(
+          'flex w-full items-center justify-between rounded-2xl border bg-stone-50 px-4 py-4 text-left text-stone-900 transition-all focus:outline-none',
+          isOpen ? 'border-stone-900 bg-white ring-1 ring-stone-900' : 'border-stone-200 hover:border-stone-300'
+        )}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+      >
+        <span className={cn('font-medium tabular-nums', !value ? 'text-stone-400' : '')}>
+          {formatDateDisplay(value)}
+        </span>
+        <CalendarDays size={20} className={isOpen ? 'text-stone-900' : 'text-stone-400'} />
+      </button>
+
+      {isOpen && (
+        <div className="absolute left-0 right-0 top-full z-50 mt-2 rounded-[1.5rem] border border-stone-200 bg-white p-4 shadow-2xl shadow-stone-900/10">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Выберите дату</div>
+              <div className="mt-1 font-serif text-lg font-bold text-stone-900">{monthLabel}</div>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setViewMonth((prev) => addMonths(prev, -1))}
+                className="grid h-9 w-9 place-items-center rounded-xl text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                aria-label="Предыдущий месяц"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMonth((prev) => addMonths(prev, 1))}
+                className="grid h-9 w-9 place-items-center rounded-xl text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                aria-label="Следующий месяц"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-wider text-stone-400">
+            {WEEK_DAYS.map((day) => (
+              <div key={day} className="py-1">{day}</div>
+            ))}
+          </div>
+          <div className="mt-1 grid grid-cols-7 gap-1">
+            {days.map((day) => {
+              const isOutside = day.getMonth() !== viewMonth.getMonth();
+              const isSelected = isSameDay(selectedDate, day);
+              const isToday = isSameDay(today, day);
+              return (
+                <button
+                  key={day.toISOString()}
+                  type="button"
+                  onClick={() => {
+                    onChange(formatDateInput(day));
+                    setIsOpen(false);
+                  }}
+                  className={cn(
+                    'relative grid h-9 place-items-center rounded-xl text-sm font-semibold tabular-nums transition-all',
+                    isSelected
+                      ? 'bg-stone-900 text-white shadow-lg shadow-stone-900/20'
+                      : isOutside
+                        ? 'text-stone-300 hover:bg-stone-50 hover:text-stone-500'
+                        : 'text-stone-700 hover:bg-stone-100 hover:text-stone-950',
+                    isToday && !isSelected ? 'ring-1 ring-stone-300' : ''
+                  )}
+                >
+                  {day.getDate()}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                onChange('');
+                setIsOpen(false);
+              }}
+              className="rounded-xl px-3 py-1.5 text-xs font-bold text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+            >
+              Очистить
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onChange(formatDateInput(new Date()));
+                setIsOpen(false);
+              }}
+              className="rounded-xl bg-stone-100 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-200"
+            >
+              Сегодня
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const HoursCertificatesPage: React.FC = () => {
   const { t } = useTranslation();
@@ -190,11 +373,10 @@ export const HoursCertificatesPage: React.FC = () => {
                 value={oppTitle || myOpportunities[0]}
                 onChange={(v) => setOppTitle(v)}
               />
-              <TextField
+              <HoursDateField
                 label={t('hoursFlow.form.date')}
-                type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={setDate}
               />
               <TextField
                 label={t('hoursFlow.form.hours')}

@@ -1,16 +1,18 @@
-import React, { useMemo, useState, useEffect } from 'react';
-import { Trophy, ArrowLeft, Medal, Search, ChevronRight, MapPin, Flame, Star, ShieldCheck, Building2 } from 'lucide-react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { Trophy, ArrowLeft, Medal, Search, ChevronRight, ChevronDown, MapPin, Flame, Star, ShieldCheck, Building2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
-import { ApplicationStatus, UserRole } from '../types';
+import { ApplicationStatus, type Opportunity, UserRole } from '../types';
 import { PageContainer } from './ui/Layouts';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { SkeletonTable } from './ui';
 import { getUserDisplayName } from '../utils/userLabels';
+import { cn } from '../utils/cn';
 
 interface TopOrgRow {
   id: string;
+  profileId: string;
   name: string;
   type?: string | null;
   isVerified: boolean;
@@ -30,13 +32,63 @@ interface LeaderboardRow {
     isCurrentUser: boolean;
 }
 
-const DEMO_TOP_ORGS: TopOrgRow[] = [
-  { id: 'demo-org-city', name: 'Добрый город', type: 'Городские инициативы', isVerified: true, avgRating: 4.9, reviewCount: 42 },
-  { id: 'demo-org-red-cross', name: 'Российский Красный Крест', type: 'Социальная помощь', isVerified: true, avgRating: 4.8, reviewCount: 38 },
-  { id: 'demo-org-warmth', name: 'Тепло рядом', type: 'Помощь пожилым', isVerified: true, avgRating: 4.8, reviewCount: 31 },
-  { id: 'demo-org-animals', name: 'Фонд помощи животным', type: 'Зооволонтёрство', isVerified: true, avgRating: 4.7, reviewCount: 27 },
-  { id: 'demo-org-victory', name: 'Волонтёры Победы', type: 'Память и события', isVerified: true, avgRating: 4.7, reviewCount: 24 },
-];
+function buildTopOrganizations(opportunities: Opportunity[]): TopOrgRow[] {
+    const byOrganization = new Map<string, TopOrgRow>();
+
+    opportunities.forEach((opp) => {
+        const name = opp.organization?.trim();
+        if (!name || opp.orgAvgRating == null || opp.orgReviewCount <= 0) return;
+
+        const id = opp.organizationId || opp.organizerId || name;
+        const candidate: TopOrgRow = {
+            id,
+            profileId: opp.organizerId,
+            name,
+            type: opp.category,
+            isVerified: Boolean(opp.orgIsVerified),
+            avgRating: opp.orgAvgRating,
+            reviewCount: opp.orgReviewCount,
+        };
+        const existing = byOrganization.get(id);
+        if (
+            !existing ||
+            candidate.reviewCount > existing.reviewCount ||
+            (candidate.reviewCount === existing.reviewCount && (candidate.avgRating ?? 0) > (existing.avgRating ?? 0))
+        ) {
+            byOrganization.set(id, candidate);
+        }
+    });
+
+    return [...byOrganization.values()]
+        .sort((a, b) => {
+            const ratingDiff = (b.avgRating ?? 0) - (a.avgRating ?? 0);
+            if (ratingDiff !== 0) return ratingDiff;
+            const reviewDiff = b.reviewCount - a.reviewCount;
+            if (reviewDiff !== 0) return reviewDiff;
+            return a.name.localeCompare(b.name);
+        })
+        .slice(0, 10);
+}
+
+function formatOrgType(value?: string | null): string | null {
+    if (!value) return null;
+    const normalized = value.trim();
+    const labels: Record<string, string> = {
+        urban: 'Городские инициативы',
+        social: 'Социальная помощь',
+        elderly: 'Помощь пожилым',
+        animals: 'Зооволонтёрство',
+        health: 'Здоровье',
+        ecology: 'Экология',
+        children: 'Дети',
+        education: 'Образование',
+        culture: 'Культура',
+        sport: 'Спорт',
+        it: 'IT-помощь',
+        mentorship: 'Наставничество',
+    };
+    return labels[normalized.toLowerCase()] ?? normalized;
+}
 
 function getInitials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -60,26 +112,125 @@ const InitialsAvatar: React.FC<{ name: string; src?: string; className?: string 
     </div>
 );
 
+const CityFilterDropdown: React.FC<{
+    value: string;
+    cities: string[];
+    allLabel: string;
+    ariaLabel: string;
+    onChange: (value: string) => void;
+}> = ({ value, cities, allLabel, ariaLabel, onChange }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const ref = useRef<HTMLDivElement | null>(null);
+    const options = useMemo(
+        () => [{ value: 'all', label: allLabel }, ...cities.map((city) => ({ value: city, label: city }))],
+        [allLabel, cities],
+    );
+    const active = options.find((option) => option.value === value) ?? options[0];
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const handlePointerDown = (event: MouseEvent) => {
+            if (!ref.current?.contains(event.target as Node)) setIsOpen(false);
+        };
+        document.addEventListener('mousedown', handlePointerDown);
+        return () => document.removeEventListener('mousedown', handlePointerDown);
+    }, [isOpen]);
+
+    return (
+        <div ref={ref} className="relative w-full shrink-0 sm:w-40">
+            <button
+                type="button"
+                onClick={() => setIsOpen((open) => !open)}
+                className={cn(
+                    'flex w-full items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 text-left text-sm font-medium text-stone-700 shadow-sm transition-all focus:outline-none dark:bg-gray-800 dark:text-gray-300',
+                    isOpen
+                        ? 'border-amber-400 ring-2 ring-amber-500/20'
+                        : 'border-stone-200 hover:border-stone-300 dark:border-gray-700'
+                )}
+                aria-label={ariaLabel}
+                aria-haspopup="listbox"
+                aria-expanded={isOpen}
+            >
+                <span className="truncate">{active.label}</span>
+                <ChevronDown
+                    size={18}
+                    className={cn('text-stone-400 transition-transform duration-200', isOpen ? 'rotate-180 text-stone-700' : '')}
+                />
+            </button>
+
+            <AnimatePresence>
+                {isOpen && (
+                    <motion.div
+                        initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 6, scale: 1 }}
+                        exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
+                        className="absolute right-0 top-full z-50 mt-1 w-full min-w-[12rem] overflow-hidden rounded-2xl border border-stone-100 bg-white shadow-2xl shadow-stone-900/10 dark:border-gray-700 dark:bg-gray-800"
+                        role="listbox"
+                    >
+                        <div className="max-h-60 overflow-y-auto py-2">
+                            {options.map((option) => (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    onClick={() => {
+                                        onChange(option.value);
+                                        setIsOpen(false);
+                                    }}
+                                    className={cn(
+                                        'flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors',
+                                        value === option.value
+                                            ? 'bg-amber-50 font-semibold text-stone-900'
+                                            : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900 dark:text-gray-300 dark:hover:bg-gray-700'
+                                    )}
+                                    role="option"
+                                    aria-selected={value === option.value}
+                                >
+                                    <span className="truncate">{option.label}</span>
+                                    {value === option.value && <span className="h-2 w-2 rounded-full bg-amber-500" />}
+                                </button>
+                            ))}
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
+    );
+};
+
 export const VolunteerLeaderboardPage: React.FC = () => {
     const { t } = useTranslation();
-    const { currentUser, users, applications, isLoading } = useAppStore();
+    const { currentUser, users, applications, opportunities, listOpportunities, isLoading } = useAppStore();
     const [activeTab, setActiveTab] = useState<'volunteers' | 'organizations'>('volunteers');
     const [search, setSearch] = useState('');
     const [sortBy, setSortBy] = useState<'hours' | 'missions' | 'streak'>('hours');
     const [selectedCity, setSelectedCity] = useState<string>('all');
-    const [topOrgs, setTopOrgs] = useState<TopOrgRow[]>([]);
+    const [topOrgSource, setTopOrgSource] = useState<Opportunity[] | null>(null);
     const [orgsLoading, setOrgsLoading] = useState(false);
 
     useEffect(() => {
         if (activeTab !== 'organizations') return;
+        let active = true;
         setOrgsLoading(true);
-        const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-        fetch(`${base}/organizations/top?limit=10`)
-            .then((r) => r.json())
-            .then((data: TopOrgRow[]) => setTopOrgs(Array.isArray(data) && data.length > 0 ? data : DEMO_TOP_ORGS))
-            .catch(() => setTopOrgs(DEMO_TOP_ORGS))
-            .finally(() => setOrgsLoading(false));
-    }, [activeTab]);
+        void listOpportunities({ page: { limit: 100, cursor: null } })
+            .then((res) => {
+                if (!active) return;
+                setTopOrgSource(res.ok ? res.page.items : null);
+            })
+            .finally(() => {
+                if (active) setOrgsLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [activeTab, listOpportunities]);
+
+    const localTopOrgs = useMemo(() => buildTopOrganizations(opportunities), [opportunities]);
+    const topOrgs = useMemo(
+        () => (topOrgSource ? buildTopOrganizations(topOrgSource) : localTopOrgs),
+        [localTopOrgs, topOrgSource],
+    );
 
     const rows = useMemo(() => {
         if (!users.length) return [];
@@ -233,7 +384,13 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                             </td>
                                             <td className="py-4 px-5">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="font-medium text-stone-900 dark:text-gray-100">{org.name}</span>
+                                                    <Link
+                                                        to={`/profile/${org.profileId}`}
+                                                        className="font-medium text-stone-900 transition-colors hover:text-amber-700 dark:text-gray-100"
+                                                        aria-label={`${t('pages.leaderboard.viewProfile')}: ${org.name}`}
+                                                    >
+                                                        {org.name}
+                                                    </Link>
                                                     {org.isVerified && (
                                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold uppercase tracking-wider">
                                                             <ShieldCheck size={10} />
@@ -242,7 +399,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                                     )}
                                                 </div>
                                                 {org.type && (
-                                                    <p className="text-xs text-stone-400 dark:text-gray-500 mt-0.5">{org.type}</p>
+                                                    <p className="text-xs text-stone-400 dark:text-gray-500 mt-0.5">{formatOrgType(org.type)}</p>
                                                 )}
                                             </td>
                                             <td className="py-4 px-5">
@@ -350,19 +507,13 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                 aria-label={t('pages.leaderboard.searchPlaceholder')}
                             />
                         </div>
-                        <select
+                        <CityFilterDropdown
                             value={selectedCity}
-                            onChange={(e) => setSelectedCity(e.target.value)}
-                            className="rounded-xl border border-stone-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-3 text-sm text-stone-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-                            aria-label={t('pages.leaderboard.cityFilter', 'Фильтр по городу')}
-                        >
-                            <option value="all">{t('pages.leaderboard.allCities', 'Все города')}</option>
-                            {cities.map((city) => (
-                                <option key={city} value={city}>
-                                    {city}
-                                </option>
-                            ))}
-                        </select>
+                            cities={cities}
+                            allLabel={t('pages.leaderboard.allCities', 'Все города')}
+                            ariaLabel={t('pages.leaderboard.cityFilter', 'Фильтр по городу')}
+                            onChange={setSelectedCity}
+                        />
                     </div>
                 </div>
             </div>}
