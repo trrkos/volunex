@@ -5,5 +5,8 @@ export const getUserDisplayName = (user: Pick<User, 'name' | 'role'>) => {
   if (user.role === UserRole.ADMIN && user.name === 'Test Admin') {
     return 'Админ платформы';
   }
+  if (user.role === UserRole.VOLUNTEER && (user.name === 'Test Volunteer' || user.name === 'Test')) {
+    return 'Тимур Волков';
+  }
   return user.name;
 };

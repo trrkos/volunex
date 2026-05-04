@@ -17,6 +17,7 @@ import { Button } from './ui';
 import { useAppStore } from '../store';
 import { getApiClient, getAuthHeaders } from '../api';
 import { SkillGraph, useSkillGraph } from './skills/SkillGraph';
+import { getUserDisplayName } from '../utils/userLabels';
 import type {
   ActivityForecast,
   JourneyHeatmapDay,
@@ -145,8 +146,8 @@ const ActivityHeatmap: React.FC<{ data: JourneyHeatmapDay[] }> = ({ data }) => {
                   style={{ gridColumn: cell.col + 1, gridRow: cell.row + 1 }}
                   title={
                     cell.hours > 0
-                      ? `${cell.label} — ${cell.hours} hours${cell.projectTitle ? ` at '${cell.projectTitle}'` : ''}`
-                      : `${cell.label} — no activity`
+                      ? `${cell.label} — ${cell.hours} ч${cell.projectTitle ? ` в «${cell.projectTitle}»` : ''}`
+                      : `${cell.label} — активности нет`
                   }
                 />
               ))}
@@ -390,7 +391,7 @@ const SocialShareModal: React.FC<{
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-serif font-bold text-stone-900">Share my impact</h3>
+          <h3 className="text-lg font-serif font-bold text-stone-900">Поделиться вкладом</h3>
           <button onClick={onClose} className="p-1 rounded-full hover:bg-stone-100 transition-colors">
             <X size={20} className="text-stone-500" />
           </button>
@@ -426,15 +427,15 @@ const SocialShareModal: React.FC<{
               Топ-направление: <span className="font-semibold text-white">{topCategory}</span>
             </p>
           )}
-          <p className="mt-4 text-center text-[10px] text-green-300/70 tracking-widest">DOBRO.PLATFORM</p>
+          <p className="mt-4 text-center text-[10px] text-green-300/70 tracking-widest">Платформа Добро</p>
         </div>
 
         <div className="flex gap-3 mt-4">
           <Button variant="secondary" className="flex-1" onClick={copyImage}>
-            <Copy size={14} /> Copy image
+            <Copy size={14} /> Скопировать изображение
           </Button>
           <Button variant="primary" className="flex-1" onClick={downloadImage}>
-            <Download size={14} /> Download
+            <Download size={14} /> Скачать
           </Button>
         </div>
       </motion.div>
@@ -725,6 +726,7 @@ export const JourneyPage: React.FC = () => {
   }, [userId, timelineOffset, timelineLoading]);
 
   const topCategory = categories?.[0]?.category ?? '';
+  const currentUserDisplayName = currentUser ? getUserDisplayName(currentUser) : '';
 
   return (
     <PageContainer>
@@ -739,7 +741,7 @@ export const JourneyPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
         <div>
           <h1 className="text-4xl md:text-6xl font-serif text-stone-900 tracking-tight">
-            Your Impact Story
+            История моего вклада
           </h1>
           <p className="mt-3 text-stone-500 text-lg font-light">
             Визуализация вашего волонтёрского пути
@@ -747,7 +749,7 @@ export const JourneyPage: React.FC = () => {
         </div>
         {stats && (
           <Button variant="secondary" onClick={() => setShareOpen(true)}>
-            <Share2 size={16} /> Share my impact
+            <Share2 size={16} /> Поделиться вкладом
           </Button>
         )}
       </div>
@@ -789,17 +791,17 @@ export const JourneyPage: React.FC = () => {
         {/* Volunteer DNA */}
         {hasDNA === true && dnaProfile && (
           <div className="bg-white rounded-2xl border border-stone-200 p-6">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-stone-400 mb-4">Volunteer DNA</h3>
+            <h3 className="text-sm font-bold uppercase tracking-widest text-stone-400 mb-4">ДНК волонтёра</h3>
             <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-6 items-center">
               <div className="h-44">
                 <ResponsiveContainer width="100%" height="100%">
                   <RadarChart
                     data={[
-                      { axis: 'Leader', score: Math.round((dnaProfile.scores.LEADER ?? 0) * 100) },
-                      { axis: 'Executor', score: Math.round((dnaProfile.scores.EXECUTOR ?? 0) * 100) },
-                      { axis: 'Creator', score: Math.round((dnaProfile.scores.CREATOR ?? 0) * 100) },
-                      { axis: 'Organizer', score: Math.round((dnaProfile.scores.ORGANIZER ?? 0) * 100) },
-                      { axis: 'Mediator', score: Math.round((dnaProfile.scores.MEDIATOR ?? 0) * 100) },
+                      { axis: 'Лидер', score: Math.round((dnaProfile.scores.LEADER ?? 0) * 100) },
+                      { axis: 'Исполнитель', score: Math.round((dnaProfile.scores.EXECUTOR ?? 0) * 100) },
+                      { axis: 'Создатель', score: Math.round((dnaProfile.scores.CREATOR ?? 0) * 100) },
+                      { axis: 'Организатор', score: Math.round((dnaProfile.scores.ORGANIZER ?? 0) * 100) },
+                      { axis: 'Медиатор', score: Math.round((dnaProfile.scores.MEDIATOR ?? 0) * 100) },
                     ]}
                     outerRadius="72%"
                   >
@@ -823,13 +825,13 @@ export const JourneyPage: React.FC = () => {
                 </div>
                 <p className="mt-3 text-stone-900 font-semibold">{dnaProfile.profile.title}</p>
                 <p className="text-sm text-stone-500 mt-1">
-                  {dnaProfile.profile.description ?? `Your dominant volunteer style is ${dnaProfile.dnaType}.`}
+                  {dnaProfile.profile.description ?? `Ваш ведущий волонтёрский стиль: ${dnaProfile.dnaType}.`}
                 </p>
                 <Link
                   to="/volunteer/dna"
                   className="inline-block mt-3 text-sm text-emerald-600 hover:text-emerald-700 font-medium"
                 >
-                  Retake Test
+                  Пройти тест заново
                 </Link>
               </div>
             </div>
@@ -837,15 +839,15 @@ export const JourneyPage: React.FC = () => {
         )}
         {hasDNA === false && (
           <div className="bg-gradient-to-br from-violet-50 to-emerald-50 rounded-2xl border border-stone-200 p-8 text-center">
-            <h3 className="text-2xl font-serif text-stone-900 mb-2">Discover Your Volunteer DNA</h3>
+            <h3 className="text-2xl font-serif text-stone-900 mb-2">Узнайте свой волонтёрский профиль</h3>
             <p className="text-sm text-stone-500 mb-5">
-              Find out if you're a Leader, Creator, or Organizer
+              Узнайте, вы скорее лидер, создатель, организатор или медиатор
             </p>
             <Link
               to="/volunteer/dna"
               className="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-600 text-white rounded-full text-sm font-medium hover:bg-emerald-700 transition-colors"
             >
-              Take 5-minute test →
+              Пройти тест за 5 минут →
             </Link>
           </div>
         )}
@@ -862,7 +864,7 @@ export const JourneyPage: React.FC = () => {
         <SocialShareModal
           open={shareOpen}
           onClose={() => setShareOpen(false)}
-          userName={currentUser.name}
+          userName={currentUserDisplayName}
           avatar={currentUser.avatar}
           stats={stats}
           topCategory={topCategory}

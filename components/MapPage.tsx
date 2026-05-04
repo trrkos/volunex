@@ -145,6 +145,7 @@ export const MapPage: React.FC = () => {
   const [filterType, setFilterType] = useState<string>('all');
   const [mapStyle, setMapStyle] = useState<MapStyleKey>(DEFAULT_MAP_STYLE);
   const [mapVisualLoading, setMapVisualLoading] = useState(true);
+  const [canMountMap, setCanMountMap] = useState(false);
   const [viewState, setViewState] = useState({
     longitude: MAP_CONFIG.defaultCenter.lng,
     latitude: MAP_CONFIG.defaultCenter.lat,
@@ -192,6 +193,11 @@ export const MapPage: React.FC = () => {
   }, [clearMapLoadingFallback]);
 
   useEffect(() => clearMapLoadingFallback, [clearMapLoadingFallback]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setCanMountMap(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   const loadOpportunities = useCallback(async () => {
     setLoading(true);
@@ -707,6 +713,11 @@ export const MapPage: React.FC = () => {
             </div>
           ) : (
             <>
+            {!canMountMap ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-stone-100 text-sm font-medium text-stone-500">
+                {t('map.loadingTiles', 'Карта догружается')}
+              </div>
+            ) : (
             <MapView
               ref={mapRef}
               {...viewState}
@@ -800,6 +811,7 @@ export const MapPage: React.FC = () => {
                 onLocateClick={() => setShowLocationPicker(true)}
               />
             </MapView>
+            )}
 
             <MapLoadingOverlay
               visible={mapVisualLoading}

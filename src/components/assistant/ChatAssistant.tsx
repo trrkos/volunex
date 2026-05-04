@@ -32,6 +32,7 @@ interface AssistantResponse {
 const STORAGE_PREFIX = 'chat_history_';
 const MAX_MESSAGES = 20;
 const PULSE_DELAY_MS = 20_000;
+const ASSISTANT_DISCOVERY_ROUTES = ['/', '/opportunities', '/search', '/map', '/recommendations'];
 
 /* ─── Persistence helpers ───────────────────── */
 
@@ -219,13 +220,18 @@ export const ChatAssistant: React.FC = () => {
 
   const userId = currentUser?.id;
   const isAdminSurface = location.pathname.startsWith('/admin') || location.pathname.startsWith('/moderation');
+  const isDiscoverySurface = ASSISTANT_DISCOVERY_ROUTES.some((route) => {
+    if (route === '/') return location.pathname === '/';
+    return location.pathname === route || location.pathname.startsWith(`${route}/`);
+  });
+  const shouldShowAssistant = !isAdminSurface && isDiscoverySurface;
 
   useEffect(() => {
-    if (isAdminSurface) {
+    if (!shouldShowAssistant) {
       setIsOpen(false);
       setShowPulse(false);
     }
-  }, [isAdminSurface]);
+  }, [shouldShowAssistant]);
 
   useEffect(() => {
     if (userId) {
@@ -258,7 +264,7 @@ export const ChatAssistant: React.FC = () => {
   }, [isOpen]);
 
   useEffect(() => {
-    if (isAdminSurface) return;
+    if (!shouldShowAssistant) return;
     const handler = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.code === 'Space') {
         e.preventDefault();
@@ -276,7 +282,7 @@ export const ChatAssistant: React.FC = () => {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [isAdminSurface, isOpen]);
+  }, [shouldShowAssistant, isOpen]);
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -335,7 +341,7 @@ export const ChatAssistant: React.FC = () => {
     });
   };
 
-  if (!currentUser || isAdminSurface) return null;
+  if (!currentUser || !shouldShowAssistant) return null;
 
   return (
     <>

@@ -32,7 +32,7 @@ const CONFIG: Record<string, { icon: typeof TrendingUp; bg: string; text: string
     icon: Minus,
     bg: 'bg-stone-50 border-stone-200',
     text: 'text-stone-400',
-    label: 'Нет отзывов',
+    label: 'По этой инициативе пока нет отзывов',
   },
 };
 

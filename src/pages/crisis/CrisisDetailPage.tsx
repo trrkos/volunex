@@ -1,84 +1,46 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import Map, { Marker, Source, Layer, type MapRef } from 'react-map-gl/maplibre';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, MapPin, Users, Zap, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
-import { useCrisisSocket, type Crisis, type CrisisSeverity, type CrisisVolunteer } from '../../hooks/useCrisisSocket';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Radio,
+  Users,
+  XCircle,
+} from 'lucide-react';
 import { useAppStore } from '../../../store';
-import { MAP_STYLES, DEFAULT_MAP_STYLE } from '../../../config/mapStyle';
 import { getAuthHeaders } from '../../../api';
+import { useCrisisSocket, type Crisis, type CrisisSeverity, type CrisisVolunteer } from '../../hooks/useCrisisSocket';
+import { findDemoCrisisById, getDemoCrisisById } from './demoCrises';
+
+const SEVERITY_LABELS: Record<CrisisSeverity, string> = {
+  CRITICAL: 'Критично',
+  HIGH: 'Высокий приоритет',
+  MEDIUM: 'Средний приоритет',
+  LOW: 'Низкий приоритет',
+};
+
 const SEVERITY_COLORS: Record<CrisisSeverity, string> = {
-  CRITICAL: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30',
-  HIGH: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/30',
-  MEDIUM: 'text-yellow-600 dark:text-yellow-500 bg-yellow-50 dark:bg-yellow-900/30',
-  LOW: 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30',
+  CRITICAL: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+  HIGH: 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
+  MEDIUM: 'bg-yellow-50 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300',
+  LOW: 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300',
 };
-
-// ─── Mock fallback ────────────────────────────────────────────────────────────
-
-const MOCK_CRISIS: Crisis = {
-  id: 'c1',
-  title: 'Наводнение в Южном районе',
-  description:
-    'Сильные осадки привели к затоплению жилых кварталов. Необходима эвакуация пожилых жителей, доставка гуманитарной помощи и расчистка путей эвакуации. Обстановка остаётся нестабильной.',
-  severity: 'CRITICAL',
-  organization: 'МЧС Добровольцы',
-  organizationId: 'org_mchg',
-  location: 'Южный район, ул. Речная, 12',
-  geo: { lat: 55.6973, lng: 37.5817 },
-  volunteersNeeded: 15,
-  volunteersResponding: 8,
-  skills: ['Физический труд', 'Медицина', 'Логистика', 'Водители'],
-  volunteers: [
-    { id: 'v1', name: 'Алексей Н.', avatar: 'https://ui-avatars.com/api/?name=A+N&background=10b981&color=fff', status: 'ACCEPTED' },
-    { id: 'v2', name: 'Мария К.', avatar: 'https://ui-avatars.com/api/?name=M+K&background=10b981&color=fff', status: 'ACCEPTED' },
-    { id: 'v3', name: 'Иван П.', avatar: 'https://ui-avatars.com/api/?name=I+P&background=10b981&color=fff', status: 'ACCEPTED' },
-    { id: 'v4', name: 'Дмитрий В.', avatar: 'https://ui-avatars.com/api/?name=D+V&background=6366f1&color=fff', status: 'PENDING' },
-  ],
-  createdAt: new Date(Date.now() - 23 * 60 * 1000).toISOString(),
-  updatedAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-  status: 'ACTIVE',
-};
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function playBeep() {
-  try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    gain.gain.setValueAtTime(0.3, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
-    osc.start(ctx.currentTime);
-    osc.stop(ctx.currentTime + 0.4);
-  } catch {
-    // AudioContext not supported or blocked
-  }
-}
 
 type UserResponseStatus = 'none' | 'accepted' | 'declined';
 
-// ─── Pulsing map marker ───────────────────────────────────────────────────────
-
-const PulsingPin: React.FC<{ color: string }> = ({ color }) => (
-  <div className="relative w-5 h-5 flex items-center justify-center">
-    <span
-      className="absolute inset-0 rounded-full animate-ping opacity-60"
-      style={{ backgroundColor: color }}
-    />
-    <span
-      className="relative w-3.5 h-3.5 rounded-full border-2 border-white shadow-md"
-      style={{ backgroundColor: color }}
-    />
-  </div>
-);
-
-// ─── Volunteer avatar ─────────────────────────────────────────────────────────
+function formatTimeAgo(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'только что';
+  if (mins < 60) return `${mins} мин назад`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} ч назад`;
+  return `${Math.floor(hrs / 24)} дн. назад`;
+}
 
 const VolunteerAvatar: React.FC<{ volunteer: CrisisVolunteer }> = ({ volunteer }) => {
   const statusColors: Record<string, string> = {
@@ -86,442 +48,312 @@ const VolunteerAvatar: React.FC<{ volunteer: CrisisVolunteer }> = ({ volunteer }
     DECLINED: 'ring-red-400',
     PENDING: 'ring-stone-300 dark:ring-gray-600',
   };
+
   return (
     <div className="flex flex-col items-center gap-1">
-      <div className={`relative ring-2 ${statusColors[volunteer.status]} rounded-full`}>
+      <div className={`relative rounded-full ring-2 ${statusColors[volunteer.status]}`}>
         <img
           src={volunteer.avatar}
           alt={volunteer.name}
-          className="w-9 h-9 rounded-full object-cover"
+          className="h-9 w-9 rounded-full object-cover"
         />
         {volunteer.status === 'ACCEPTED' && (
-          <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white dark:border-gray-900" />
+          <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500 dark:border-gray-900" />
         )}
       </div>
-      <span className="text-[10px] text-stone-500 dark:text-gray-400 text-center leading-tight max-w-[44px] truncate">
+      <span className="max-w-[56px] truncate text-center text-[10px] leading-tight text-stone-500 dark:text-gray-400">
         {volunteer.name}
       </span>
     </div>
   );
 };
 
-// ─── Live event item ──────────────────────────────────────────────────────────
-
-const LiveEventItem: React.FC<{ text: string; type: string }> = ({ text, type }) => {
-  const icons: Record<string, React.ReactNode> = {
-    volunteer_joined: <Users size={13} className="text-emerald-500 shrink-0" />,
-    severity_updated: <AlertTriangle size={13} className="text-orange-500 shrink-0" />,
-    mission_activated: <Zap size={13} className="text-purple-500 shrink-0" />,
-    resolved: <CheckCircle2 size={13} className="text-blue-500 shrink-0" />,
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: -12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
-      className="flex items-center gap-2 py-2 px-3 rounded-xl bg-stone-50 dark:bg-gray-800/60 text-sm text-stone-700 dark:text-gray-300"
-    >
-      {icons[type] ?? <Zap size={13} className="text-stone-400 shrink-0" />}
-      <span>{text}</span>
-    </motion.div>
-  );
-};
-
-// ─── CrisisDetailPage ─────────────────────────────────────────────────────────
+function buildDemoFeed(crisis: Crisis) {
+  return [
+    `${crisis.organization}: штаб обновил список нужных навыков.`,
+    `${crisis.volunteersResponding} волонтёров уже подтвердили готовность.`,
+    `Точка сбора: ${crisis.location}. Детали уточняются координатором.`,
+  ];
+}
 
 export default function CrisisDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { currentUser } = useAppStore();
-  const mapRef = useRef<MapRef>(null);
-
   const { activeCrises, liveEvents } = useCrisisSocket(id);
-
   const [crisis, setCrisis] = useState<Crisis | null>(null);
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [responseStatus, setResponseStatus] = useState<UserResponseStatus>('none');
-  const [mapLoaded, setMapLoaded] = useState(false);
 
-  // Resolve crisis from socket state or fetch from API
   useEffect(() => {
     const fromSocket = activeCrises.find((c) => c.id === id);
     if (fromSocket) {
       setCrisis(fromSocket);
       return;
     }
+    const demoCrisis = findDemoCrisisById(id);
+    if (demoCrisis) {
+      setCrisis(demoCrisis);
+      return;
+    }
 
-    // Fallback: fetch from API
     const fetchCrisis = async () => {
       try {
         const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/api\/?$/, '');
         const url = base ? `${base}/api/crisis/${id}` : null;
         if (!url) {
-          setCrisis({ ...MOCK_CRISIS, id: id ?? 'c1' });
+          setCrisis(getDemoCrisisById(id));
           return;
         }
         const res = await fetch(url, {
           headers: currentUser ? getAuthHeaders() : {},
           credentials: 'include',
         });
-        if (res.ok) {
-          setCrisis(await res.json());
-        } else {
-          setCrisis({ ...MOCK_CRISIS, id: id ?? 'c1' });
-        }
+        setCrisis(res.ok ? await res.json() : getDemoCrisisById(id));
       } catch {
-        setCrisis({ ...MOCK_CRISIS, id: id ?? 'c1' });
+        setCrisis(getDemoCrisisById(id));
       }
     };
 
     fetchCrisis();
   }, [id, activeCrises, currentUser]);
 
-  // User location
-  useEffect(() => {
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => {},
-    );
-  }, []);
-
-  // Beep on new live event
-  const prevEventCountRef = useRef(0);
-  useEffect(() => {
-    if (liveEvents.length > prevEventCountRef.current) {
-      playBeep();
-    }
-    prevEventCountRef.current = liveEvents.length;
-  }, [liveEvents.length]);
-
   const handleAccept = useCallback(() => setResponseStatus('accepted'), []);
   const handleDecline = useCallback(() => setResponseStatus('declined'), []);
 
+  const demoFeed = useMemo(() => (crisis ? buildDemoFeed(crisis) : []), [crisis]);
+
   if (!crisis) {
     return (
-      <div className="min-h-screen bg-stone-50 dark:bg-gray-950 pt-28 flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-stone-200 dark:border-gray-700 border-t-stone-900 dark:border-t-gray-200 rounded-full animate-spin" />
+      <div className="flex min-h-screen items-center justify-center bg-stone-50 pt-28 dark:bg-gray-950">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-stone-200 border-t-stone-900 dark:border-gray-700 dark:border-t-gray-200" />
       </div>
     );
   }
 
   const isAccepted = responseStatus === 'accepted';
   const isDeclined = responseStatus === 'declined';
-  const isCritical = crisis.severity === 'CRITICAL';
-  const acceptedVolunteers = crisis.volunteers.filter((v) => v.status === 'ACCEPTED');
-
-  // Radius circle GeoJSON (3 km)
-  const radiusKm = 3;
-  const radiusCircle = {
-    type: 'Feature' as const,
-    geometry: {
-      type: 'Point' as const,
-      coordinates: [crisis.geo.lng, crisis.geo.lat],
-    },
-    properties: { radius: radiusKm * 1000 },
-  };
+  const neededLeft = Math.max(0, crisis.volunteersNeeded - crisis.volunteersResponding);
 
   return (
-    <div className="min-h-screen bg-stone-50 dark:bg-gray-950 pb-16">
-      {/* Back nav */}
-      <div className="fixed top-20 left-4 z-40">
+    <div className="min-h-screen bg-stone-50 pb-16 pt-28 dark:bg-gray-950">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6">
         <button
           type="button"
           onClick={() => navigate('/crisis')}
-          className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-gray-800 rounded-full shadow-md border border-stone-200 dark:border-gray-700 text-sm font-medium text-stone-700 dark:text-gray-200 hover:shadow-lg transition-all"
+          className="mb-6 inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-700 shadow-sm transition-all hover:shadow-md dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
         >
           <ArrowLeft size={16} />
-          All Crises
+          Все ситуации
         </button>
-      </div>
 
-      {/* Map section */}
-      <div className="h-72 sm:h-96 relative">
-        <Map
-          ref={mapRef}
-          initialViewState={{
-            longitude: crisis.geo.lng,
-            latitude: crisis.geo.lat,
-            zoom: 13,
-          }}
-          style={{ width: '100%', height: '100%' }}
-          mapStyle={MAP_STYLES[DEFAULT_MAP_STYLE]}
-          onLoad={() => setMapLoaded(true)}
-        >
-          {mapLoaded && (
-            <>
-              {/* Radius circle */}
-              <Source
-                id="crisis-radius"
-                type="geojson"
-                data={radiusCircle}
-              >
-                <Layer
-                  id="crisis-radius-fill"
-                  type="circle"
-                  paint={{
-                    'circle-radius': {
-                      stops: [
-                        [0, 0],
-                        [20, radiusKm * 1000 * (Math.PI / 180) * Math.cos((crisis.geo.lat * Math.PI) / 180) * 6378137 * 2],
-                      ],
-                      base: 2,
-                    } as unknown as number,
-                    'circle-color': 'rgba(239,68,68,0.1)',
-                    'circle-stroke-color': 'rgba(239,68,68,0.5)',
-                    'circle-stroke-width': 2,
-                    'circle-pitch-alignment': 'map',
-                  }}
-                />
-              </Source>
-
-              {/* Crisis pin (red, pulsing) */}
-              <Marker longitude={crisis.geo.lng} latitude={crisis.geo.lat} anchor="center">
-                <div className="relative cursor-pointer" title={crisis.title}>
-                  <span className="absolute inset-0 -m-2 rounded-full bg-red-500 opacity-20 animate-ping" />
-                  <div className="w-8 h-8 rounded-full bg-red-600 border-3 border-white shadow-lg flex items-center justify-center text-white text-sm">
-                    <AlertTriangle size={16} />
-                  </div>
-                </div>
-              </Marker>
-
-              {/* Accepted volunteer pins (green) */}
-              {acceptedVolunteers.map((v, i) => {
-                // Place volunteers in a small orbit around the crisis point
-                const angle = (i / Math.max(acceptedVolunteers.length, 1)) * 2 * Math.PI;
-                const offsetLat = 0.002 * Math.sin(angle);
-                const offsetLng = 0.002 * Math.cos(angle);
-                return (
-                  <Marker
-                    key={v.id}
-                    longitude={crisis.geo.lng + offsetLng}
-                    latitude={crisis.geo.lat + offsetLat}
-                    anchor="center"
-                  >
-                    <div title={v.name}>
-                      <img
-                        src={v.avatar}
-                        alt={v.name}
-                        className="w-7 h-7 rounded-full border-2 border-emerald-400 shadow"
-                      />
-                    </div>
-                  </Marker>
-                );
-              })}
-
-              {/* User location pin (blue) */}
-              {userLocation && (
-                <Marker longitude={userLocation.lng} latitude={userLocation.lat} anchor="center">
-                  <PulsingPin color="#3b82f6" />
-                </Marker>
-              )}
-            </>
-          )}
-        </Map>
-
-        {/* Map overlay gradient */}
-        <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-stone-50 dark:from-gray-950 to-transparent pointer-events-none" />
-      </div>
-
-      {/* Content */}
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 -mt-4 space-y-6">
-        {/* Crisis info card */}
-        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-stone-100 dark:border-gray-800 p-6 shadow-sm space-y-4">
-          {/* Severity + title */}
-          <div className="flex items-start gap-3">
-            <span
-              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${SEVERITY_COLORS[crisis.severity]}`}
-            >
-              {crisis.severity}
-            </span>
-            {isCritical && (
-              <motion.span
-                animate={{ opacity: [1, 0.4, 1] }}
-                transition={{ repeat: Infinity, duration: 1.2 }}
-                className="text-xs font-bold text-red-600 dark:text-red-400 mt-1"
-              >
-                URGENT
-              </motion.span>
-            )}
-          </div>
-
-          <h1 className="text-2xl font-serif font-bold text-stone-900 dark:text-gray-100 leading-tight">
-            {crisis.title}
-          </h1>
-
-          <p className="text-stone-600 dark:text-gray-300 text-sm leading-relaxed">
-            {crisis.description}
-          </p>
-
-          <div className="flex items-center gap-2 text-sm text-stone-500 dark:text-gray-400">
-            <MapPin size={14} className="shrink-0" />
-            <span>{crisis.location}</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-sm font-medium text-stone-700 dark:text-gray-300">
-            <span className="w-6 h-6 rounded-full bg-stone-100 dark:bg-gray-800 flex items-center justify-center text-xs">
-              🏢
-            </span>
-            {crisis.organization}
-          </div>
-
-          {/* Needed skills */}
-          {crisis.skills.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold text-stone-500 dark:text-gray-400 uppercase tracking-wide mb-2">
-                Needed Skills
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {crisis.skills.map((skill) => (
-                  <span
-                    key={skill}
-                    className="px-2.5 py-1 rounded-full bg-stone-100 dark:bg-gray-800 text-xs font-medium text-stone-700 dark:text-gray-300"
-                  >
-                    {skill}
+        <div className="overflow-hidden rounded-[2rem] border border-stone-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <div className="relative min-h-64 bg-stone-900 px-6 py-8 text-white sm:px-8">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(239,68,68,0.28),transparent_32%),radial-gradient(circle_at_80%_0%,rgba(16,185,129,0.18),transparent_28%)]" />
+            <div className="relative">
+              <div className="mb-5 flex flex-wrap items-center gap-3">
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${SEVERITY_COLORS[crisis.severity]}`}>
+                  <AlertTriangle size={13} />
+                  {SEVERITY_LABELS[crisis.severity]}
+                </span>
+                {crisis.severity === 'CRITICAL' && (
+                  <span className="rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white">
+                    Срочно
                   </span>
-                ))}
+                )}
+                <span className="inline-flex items-center gap-1 text-xs text-stone-300">
+                  <Clock size={13} />
+                  обновлено {formatTimeAgo(crisis.updatedAt)}
+                </span>
+              </div>
+
+              <h1 className="max-w-3xl font-serif text-3xl font-bold leading-tight sm:text-5xl">
+                {crisis.title}
+              </h1>
+              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-stone-200 sm:text-base">
+                {crisis.description}
+              </p>
+
+              <div className="mt-6 grid gap-3 text-sm text-stone-200 sm:grid-cols-2">
+                <div className="flex items-center gap-2">
+                  <MapPin size={16} className="shrink-0 text-stone-400" />
+                  {crisis.location}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Users size={16} className="shrink-0 text-stone-400" />
+                  {crisis.volunteersResponding}/{crisis.volunteersNeeded} откликнулись, нужно ещё {neededLeft}
+                </div>
               </div>
             </div>
-          )}
+          </div>
 
-          {/* Volunteer roster */}
-          {crisis.volunteers.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold text-stone-500 dark:text-gray-400 uppercase tracking-wide mb-3">
-                Volunteers ({crisis.volunteersResponding}/{crisis.volunteersNeeded})
-              </p>
-              <div className="flex flex-wrap gap-3">
-                {crisis.volunteers.map((v) => (
-                  <VolunteerAvatar key={v.id} volunteer={v} />
-                ))}
+          <div className="grid gap-6 p-6 lg:grid-cols-[1fr_320px] lg:p-8">
+            <div className="space-y-6">
+              <section>
+                <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-stone-500 dark:text-gray-400">
+                  Нужные навыки
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {crisis.skills.map((skill) => (
+                    <span
+                      key={skill}
+                      className="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-medium text-stone-700 dark:bg-gray-800 dark:text-gray-300"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </section>
+
+              {crisis.volunteers.length > 0 && (
+                <section>
+                  <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-stone-500 dark:text-gray-400">
+                    Волонтёры ({crisis.volunteersResponding}/{crisis.volunteersNeeded})
+                  </h2>
+                  <div className="flex flex-wrap gap-3">
+                    {crisis.volunteers.map((volunteer) => (
+                      <VolunteerAvatar key={volunteer.id} volunteer={volunteer} />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="rounded-2xl border border-stone-100 bg-stone-50 p-5 dark:border-gray-800 dark:bg-gray-800/60">
+                <div className="mb-4 flex items-center gap-2">
+                  <Radio size={16} className="text-emerald-500" />
+                  <h2 className="text-sm font-semibold text-stone-800 dark:text-gray-200">Лента обновлений</h2>
+                </div>
+                <div className="space-y-2">
+                  <AnimatePresence initial={false}>
+                    {liveEvents.length > 0
+                      ? liveEvents.map((evt) => (
+                          <motion.div
+                            key={evt.id}
+                            initial={{ opacity: 0, y: -8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0 }}
+                            className="rounded-xl bg-white px-3 py-2 text-sm text-stone-700 dark:bg-gray-900 dark:text-gray-300"
+                          >
+                            {evt.text}
+                          </motion.div>
+                        ))
+                      : demoFeed.map((text) => (
+                          <motion.div
+                            key={text}
+                            initial={{ opacity: 0, y: -8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0 }}
+                            className="rounded-xl bg-white px-3 py-2 text-sm text-stone-700 dark:bg-gray-900 dark:text-gray-300"
+                          >
+                            {text}
+                          </motion.div>
+                        ))}
+                  </AnimatePresence>
+                  {demoFeed.length === 0 && liveEvents.length === 0 && (
+                    <p className="py-6 text-center text-sm text-stone-400 dark:text-gray-500">
+                      Ожидаем обновлений
+                    </p>
+                  )}
+                </div>
+              </section>
+            </div>
+
+            <aside className="h-fit rounded-2xl border border-stone-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+              <div className="mb-4">
+                <div className="text-xs font-bold uppercase tracking-widest text-stone-500 dark:text-gray-400">
+                  Организация
+                </div>
+                <div className="mt-1 font-serif text-xl text-stone-900 dark:text-gray-100">
+                  {crisis.organization}
+                </div>
               </div>
-            </div>
-          )}
 
-          {/* Response status panel */}
-          <div className="pt-4 border-t border-stone-100 dark:border-gray-800">
-            <AnimatePresence mode="wait">
-              {responseStatus === 'none' && (
-                <motion.div
-                  key="none"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  className="space-y-3"
-                >
-                  <p className="text-sm font-semibold text-stone-800 dark:text-gray-200">
-                    Will you help?
-                  </p>
-                  <div className="flex gap-3">
-                    <button
-                      type="button"
-                      onClick={handleAccept}
-                      className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm transition-all shadow-sm"
+              <div className="border-t border-stone-100 pt-4 dark:border-gray-800">
+                <AnimatePresence mode="wait">
+                  {responseStatus === 'none' && (
+                    <motion.div
+                      key="none"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className="space-y-3"
                     >
-                      <CheckCircle2 size={16} />
-                      Accept
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDecline}
-                      className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-stone-100 dark:bg-gray-800 hover:bg-stone-200 dark:hover:bg-gray-700 active:scale-95 text-stone-600 dark:text-gray-300 font-semibold text-sm transition-all"
+                      <p className="text-sm font-semibold text-stone-800 dark:text-gray-200">
+                        Готовы помочь?
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleAccept}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95"
+                      >
+                        <CheckCircle2 size={16} />
+                        Принять участие
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDecline}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-stone-100 py-3 text-sm font-semibold text-stone-600 transition-all hover:bg-stone-200 active:scale-95 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                      >
+                        <XCircle size={16} />
+                        Отказаться
+                      </button>
+                    </motion.div>
+                  )}
+
+                  {isAccepted && (
+                    <motion.div
+                      key="accepted"
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="space-y-3"
                     >
-                      <XCircle size={16} />
-                      Decline
-                    </button>
-                  </div>
-                </motion.div>
-              )}
+                      <div className="flex items-center gap-2 font-semibold text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 size={20} />
+                        Вы откликнулись
+                      </div>
+                      <p className="text-sm text-stone-500 dark:text-gray-400">
+                        Координатор увидит ваш отклик в демонстрационном сценарии.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleDecline}
+                        className="text-xs font-medium text-stone-400 underline transition-colors hover:text-red-500"
+                      >
+                        Я не смогу участвовать
+                      </button>
+                    </motion.div>
+                  )}
 
-              {isAccepted && (
-                <motion.div
-                  key="accepted"
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold">
-                    <CheckCircle2 size={20} />
-                    You&apos;re responding 💚
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleDecline}
-                    className="text-xs text-stone-400 hover:text-red-500 underline transition-colors"
-                  >
-                    I can&apos;t make it
-                  </button>
-                </motion.div>
-              )}
+                  {isDeclined && (
+                    <motion.div
+                      key="declined"
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="space-y-3"
+                    >
+                      <span className="text-sm text-stone-500 dark:text-gray-400">Вы отказались от участия</span>
+                      <button
+                        type="button"
+                        onClick={handleAccept}
+                        className="text-xs font-medium text-emerald-600 transition-colors hover:underline dark:text-emerald-400"
+                      >
+                        Передумали? Принять участие
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
 
-              {isDeclined && (
-                <motion.div
-                  key="declined"
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="flex items-center justify-between"
-                >
-                  <span className="text-stone-500 dark:text-gray-400 text-sm">You declined</span>
-                  <button
-                    type="button"
-                    onClick={handleAccept}
-                    className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline transition-colors font-medium"
-                  >
-                    Changed your mind?
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
+              <Link
+                to="/crisis"
+                className="mt-5 flex items-center justify-center rounded-xl border border-stone-200 px-4 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                Вернуться ко всем ситуациям
+              </Link>
+            </aside>
           </div>
         </div>
-
-        {/* Live feed */}
-        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-stone-100 dark:border-gray-800 p-5 shadow-sm">
-          <div className="flex items-center gap-2 mb-4">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <h2 className="text-sm font-semibold text-stone-800 dark:text-gray-200">Live Feed</h2>
-          </div>
-          <div className="space-y-2 max-h-64 overflow-y-auto">
-            <AnimatePresence initial={false}>
-              {liveEvents.length > 0 ? (
-                liveEvents.map((evt) => (
-                  <LiveEventItem key={evt.id} text={evt.text} type={evt.type} />
-                ))
-              ) : (
-                <p className="text-sm text-stone-400 dark:text-gray-500 text-center py-6">
-                  Waiting for updates…
-                </p>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-
-        {/* Mission Control CTA */}
-        {crisis.missionId && isAccepted && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-2xl p-5 flex items-center justify-between gap-4"
-          >
-            <div>
-              <p className="font-semibold text-purple-800 dark:text-purple-300 text-sm">
-                Mission Control is active
-              </p>
-              <p className="text-xs text-purple-600 dark:text-purple-400 mt-0.5">
-                Coordinate with your response team
-              </p>
-            </div>
-            <Link
-              to={`/crisis/${crisis.id}/mission`}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 active:scale-95 text-white text-sm font-semibold transition-all shadow-sm whitespace-nowrap"
-            >
-              Open Mission Control →
-            </Link>
-          </motion.div>
-        )}
       </div>
     </div>
   );

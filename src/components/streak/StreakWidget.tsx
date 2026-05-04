@@ -105,7 +105,7 @@ export const StreakWidget: React.FC = () => {
         confetti({ particleCount: 120, spread: 80, origin: { y: 0.7 } });
         setToast({
           id: Date.now(),
-          text: `${payload.milestone}-day streak! You're on fire!`,
+          text: `Серия ${payload.milestone} дней! Отличный ритм.`,
         });
       }
     };
@@ -114,7 +114,7 @@ export const StreakWidget: React.FC = () => {
       setStats((prev) => ({ ...prev, currentStreak: 0 }));
       setToast({
         id: Date.now(),
-        text: `Your ${payload.previousStreak}-day streak ended. Start fresh today!`,
+        text: `Серия ${payload.previousStreak} дней завершилась. Сегодня можно начать заново.`,
       });
     };
 
@@ -158,8 +158,8 @@ export const StreakWidget: React.FC = () => {
               <Flame size={18} />
             </div>
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-stone-500">Daily streak</div>
-              <div className="text-sm text-stone-500">Tap for details</div>
+              <div className="text-xs font-bold uppercase tracking-wider text-stone-500">Серия активности</div>
+              <div className="text-sm text-stone-500">Подробнее</div>
             </div>
           </div>
           <motion.div
@@ -184,7 +184,7 @@ export const StreakWidget: React.FC = () => {
           >
             <div className="mx-auto mt-24 w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
               <div className="mb-5 flex items-center justify-between">
-                <h3 className="text-2xl font-serif text-stone-900">Your streak</h3>
+                <h3 className="text-2xl font-serif text-stone-900">Серия активности</h3>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
@@ -196,17 +196,17 @@ export const StreakWidget: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
-                  <div className="text-xs uppercase tracking-wider text-stone-500">Current</div>
+                  <div className="text-xs uppercase tracking-wider text-stone-500">Текущая</div>
                   <div className="mt-1 text-3xl font-serif text-stone-900">{stats.currentStreak}</div>
                 </div>
                 <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
-                  <div className="text-xs uppercase tracking-wider text-stone-500">Longest</div>
+                  <div className="text-xs uppercase tracking-wider text-stone-500">Лучшая</div>
                   <div className="mt-1 text-3xl font-serif text-stone-900">{stats.longestStreak}</div>
                 </div>
               </div>
 
               <div className="mt-5">
-                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-stone-500">Last 7 days</div>
+                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-stone-500">Последние 7 дней</div>
                 <div className="grid grid-cols-7 gap-2">
                   {last7Days.map((day) => (
                     <div
@@ -223,13 +223,13 @@ export const StreakWidget: React.FC = () => {
               {stats.streakFreezeAvailable && (
                 <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700">
                   <Snowflake size={14} />
-                  Streak Freeze available
+                  Защита серии доступна
                 </div>
               )}
 
               {stats.nextMilestone && (
                 <p className="mt-5 text-sm text-stone-600">
-                  {daysToMilestone} more days to next milestone
+                  Ещё {daysToMilestone} дня до следующей отметки
                 </p>
               )}
             </div>

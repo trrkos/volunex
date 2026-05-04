@@ -11,6 +11,12 @@ import { PageContainer } from './ui/Layouts';
 import { Badge } from './ui/Badge';
 import { Button } from './ui';
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'ДБ';
+  return parts.slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+}
+
 export const ProfilePublicPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -203,8 +209,16 @@ export const ProfilePublicPage: React.FC = () => {
 
           <div className="px-10 pb-12">
             <div className="relative -mt-20 mb-10 flex flex-col md:flex-row items-center md:items-end gap-8">
-              <div className="w-40 h-40 rounded-[2rem] bg-stone-200 overflow-hidden shadow-xl">
-                <img src={profile.avatar} alt={profileDisplayName} className="w-full h-full object-cover" />
+              <div className="relative flex w-40 h-40 items-center justify-center rounded-[2rem] bg-stone-200 overflow-hidden shadow-xl text-4xl font-bold text-stone-600">
+                <span>{getInitials(profileDisplayName)}</span>
+                <img
+                  src={profile.avatar}
+                  alt={profileDisplayName}
+                  className="absolute inset-0 w-full h-full object-cover"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none';
+                  }}
+                />
               </div>
               <div className="text-center md:text-left mb-2">
                 <h1 className="text-4xl md:text-5xl font-serif font-bold text-stone-900 tracking-tight">{profileDisplayName}</h1>
@@ -220,7 +234,7 @@ export const ProfilePublicPage: React.FC = () => {
                   {profile.role === UserRole.ORGANIZER && orgIsVerified && (
                     <span className="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1.5 border border-emerald-200">
                       <ShieldCheck size={14} />
-                      {t('profile.verified', '✓ Verified')}
+                      {t('profile.verified', 'Проверено')}
                     </span>
                   )}
                   {profile.city && (
@@ -339,13 +353,27 @@ export const ProfilePublicPage: React.FC = () => {
                 </div>
 
                 <div className="bg-amber-50 border border-amber-100 rounded-2xl p-6">
-                  <div className="text-xs font-bold uppercase tracking-widest text-amber-800/70 mb-2">
-                    {t('profile.impact')}
-                  </div>
-                  <div className="text-4xl font-serif text-amber-900 tabular-nums">
-                    {profile.impactHours ?? 0}
-                  </div>
-                  <div className="text-sm text-amber-900/70 mt-1">{t('profile.hours')}</div>
+                  {profile.role === UserRole.ORGANIZER ? (
+                    <>
+                      <div className="text-xs font-bold uppercase tracking-widest text-amber-800/70 mb-2">
+                        Инициативы
+                      </div>
+                      <div className="text-4xl font-serif text-amber-900 tabular-nums">
+                        {initiatives.length}
+                      </div>
+                      <div className="text-sm text-amber-900/70 mt-1">активных и прошедших инициатив</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-xs font-bold uppercase tracking-widest text-amber-800/70 mb-2">
+                        {t('profile.impact')}
+                      </div>
+                      <div className="text-4xl font-serif text-amber-900 tabular-nums">
+                        {profile.impactHours ?? 0}
+                      </div>
+                      <div className="text-sm text-amber-900/70 mt-1">{t('profile.hours')}</div>
+                    </>
+                  )}
                 </div>
 
                 {profile.role === UserRole.VOLUNTEER && (
@@ -441,7 +469,7 @@ export const ProfilePublicPage: React.FC = () => {
                                     ))}
                                   </div>
                                   <div className="text-[10px] text-stone-400 uppercase tracking-widest">
-                                    {new Date(r.createdAt).toLocaleDateString()}
+                                    {new Date(r.createdAt).toLocaleDateString('ru-RU')}
                                   </div>
                                 </div>
                                 {r.text && <div className="mt-2 text-xs text-stone-600">{r.text}</div>}

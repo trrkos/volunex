@@ -14,6 +14,7 @@ import type { ApiError } from '../api';
 import { getVolunteerOpportunityMatch } from '../utils/matching';
 import { useABTracking } from '../src/hooks/useABTracking';
 import { getCategoryLabel } from '../utils/categoryLabels';
+import { formatPublicDate } from '../utils/dateLabels';
 
 // --- Helper Components ---
 
@@ -208,7 +209,7 @@ const OpportunityCard: React.FC<{
                         </>
                     )}
                     <span className="w-1 h-1 rounded-full bg-stone-300"></span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400">{opp.date}</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400">{formatPublicDate(opp.date)}</span>
                 </div>
 
                 <h3 className="text-xl font-serif text-stone-900 dark:text-gray-100 leading-snug mb-3 group-hover:text-amber-700 transition-colors line-clamp-2">

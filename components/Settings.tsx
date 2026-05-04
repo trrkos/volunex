@@ -34,12 +34,12 @@ const AppearanceSection: React.FC = () => {
             <div className="flex items-center gap-3 border-b border-stone-100 dark:border-gray-700 pb-4 mb-6">
                 <Palette className="text-stone-400 dark:text-gray-500" size={24} />
                 <h3 className="text-xl font-serif font-bold text-stone-900 dark:text-gray-100">
-                    {t('settings.appearance', 'Appearance')}
+                    {t('settings.appearance', 'Внешний вид')}
                 </h3>
             </div>
             <div className="bg-stone-50 dark:bg-gray-800/50 rounded-2xl p-6 border border-stone-100 dark:border-gray-700">
                 <div className="text-xs font-bold uppercase tracking-widest text-stone-400 dark:text-gray-500 mb-4">
-                    {t('settings.theme', 'Theme')}
+                    {t('settings.theme', 'Тема')}
                 </div>
                 <div className="rounded-2xl border border-stone-200 bg-white p-4 text-sm text-stone-600">
                     <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-stone-900 px-4 py-2 font-medium text-white">
@@ -141,7 +141,6 @@ export const SettingsPage = () => {
                 <div className="bg-white dark:bg-gray-900 rounded-[3rem] border border-stone-200 dark:border-gray-700 shadow-xl shadow-stone-200/20 dark:shadow-gray-950/40 overflow-hidden">
                     {/* Cover / Header Mock */}
                     <div className="h-48 bg-stone-100 dark:bg-gray-800 border-b border-stone-100 dark:border-gray-700 relative">
-                         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20"></div>
                          <div className="absolute inset-0 bg-gradient-to-r from-stone-200/50 to-stone-100/50" />
                     </div>
 

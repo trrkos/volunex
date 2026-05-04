@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { MapPin, Calendar, Users, ArrowRight, X } from 'lucide-react';
 import { getCategoryColor } from '../../config/markerConfig';
 import { getCategoryLabel } from '../../utils/categoryLabels';
+import { formatPublicShortDate } from '../../utils/dateLabels';
 
 export interface OpportunityPopupData {
   id: string;
@@ -95,10 +96,7 @@ export function OpportunityPopup({
             {opportunity.startDate && (
               <span className="flex items-center gap-1">
                 <Calendar size={11} />
-                {new Date(opportunity.startDate).toLocaleDateString('ru', {
-                  day: 'numeric',
-                  month: 'short',
-                })}
+                {formatPublicShortDate(opportunity.startDate)}
               </span>
             )}
             {opportunity.capacity != null && (

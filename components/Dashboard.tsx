@@ -12,6 +12,7 @@ import { motion } from 'framer-motion';
 import { Button, SkeletonCard, SkeletonTable } from './ui';
 import { useTranslation } from 'react-i18next';
 import { StreakWidget } from '../src/components/streak/StreakWidget';
+import { getUserDisplayName } from '../utils/userLabels';
 
 // --- Types for Local State ---
 interface TeamMember {
@@ -67,6 +68,7 @@ const VolunteerDashboard = () => {
     );
 
     const impactHours = currentUser?.impactHours ?? 0;
+    const currentUserDisplayName = currentUser ? getUserDisplayName(currentUser) : '';
     const smilesMetric = Math.max(1, Math.round(impactHours * 12 + completedMissionsCount * 3));
     const xpMax = 2000;
     const xpCurrent = Math.min(Math.round(impactHours * 100), xpMax);
@@ -89,7 +91,7 @@ const VolunteerDashboard = () => {
                     <div>
                         <p className="text-xs font-bold uppercase tracking-widest text-stone-400 dark:text-gray-500 mb-2 pl-1">{t('dashboard.vol.welcome')}</p>
                         <h1 className="text-5xl md:text-6xl font-serif text-stone-900 dark:text-gray-100 leading-none tracking-tight">
-                            {currentUser?.name.split(' ')[0]}
+                            {currentUserDisplayName.split(' ')[0]}
                         </h1>
                         <p className="mt-3 text-stone-600 dark:text-gray-400 font-light text-lg max-w-lg leading-relaxed">
                             {t('dashboard.vol.impactLine', { smiles: smilesMetric })}

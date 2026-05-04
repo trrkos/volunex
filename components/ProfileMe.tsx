@@ -108,7 +108,6 @@ export const ProfileMePage: React.FC = () => {
 
         <div className="bg-white rounded-[3rem] border border-stone-200 shadow-xl shadow-stone-200/20 overflow-hidden">
           <div className="h-48 bg-stone-100 border-b border-stone-100 relative">
-            <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20"></div>
             <div className="absolute inset-0 bg-gradient-to-r from-stone-200/50 to-stone-100/50" />
           </div>
 

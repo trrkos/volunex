@@ -7,6 +7,7 @@ import { PageContainer } from './ui/Layouts';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { SkeletonTable } from './ui';
+import { getUserDisplayName } from '../utils/userLabels';
 
 interface TopOrgRow {
   id: string;
@@ -29,6 +30,36 @@ interface LeaderboardRow {
     isCurrentUser: boolean;
 }
 
+const DEMO_TOP_ORGS: TopOrgRow[] = [
+  { id: 'demo-org-city', name: 'Добрый город', type: 'Городские инициативы', isVerified: true, avgRating: 4.9, reviewCount: 42 },
+  { id: 'demo-org-red-cross', name: 'Российский Красный Крест', type: 'Социальная помощь', isVerified: true, avgRating: 4.8, reviewCount: 38 },
+  { id: 'demo-org-warmth', name: 'Тепло рядом', type: 'Помощь пожилым', isVerified: true, avgRating: 4.8, reviewCount: 31 },
+  { id: 'demo-org-animals', name: 'Фонд помощи животным', type: 'Зооволонтёрство', isVerified: true, avgRating: 4.7, reviewCount: 27 },
+  { id: 'demo-org-victory', name: 'Волонтёры Победы', type: 'Память и события', isVerified: true, avgRating: 4.7, reviewCount: 24 },
+];
+
+function getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'ДБ';
+    return parts.slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+}
+
+const InitialsAvatar: React.FC<{ name: string; src?: string; className?: string }> = ({ name, src, className = '' }) => (
+    <div className={`relative flex items-center justify-center overflow-hidden bg-stone-100 text-sm font-bold text-stone-600 ${className}`}>
+        <span>{getInitials(name)}</span>
+        {src && (
+            <img
+                src={src}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(event) => {
+                    event.currentTarget.style.display = 'none';
+                }}
+            />
+        )}
+    </div>
+);
+
 export const VolunteerLeaderboardPage: React.FC = () => {
     const { t } = useTranslation();
     const { currentUser, users, applications, isLoading } = useAppStore();
@@ -45,8 +76,8 @@ export const VolunteerLeaderboardPage: React.FC = () => {
         const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
         fetch(`${base}/organizations/top?limit=10`)
             .then((r) => r.json())
-            .then((data: TopOrgRow[]) => setTopOrgs(Array.isArray(data) ? data : []))
-            .catch(() => setTopOrgs([]))
+            .then((data: TopOrgRow[]) => setTopOrgs(Array.isArray(data) && data.length > 0 ? data : DEMO_TOP_ORGS))
+            .catch(() => setTopOrgs(DEMO_TOP_ORGS))
             .finally(() => setOrgsLoading(false));
     }, [activeTab]);
 
@@ -61,7 +92,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
         });
         const list: LeaderboardRow[] = volunteers.map((u) => ({
             id: u.id,
-            name: u.name,
+            name: getUserDisplayName(u),
             avatar: u.avatar,
             city: u.city,
             impactHours: u.impactHours ?? 0,
@@ -155,7 +186,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                     className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${activeTab === 'organizations' ? 'bg-stone-900 dark:bg-gray-100 text-white dark:text-gray-900' : 'bg-white dark:bg-gray-800 border border-stone-200 dark:border-gray-700 text-stone-600 dark:text-gray-300 hover:text-stone-900 dark:hover:text-gray-100'}`}
                 >
                     <Building2 size={16} />
-                    {t('pages.leaderboard.tabOrganizations', 'Топ Организаций')}
+                    {t('pages.leaderboard.tabOrganizations', 'Топ организаций')}
                 </button>
             </div>
 
@@ -173,7 +204,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                     ) : (
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[480px]">
-                                <caption className="sr-only">{t('pages.leaderboard.orgsTableCaption', 'Top organizations by rating')}</caption>
+                                <caption className="sr-only">{t('pages.leaderboard.orgsTableCaption', 'Рейтинг организаций по отзывам')}</caption>
                                 <thead>
                                     <tr className="border-b border-stone-200 dark:border-gray-700 bg-stone-50/80 dark:bg-gray-900/80">
                                         <th scope="col" className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-14">#</th>
@@ -206,7 +237,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                                     {org.isVerified && (
                                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold uppercase tracking-wider">
                                                             <ShieldCheck size={10} />
-                                                            Verified
+                                                            Проверено
                                                         </span>
                                                     )}
                                                 </div>
@@ -252,9 +283,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                 >
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="flex items-center gap-4">
-                            <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border border-amber-100 shadow-sm">
-                                <img src={currentRow.avatar} alt="" className="w-full h-full object-cover" />
-                            </div>
+                            <InitialsAvatar name={currentRow.name} src={currentRow.avatar} className="w-14 h-14 rounded-2xl border border-amber-100 shadow-sm" />
                             <div>
                                 <p className="text-xs font-bold uppercase tracking-wider text-amber-800/80">
                                     {t('pages.leaderboard.yourPosition')}
@@ -280,7 +309,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
 
             {activeTab === 'volunteers' && <div className="mb-5">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div role="group" aria-label={t('pages.leaderboard.sortLabel', 'Sort leaderboard')} className="flex flex-wrap gap-2">
+                    <div role="group" aria-label={t('pages.leaderboard.sortLabel', 'Сортировка рейтинга')} className="flex flex-wrap gap-2">
                         <button
                             type="button"
                             onClick={() => setSortBy('hours')}
@@ -288,7 +317,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                             aria-sort={sortBy === 'hours' ? 'descending' : 'none'}
                             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${sortBy === 'hours' ? 'bg-stone-900 text-white' : 'bg-white dark:bg-gray-800 border border-stone-200 dark:border-gray-700 text-stone-600 dark:text-gray-300 hover:text-stone-900 dark:hover:text-gray-100'}`}
                         >
-                            {t('pages.leaderboard.sortByHours', 'By Hours')}
+                            {t('pages.leaderboard.sortByHours', 'По часам')}
                         </button>
                         <button
                             type="button"
@@ -297,7 +326,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                             aria-sort={sortBy === 'missions' ? 'descending' : 'none'}
                             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${sortBy === 'missions' ? 'bg-stone-900 text-white' : 'bg-white dark:bg-gray-800 border border-stone-200 dark:border-gray-700 text-stone-600 dark:text-gray-300 hover:text-stone-900 dark:hover:text-gray-100'}`}
                         >
-                            {t('pages.leaderboard.sortByMissions', 'By Missions')}
+                            {t('pages.leaderboard.sortByMissions', 'По миссиям')}
                         </button>
                         <button
                             type="button"
@@ -306,7 +335,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                             aria-sort={sortBy === 'streak' ? 'descending' : 'none'}
                             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${sortBy === 'streak' ? 'bg-orange-600 text-white' : 'bg-white dark:bg-gray-800 border border-stone-200 dark:border-gray-700 text-stone-600 dark:text-gray-300 hover:text-stone-900 dark:hover:text-gray-100'}`}
                         >
-                            {t('pages.leaderboard.sortByStreak', 'By Streak')}
+                            {t('pages.leaderboard.sortByStreak', 'По серии')}
                         </button>
                     </div>
                     <div className="flex w-full max-w-2xl gap-2">
@@ -325,9 +354,9 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                             value={selectedCity}
                             onChange={(e) => setSelectedCity(e.target.value)}
                             className="rounded-xl border border-stone-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-3 text-sm text-stone-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-                            aria-label="Filter by city"
+                            aria-label={t('pages.leaderboard.cityFilter', 'Фильтр по городу')}
                         >
-                            <option value="all">All cities</option>
+                            <option value="all">{t('pages.leaderboard.allCities', 'Все города')}</option>
                             {cities.map((city) => (
                                 <option key={city} value={city}>
                                     {city}
@@ -348,7 +377,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                 <div className="bg-white dark:bg-gray-800 rounded-[2.5rem] border border-stone-200 dark:border-gray-700 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[600px]">
-                            <caption className="sr-only">{t('pages.leaderboard.tableCaption', 'Volunteer leaderboard ranked by activity')}</caption>
+                            <caption className="sr-only">{t('pages.leaderboard.tableCaption', 'Рейтинг волонтёров по активности')}</caption>
                             <thead>
                                 <tr className="border-b border-stone-200 dark:border-gray-700 bg-stone-50/80 dark:bg-gray-900/80">
                                     <th scope="col" className="text-left py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-20">{t('pages.leaderboard.rank')}</th>
@@ -357,7 +386,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                     <th scope="col" aria-sort={sortBy === 'hours' ? 'descending' : 'none'} className="text-right py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-24">{t('pages.leaderboard.hours')}</th>
                                     <th scope="col" aria-sort={sortBy === 'missions' ? 'descending' : 'none'} className="text-right py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-24 hidden md:table-cell">{t('pages.leaderboard.missions')}</th>
                                     <th scope="col" aria-sort={sortBy === 'streak' ? 'descending' : 'none'} className="text-right py-4 px-5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-gray-400 w-24">
-                                        {t('pages.leaderboard.streak', 'Streak')}
+                                        {t('pages.leaderboard.streak', 'Серия')}
                                     </th>
                                     <th scope="col" className="w-12" aria-hidden="true" />
                                 </tr>
@@ -386,9 +415,7 @@ export const VolunteerLeaderboardPage: React.FC = () => {
                                                 to={`/profile/${row.id}`}
                                                 className="flex items-center gap-3 group"
                                             >
-                                                <div className="w-10 h-10 rounded-xl overflow-hidden bg-stone-100 shrink-0 border border-stone-100">
-                                                    <img src={row.avatar} alt="" className="w-full h-full object-cover" />
-                                                </div>
+                                                <InitialsAvatar name={row.name} src={row.avatar} className="w-10 h-10 rounded-xl shrink-0 border border-stone-100" />
                                                 <span className="font-medium text-stone-900 dark:text-gray-100 group-hover:text-amber-700 transition-colors">
                                                     {row.name}
                                                     {row.isCurrentUser && (

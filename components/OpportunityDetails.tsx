@@ -19,6 +19,7 @@ import { useABTracking } from '../src/hooks/useABTracking';
 import { calendarApi, groupsApi } from '../api/client';
 import type { ConflictResult, VolunteerGroupInfo } from '../api/client';
 import { getCategoryLabel } from '../utils/categoryLabels';
+import { formatPublicDate } from '../utils/dateLabels';
 
 const isUsefulImage = (src?: string | null): src is string => {
   const normalized = (src ?? '').trim();
@@ -273,7 +274,7 @@ export const OpportunityDetailsPage: React.FC = () => {
                   </span>
                   <span className="inline-flex items-center gap-2 bg-white/10 border border-white/10 px-3 py-2 rounded-full">
                     <Calendar size={16} />
-                    {opportunity.date}
+                    {formatPublicDate(opportunity.date)}
                   </span>
                   <span className="inline-flex items-center gap-2 bg-white/10 border border-white/10 px-3 py-2 rounded-full">
                     <Users size={16} />

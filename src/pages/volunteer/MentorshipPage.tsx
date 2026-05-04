@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MessageCircle, Star, Clock, Users, CheckCircle, ChevronRight, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../../components/ui/Layouts';
+import { toast } from '../../../components/ui';
 import { useAppStore } from '../../../store';
 import { getAuthHeaders } from '../../../api';
 
@@ -99,6 +100,57 @@ const DNA_LABELS: Record<string, string> = {
   MEDIATOR: 'Медиатор',
 };
 
+const DEMO_MENTORS: Mentor[] = [
+  {
+    id: 'demo-mentor-eco',
+    name: 'Елена Рябова',
+    avatar: 'https://ui-avatars.com/api/?name=Елена+Рябова&background=16a34a&color=fff',
+    mentorBio: 'Экология и городские акции. 42 часа, 8 инициатив, наставник новичков. Доступна онлайн вечером и очно по выходным.',
+    impactHours: 42,
+    skills: ['Экология', 'Координация мероприятий', 'Наставник новичков'],
+    activeMentees: 1,
+    completedMentees: 8,
+    volunteerDna: { dnaType: 'ORGANIZER' },
+    userBadges: [],
+  },
+  {
+    id: 'demo-mentor-children',
+    name: 'Мария Климова',
+    avatar: 'https://ui-avatars.com/api/?name=Мария+Климова&background=ec4899&color=fff',
+    mentorBio: 'Помощь детям и образовательные события. Помогает подобрать первую роль и подготовиться к общению с организатором. Онлайн по вечерам.',
+    impactHours: 68,
+    skills: ['Помощь детям', 'Образование', 'Коммуникация'],
+    activeMentees: 2,
+    completedMentees: 11,
+    volunteerDna: { dnaType: 'MEDIATOR' },
+    userBadges: [],
+  },
+  {
+    id: 'demo-mentor-tech',
+    name: 'Тимур Волков',
+    avatar: 'https://ui-avatars.com/api/?name=Тимур+Волков&background=111827&color=fff',
+    mentorBio: 'IT-помощь НКО: сайты, формы заявок и таблицы. 7 инициатив, наставляет волонтёров с техническими навыками. Онлайн и выходные.',
+    impactHours: 57,
+    skills: ['IT-помощь НКО', 'HTML/CSS', 'Таблицы'],
+    activeMentees: 0,
+    completedMentees: 6,
+    volunteerDna: { dnaType: 'CREATOR' },
+    userBadges: [],
+  },
+  {
+    id: 'demo-mentor-senior',
+    name: 'Павел Соколов',
+    avatar: 'https://ui-avatars.com/api/?name=Павел+Соколов&background=0ea5e9&color=fff',
+    mentorBio: 'Помощь пожилым и сопровождение волонтёров на очных сменах. 53 часа, 9 инициатив. Доступен очно по субботам.',
+    impactHours: 53,
+    skills: ['Помощь пожилым', 'Очные смены', 'Логистика'],
+    activeMentees: 1,
+    completedMentees: 9,
+    volunteerDna: { dnaType: 'LEADER' },
+    userBadges: [],
+  },
+];
+
 function DnaBadge({ type }: { type: string }) {
   const label = DNA_LABELS[type] ?? type;
   return (
@@ -147,7 +199,7 @@ const MentorCard: React.FC<{
         </span>
         <span className="flex items-center gap-1">
           <Users size={14} />
-          {mentor.completedMentees} помогли
+          {mentor.completedMentees} подопечных
         </span>
         <span className="flex items-center gap-1">
           <Star size={14} />
@@ -193,7 +245,7 @@ const MentorCard: React.FC<{
         className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium hover:bg-stone-700 dark:hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {requesting ? <Loader2 size={16} className="animate-spin" /> : <ChevronRight size={16} />}
-        Запросить менторство
+        Запросить наставничество
       </button>
     </motion.div>
   );
@@ -418,10 +470,12 @@ export function MentorshipPage() {
         apiGet<Mentor[]>('/mentorship/mentors'),
         apiGet<MyMentorship>('/mentorship/mine'),
       ]);
-      setMentors(mentorsData);
+      setMentors(mentorsData.length > 0 ? mentorsData : DEMO_MENTORS);
       setMyMentorship(myData);
     } catch {
-      setError('Не удалось загрузить данные. Попробуйте позже.');
+      setMentors(DEMO_MENTORS);
+      setMyMentorship({ asMentor: [], asMentee: null });
+      setError(null);
     } finally {
       setLoading(false);
     }
@@ -434,11 +488,15 @@ export function MentorshipPage() {
   const handleRequestMentorship = async (mentorId: string) => {
     setRequestingId(mentorId);
     try {
+      if (mentorId.startsWith('demo-')) {
+        toast.success('Запрос наставнику отправлен (демо).');
+        return;
+      }
       await apiPost(`/mentorship/request/${mentorId}`);
       await loadData();
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Ошибка при запросе менторства';
-      alert(msg);
+      toast.error(msg);
     } finally {
       setRequestingId(null);
     }
@@ -451,7 +509,7 @@ export function MentorshipPage() {
       await loadData();
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Ошибка';
-      alert(msg);
+      toast.error(msg);
     } finally {
       setBecomingMentor(false);
     }
@@ -464,7 +522,7 @@ export function MentorshipPage() {
       await loadData();
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Ошибка';
-      alert(msg);
+      toast.error(msg);
     } finally {
       setCompletingId(null);
     }
@@ -520,7 +578,7 @@ export function MentorshipPage() {
           {!hasMentor && (
             <section className="space-y-6">
               <div className="flex items-center justify-between flex-wrap gap-4">
-                <h2 className="text-xl font-semibold text-stone-900 dark:text-white">Доступные менторы</h2>
+                <h2 className="text-xl font-semibold text-stone-900 dark:text-white">Доступные наставники</h2>
                 <span className="text-sm text-stone-400">{mentors.length} наставников</span>
               </div>
 

@@ -17,11 +17,11 @@ import { DNAType, useDNATest } from '../../hooks/useDNATest';
 type Screen = 'intro' | 'test' | 'loading' | 'result';
 
 const TYPE_META: Record<DNAType, { emoji: string; name: string; subtitle: string }> = {
-  LEADER: { emoji: '', name: 'Leader', subtitle: 'Natural Commander' },
-  EXECUTOR: { emoji: '', name: 'Executor', subtitle: 'Reliable Force' },
-  CREATOR: { emoji: '', name: 'Creator', subtitle: 'Innovation Engine' },
-  ORGANIZER: { emoji: '', name: 'Organizer', subtitle: 'System Builder' },
-  MEDIATOR: { emoji: '', name: 'Mediator', subtitle: 'Team Glue' },
+  LEADER: { emoji: '', name: 'Лидер', subtitle: 'Ведёт команду к цели' },
+  EXECUTOR: { emoji: '', name: 'Исполнитель', subtitle: 'Надёжно доводит задачи до результата' },
+  CREATOR: { emoji: '', name: 'Создатель', subtitle: 'Придумывает новые решения' },
+  ORGANIZER: { emoji: '', name: 'Организатор', subtitle: 'Создаёт порядок и ритм' },
+  MEDIATOR: { emoji: '', name: 'Медиатор', subtitle: 'Помогает людям договариваться' },
 };
 
 const ORDER: DNAType[] = ['LEADER', 'EXECUTOR', 'CREATOR', 'ORGANIZER', 'MEDIATOR'];
@@ -41,8 +41,8 @@ function DNALoading() {
           <div className="absolute inset-3 rounded-full border-4 border-emerald-100 border-b-emerald-500 animate-[spin_1.2s_linear_infinite_reverse]" />
           <div className="absolute inset-8 rounded-full bg-emerald-500/20" />
         </div>
-        <h2 className="text-2xl font-serif text-stone-900">Analyzing your volunteer profile...</h2>
-        <p className="mt-2 text-stone-500">Matching with 10,000+ volunteer patterns</p>
+        <h2 className="text-2xl font-serif text-stone-900">Анализируем ваш волонтёрский профиль...</h2>
+        <p className="mt-2 text-stone-500">Сопоставляем ответы с волонтёрскими сценариями</p>
       </div>
     </div>
   );
@@ -132,10 +132,10 @@ export default function DNATestPage() {
   const handleShare = useCallback(async () => {
     if (!result) return;
     const shareUrl = `${window.location.origin}/volunteer/dna`;
-    const text = `I am ${TYPE_META[result.dnaType].name} on Dobro.`;
+    const text = `Мой волонтёрский профиль на Добро: ${TYPE_META[result.dnaType].name}.`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'My Volunteer DNA', text, url: shareUrl });
+        await navigator.share({ title: 'ДНК волонтёра', text, url: shareUrl });
         return;
       } catch {
         // user cancelled native share
@@ -153,7 +153,7 @@ export default function DNATestPage() {
           className="inline-flex items-center gap-2 text-sm font-medium text-stone-500 hover:text-stone-900 transition-colors"
         >
           <ArrowLeft size={16} />
-          Back
+          Назад
         </button>
       )}
 
@@ -175,10 +175,10 @@ export default function DNATestPage() {
                 className="w-full max-w-6xl mx-auto text-center"
               >
                 <h1 className="text-4xl md:text-6xl font-serif text-stone-900 tracking-tight">
-                  Discover Your Volunteer DNA
+                  ДНК волонтёра
                 </h1>
                 <p className="mt-4 text-lg text-stone-500">
-                  15 questions · 5 minutes · Discover your volunteer superpower
+                  15 вопросов · 5 минут · узнайте свой волонтёрский профиль
                 </p>
 
                 <div className="mt-10 grid grid-cols-1 sm:grid-cols-5 gap-3">
@@ -193,7 +193,7 @@ export default function DNATestPage() {
                   onClick={() => setScreen('test')}
                   className="mt-8 bg-green-600 hover:bg-green-700 text-white px-10 py-3 text-lg"
                 >
-                  Start Discovery
+                  Начать тест
                 </Button>
 
                 {result && (
@@ -203,7 +203,7 @@ export default function DNATestPage() {
                       onClick={() => setScreen('result')}
                       className="text-sm text-emerald-700 hover:text-emerald-800 underline underline-offset-4"
                     >
-                      Already took the test? Skip to my result
+                      Уже проходили тест? Перейти к результату
                     </button>
                   </div>
                 )}
@@ -223,7 +223,7 @@ export default function DNATestPage() {
                     />
                   </div>
                   <p className="mt-3 text-sm text-stone-500">
-                    Question {currentQuestion + 1} of 15
+                    Вопрос {currentQuestion + 1} из {questions.length}
                   </p>
                 </div>
 
@@ -269,14 +269,14 @@ export default function DNATestPage() {
 
                 <div className="mt-8 flex items-center justify-between">
                   <Button variant="ghost" onClick={goBack} disabled={currentQuestion === 0}>
-                    Back
+                    Назад
                   </Button>
                   <Button
                     onClick={goNext}
                     disabled={selectedOption === undefined || isLoading}
                     className="bg-green-600 hover:bg-green-700 text-white"
                   >
-                    Next <ArrowRight size={16} />
+                    Далее <ArrowRight size={16} />
                   </Button>
                 </div>
               </div>
@@ -304,7 +304,7 @@ export default function DNATestPage() {
                     {TYPE_META[result.dnaType].name.charAt(0)}
                   </motion.div>
                   <h1 className="mt-3 text-4xl md:text-5xl font-serif text-stone-900">
-                    You are a {result.dnaType}
+                    Ваш профиль: {TYPE_META[result.dnaType].name}
                   </h1>
                   <p className="mt-2 text-xl text-stone-500">
                     {result.profile.title || TYPE_META[result.dnaType].subtitle}
@@ -338,7 +338,7 @@ export default function DNATestPage() {
 
                 <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                    <h3 className="font-semibold text-stone-900">Strengths</h3>
+                    <h3 className="font-semibold text-stone-900">Сильные стороны</h3>
                     <ul className="mt-3 space-y-2 text-sm text-stone-600">
                       {(result.profile.strengths ?? []).slice(0, 4).map((item) => (
                         <li key={item}>• {item}</li>
@@ -347,7 +347,7 @@ export default function DNATestPage() {
                   </div>
 
                   <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                    <h3 className="font-semibold text-stone-900">Best Roles</h3>
+                    <h3 className="font-semibold text-stone-900">Подходящие роли</h3>
                     <ul className="mt-3 space-y-2 text-sm text-stone-600">
                       {(result.profile.bestRoles ?? []).slice(0, 4).map((item) => (
                         <li key={item}>• {item}</li>
@@ -356,7 +356,7 @@ export default function DNATestPage() {
                   </div>
 
                   <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                    <h3 className="font-semibold text-stone-900">Compatible With</h3>
+                    <h3 className="font-semibold text-stone-900">Хорошо работаете с</h3>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {(result.profile.compatibleWith ?? []).slice(0, 2).map((type) => (
                         <span
@@ -376,7 +376,7 @@ export default function DNATestPage() {
                     onClick={() => setIsGrowthOpen((prev) => !prev)}
                     className="w-full px-5 py-4 flex items-center justify-between text-left"
                   >
-                    <span className="font-semibold text-stone-900">Areas to grow</span>
+                    <span className="font-semibold text-stone-900">Зоны роста</span>
                     <ChevronDown
                       size={18}
                       className={`text-stone-500 transition-transform ${isGrowthOpen ? 'rotate-180' : ''}`}
@@ -406,16 +406,16 @@ export default function DNATestPage() {
                     onClick={handleShare}
                     className="gap-2"
                   >
-                    <Share2 size={16} /> Share my DNA
+                    <Share2 size={16} /> Поделиться профилем
                   </Button>
                   <Button
                     className="bg-green-600 hover:bg-green-700 text-white"
                     onClick={() => navigate(`/opportunities?dna=${result.dnaType}`)}
                   >
-                    Explore opportunities for {TYPE_META[result.dnaType].name}s
+                    Найти инициативы для профиля «{TYPE_META[result.dnaType].name}»
                   </Button>
                   <Button variant="ghost" onClick={() => navigate('/volunteer/journey')}>
-                    Back to Journey
+                    Вернуться в «Мой путь»
                   </Button>
                 </div>
               </motion.div>

@@ -10,6 +10,19 @@ import { useTranslation } from 'react-i18next';
 import { DEFAULT_FILE_CONSTRAINTS, formatBytes, validateFiles } from '../utils/files';
 import { getApiErrorMessage } from '../utils/apiError';
 
+function formatMessageTimestamp(value?: string): string {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    if (diffMs >= 0 && diffMs < 60_000) return 'Только что';
+    const sameDay = date.toDateString() === now.toDateString();
+    const time = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    if (sameDay) return `Сегодня, ${time}`;
+    return `${date.toLocaleDateString('ru-RU')}, ${time}`;
+}
+
 // --- Components ---
 
 const ChatListItem: React.FC<{
@@ -64,7 +77,7 @@ const ChatListItem: React.FC<{
                 <div className="flex justify-between items-baseline mb-0.5">
                     <span className={`font-serif font-medium truncate ${isActive ? 'text-stone-900 dark:text-gray-100' : 'text-stone-900 dark:text-gray-100'}`}>{displayName}</span>
                     <span className={`text-[10px] ${isActive ? 'text-stone-400 dark:text-gray-500' : 'text-stone-400 dark:text-gray-500'}`}>
-                        {lastMsg ? lastMsg.timestamp : ''}
+                        {formatMessageTimestamp(lastMsg?.timestamp)}
                     </span>
                 </div>
                 <div className={`text-xs truncate mb-1 ${isActive ? 'text-stone-900 dark:text-gray-100 font-medium' : 'text-stone-900 dark:text-gray-100 font-medium'}`}>
@@ -183,7 +196,7 @@ const ChatBubble: React.FC<{ message: Message, isMe: boolean }> = ({ message, is
                 ) : null}
                 
                 <div className={`text-[10px] mt-1.5 text-right opacity-0 group-hover:opacity-100 transition-opacity absolute -bottom-5 ${isMe ? 'right-0 text-stone-400' : 'left-0 text-stone-400'}`}>
-                    {message.timestamp}
+                    {formatMessageTimestamp(message.timestamp)}
                 </div>
             </div>
         </div>

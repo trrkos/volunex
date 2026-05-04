@@ -14,6 +14,7 @@ import { Button, IconButton, PillTabs, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import { fetchOrganizerFunnel } from '../api';
+import { formatPublicDate } from '../utils/dateLabels';
 
 // --- Types ---
 interface ProjectTab {
@@ -101,7 +102,7 @@ const VolunteerCard: React.FC<VolunteerCardProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-stone-500 mb-4 mt-3">
-                    <span className="flex items-center gap-1.5 bg-stone-50 px-2 py-1 rounded-md text-stone-600"><Calendar size={12}/> {item.opportunity?.date}</span>
+                    <span className="flex items-center gap-1.5 bg-stone-50 px-2 py-1 rounded-md text-stone-600"><Calendar size={12}/> {formatPublicDate(item.opportunity?.date)}</span>
                     <span className="flex items-center gap-1.5 bg-stone-50 px-2 py-1 rounded-md text-stone-600"><MapPin size={12}/> {item.opportunity?.location}</span>
                 </div>
 
@@ -467,6 +468,25 @@ const MyProjectsPageInternal = () => {
         return false;
     }); 
 
+    const volunteerEmptyState =
+        activeTab === 'history'
+            ? {
+                title: t('myProjects.emptyHistoryTitle'),
+                desc: t('myProjects.emptyHistoryDesc'),
+                cta: t('myProjects.findOpportunity'),
+              }
+            : activeTab === 'saved'
+              ? {
+                  title: t('myProjects.emptySavedTitle'),
+                  desc: t('myProjects.emptySavedDesc'),
+                  cta: t('myProjects.pickOpportunities'),
+                }
+              : {
+                  title: t('myProjects.emptyCurrentTitle'),
+                  desc: t('myProjects.emptyCurrentDesc'),
+                  cta: t('myProjects.goToCatalog'),
+                };
+
     const dashboardPath = isOrg ? '/org' : '/app';
 
     return (
@@ -617,10 +637,10 @@ const MyProjectsPageInternal = () => {
                                 ) : (
                                     <motion.div layout className="text-center py-20 border-2 border-dashed border-stone-200 rounded-[2rem] bg-stone-50/50">
                                         <div className="mb-4 inline-flex p-4 bg-white rounded-full text-stone-300 shadow-sm"><CheckCircle size={32}/></div>
-                                        <p className="text-stone-900 font-serif text-xl mb-2">{t('myProjects.emptyVolTitle')}</p>
-                                        <p className="text-stone-500 text-sm mb-6">{t('myProjects.emptyVolDesc')}</p>
+                                        <p className="text-stone-900 font-serif text-xl mb-2">{volunteerEmptyState.title}</p>
+                                        <p className="text-stone-500 text-sm mb-6">{volunteerEmptyState.desc}</p>
                                         <Button onClick={() => navigate('/opportunities')} variant="ghost" className="text-amber-600 text-sm font-bold uppercase tracking-wider hover:text-amber-700 border-b border-amber-200 pb-0.5 rounded-none px-0">
-                                            {t('myProjects.goToCatalog')}
+                                            {volunteerEmptyState.cta}
                                         </Button>
                                     </motion.div>
                                 )}

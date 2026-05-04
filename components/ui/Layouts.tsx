@@ -54,18 +54,18 @@ const CrisisBanner: React.FC = () => {
       role="alert"
       aria-live="assertive"
     >
-      <span>Critical crisis nearby — volunteers needed</span>
+      <span>Поблизости активная кризисная ситуация — нужны волонтёры</span>
       <div className="flex items-center gap-3 shrink-0">
         <Link
           to="/crisis"
           className="px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 transition-colors text-xs font-semibold"
         >
-          View →
+          Открыть →
         </Link>
         <button
           type="button"
           onClick={handleDismiss}
-          aria-label="Dismiss crisis banner"
+          aria-label="Скрыть кризисный баннер"
           className="p-1 rounded-full hover:bg-white/20 transition-colors"
         >
           <X size={16} />

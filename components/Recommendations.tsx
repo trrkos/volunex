@@ -9,6 +9,7 @@ import { Button, EmptyState, SkeletonCard, toast } from './ui';
 import { useAppStore } from '../store';
 import { getApiErrorMessage } from '../utils/apiError';
 import { UserRole } from '../types';
+import { getCategoryLabel } from '../utils/categoryLabels';
 
 interface ReasonDetail {
   type: string;
@@ -269,7 +270,7 @@ export const RecommendationsPage: React.FC = () => {
                         <div className="absolute inset-0 bg-gradient-to-t from-stone-950/50 to-transparent" />
                         <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
                           <span className="px-2.5 py-1 bg-white/95 backdrop-blur text-[10px] font-bold text-stone-900 dark:text-gray-100 uppercase tracking-wider rounded-full border border-white/50">
-                            {opp.category}
+                            {getCategoryLabel(opp.category)}
                           </span>
                         </div>
                       </div>
