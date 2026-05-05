@@ -134,6 +134,8 @@ class HybridScore(BaseModel):
     bertScore: float | None
     cfScore: float | None
     ruleScore: float
+    rerank_applied: bool = False
+    rerank_score: float | None = None
     reasons: list[str]
     reasonDetails: list[ReasonDetail] = []
     algorithm: str  # "hybrid" | "bert_only" | "rules_only"

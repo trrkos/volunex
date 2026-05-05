@@ -1,5 +1,6 @@
 import logging
 import math
+import os
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -15,10 +16,12 @@ from .models import (
 )
 from .recommender import TFIDF_FALLBACK, recommend as bert_recommend
 from .collaborative_filter import CollaborativeFilter
+from .reranker import Reranker
 
 logger = logging.getLogger(__name__)
 
 _cf = CollaborativeFilter(n_factors=20)
+DEFAULT_RERANK_TOP_K = 50
 
 
 def _semantic_engine_from_results(results) -> str:
@@ -27,6 +30,36 @@ def _semantic_engine_from_results(results) -> str:
             if reason.startswith("engine:"):
                 return reason.split(":", 1)[1]
     return TFIDF_FALLBACK
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _build_rerank_query(volunteer: VolunteerProfile) -> str:
+    parts: list[str] = []
+    if volunteer.city:
+        parts.append(volunteer.city)
+    parts.extend(volunteer.categories)
+    parts.extend(volunteer.skills)
+    if volunteer.bio:
+        parts.append(volunteer.bio)
+    return " ".join(part for part in parts if part).strip()
+
+
+def _build_rerank_candidate_text(opp: OpportunityItem) -> str:
+    parts: list[str] = [opp.title, opp.description]
+    if opp.city:
+        parts.append(opp.city)
+    parts.extend(opp.categories)
+    parts.extend(opp.skills)
+    tags = getattr(opp, "tags", None)
+    if tags:
+        parts.extend(tags)
+    return " ".join(part for part in parts if part).strip()
 
 
 # ── Haversine ──────────────────────────────────────────────
@@ -131,6 +164,7 @@ def _build_hybrid_reasons(
     final_score: float,
     review_affinity: float | None = None,
     semantic_engine: str = TFIDF_FALLBACK,
+    rerank_applied: bool = False,
 ) -> tuple[list[str], str, list[ReasonDetail]]:
     """Build human-readable reasons + structured ReasonDetail list."""
     reasons: list[str] = []
@@ -214,11 +248,12 @@ def _build_hybrid_reasons(
         reasons.append(label)
         details.append(ReasonDetail(type="default", label=label))
 
-    engine_reason = f"engine:{semantic_engine}"
-    if engine_reason not in reasons:
-        if len(reasons) >= 4:
-            reasons = reasons[:3]
-        reasons.append(engine_reason)
+    reserved_reasons = []
+    if rerank_applied:
+        reserved_reasons.append("reranked_by_cross_encoder")
+    reserved_reasons.append(f"engine:{semantic_engine}")
+    reasons = [reason for reason in reasons if reason not in reserved_reasons]
+    reasons = reasons[: max(0, 4 - len(reserved_reasons))] + reserved_reasons
 
     # Algorithm label
     if "cf" in algorithms_used and "bert" in algorithms_used:
@@ -272,6 +307,52 @@ def hybrid_recommend(
         r.opportunityId: r.score for r in bert_results
     }
 
+    opp_by_id = {opp.id: opp for opp in opportunities}
+    candidate_opportunities = opportunities
+    rerank_scores: dict[str, float] = {}
+    rerank_applied = False
+
+    rerank_top_k = max(0, _env_int("RERANK_TOP_K", DEFAULT_RERANK_TOP_K))
+    if rerank_top_k > 0 and bert_results:
+        rerank_candidates = []
+        for result in bert_results[:rerank_top_k]:
+            opp = opp_by_id.get(result.opportunityId)
+            if opp is None:
+                continue
+            rerank_candidates.append(
+                {
+                    "id": opp.id,
+                    "text": _build_rerank_candidate_text(opp),
+                    "score": result.score,
+                }
+            )
+
+        reranked = Reranker().rerank(
+            _build_rerank_query(volunteer),
+            rerank_candidates,
+            top_k=rerank_top_k,
+        )
+        if reranked:
+            valid_reranked = [
+                candidate
+                for candidate in reranked
+                if (
+                    "id" in candidate
+                    and "rerank_score" in candidate
+                    and str(candidate.get("id")) in opp_by_id
+                )
+            ]
+            if valid_reranked:
+                rerank_applied = True
+                rerank_scores = {
+                    str(candidate["id"]): float(candidate["rerank_score"])
+                    for candidate in valid_reranked
+                }
+                candidate_opportunities = [
+                    opp_by_id[str(candidate["id"])]
+                    for candidate in valid_reranked
+                ]
+
     # ── Step 2: CF scores ─────────────────────────────────────
     cf_map: dict[str, CFScore] = {}
     if cf_available:
@@ -297,13 +378,16 @@ def hybrid_recommend(
 
     # ── Step 3: Combine scores ────────────────────────────────
     results = []
-    for opp in opportunities:
+    for opp in candidate_opportunities:
         bert_score = bert_map.get(opp.id, 0.0)
         cf_item = cf_map.get(opp.id)
         cf_score_val = cf_item.score if cf_item else 0.0
         rule = _rule_score(volunteer, opp)
 
-        if cf_available and cf_score_val > 0:
+        rerank_score = rerank_scores.get(opp.id) if rerank_applied else None
+        if rerank_applied and rerank_score is not None:
+            final = 0.5 * rerank_score + 0.3 * cf_score_val + 0.2 * rule
+        elif cf_available and cf_score_val > 0:
             final = (
                 w["bert"] * bert_score
                 + w["cf"] * cf_score_val
@@ -318,7 +402,7 @@ def hybrid_recommend(
         # Review affinity bonus (small additive boost, max +0.05)
         opp_texts = opp_reviews_map.get(opp.id, [])
         affinity = _compute_review_affinity(vol_reviews, opp_texts)
-        if affinity is not None and affinity > 0.3:
+        if not rerank_applied and affinity is not None and affinity > 0.3:
             final += min(0.05, affinity * 0.1)
 
         final = float(round(min(1.0, final), 4))
@@ -332,6 +416,7 @@ def hybrid_recommend(
             final,
             review_affinity=affinity,
             semantic_engine=semantic_engine,
+            rerank_applied=rerank_applied,
         )
 
         results.append(
@@ -342,6 +427,8 @@ def hybrid_recommend(
                 bertScore=round(bert_score, 4),
                 cfScore=round(cf_score_val, 4) if cf_available else None,
                 ruleScore=round(rule, 4),
+                rerank_applied=rerank_applied,
+                rerank_score=round(rerank_score, 4) if rerank_score is not None else None,
                 reasons=reasons,
                 reasonDetails=reason_details,
                 algorithm=algorithm,
