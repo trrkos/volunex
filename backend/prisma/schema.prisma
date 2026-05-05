@@ -197,6 +197,7 @@ model User {
   settings          Json?
   termsAcceptedAt   DateTime?  @map("terms_accepted_at")
   refreshTokenHash  String?    @map("refresh_token_hash")
+  profileEmbedding  Unsupported("vector(768)")? @map("profile_embedding")
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime   @updatedAt @map("updated_at")
 
@@ -379,6 +380,7 @@ model Opportunity {
   hiddenAt         DateTime?       @map("hidden_at")
   isDraft          Boolean?        @default(false) @map("is_draft")
   formSchema       Json?           @map("form_schema")
+  embedding        Unsupported("vector(768)")?
 
   organizer     User          @relation("OpportunityOrganizer", fields: [organizerId], references: [id])
   organization  Organization  @relation(fields: [organizationId], references: [id])

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Literal, Optional
 
 
 class VolunteerProfile(BaseModel):
@@ -12,6 +12,7 @@ class VolunteerProfile(BaseModel):
     categories: list[str] = []  # from past applications
     skills: list[str] = []
     bio: Optional[str] = None
+    embedding: Optional[list[float]] = None
 
 
 class OpportunityItem(BaseModel):
@@ -23,6 +24,7 @@ class OpportunityItem(BaseModel):
     lng: Optional[float] = None
     categories: list[str] = []
     skills: list[str] = []
+    embedding: Optional[list[float]] = None
 
 
 class RecommendRequest(BaseModel):
@@ -39,6 +41,15 @@ class RecommendationResult(BaseModel):
 
 class RecommendResponse(BaseModel):
     recommendations: list[RecommendationResult]
+
+
+class EmbedRequest(BaseModel):
+    texts: list[str]
+    type: Literal["query", "passage"]
+
+
+class EmbedResponse(BaseModel):
+    embeddings: list[list[float]]
 
 
 class CandidateProfile(BaseModel):

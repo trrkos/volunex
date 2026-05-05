@@ -5,7 +5,7 @@
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     ports:
       - "5432:5432"
@@ -31,6 +31,8 @@ services:
     environment:
       ALLOWED_ORIGIN: "http://localhost:3000"
       USE_BERT: ${WITH_BERT:-false}
+    volumes:
+      - volunex-hf-cache:/root/.cache/huggingface
     ports:
       - "8000:8000"
     healthcheck:
@@ -71,3 +73,5 @@ services:
 
 volumes:
   pgdata_local:
+  volunex-hf-cache:
+    name: volunex-hf-cache

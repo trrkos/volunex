@@ -79,6 +79,11 @@ export class RecommendationsService {
 
     const notApplied = all.items.filter((o) => !appliedIds.has(o.id));
     const candidateOpps = notApplied.filter((o) => !o.isHidden && !o.isClosed);
+    const candidateIds = candidateOpps.map((o) => o.id);
+    const [userEmbedding, opportunityEmbeddingMap] = await Promise.all([
+      this.getUserEmbedding(userId),
+      this.getOpportunityEmbeddings(candidateIds),
+    ]);
 
     const volunteerProfile = {
       userId,
@@ -88,6 +93,7 @@ export class RecommendationsService {
       categories: preferredCategories,
       skills: user?.skills ?? [],
       bio: user?.bio ?? undefined,
+      embedding: userEmbedding ?? undefined,
     };
     const opportunitiesForMl = candidateOpps.map((o) => ({
       id: o.id,
@@ -98,6 +104,7 @@ export class RecommendationsService {
       lng: o.geo?.lng,
       categories: o.category ? [o.category] : [],
       skills: o.tags ?? [],
+      embedding: opportunityEmbeddingMap.get(o.id) ?? undefined,
     }));
 
     // Load all applications as interaction signals for CF
@@ -134,7 +141,6 @@ export class RecommendationsService {
       .filter((t): t is string => !!t);
 
     // Fetch reviews per candidate opportunity
-    const candidateIds = candidateOpps.map((o) => o.id);
     const oppReviews = await this.prisma.review.findMany({
       where: { opportunityId: { in: candidateIds } },
       select: { opportunityId: true, text: true },
@@ -286,5 +292,41 @@ export class RecommendationsService {
     }
 
     return results;
+  }
+
+  private async getUserEmbedding(userId: string): Promise<number[] | null> {
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ embedding: string | null }>>(
+      'SELECT profile_embedding::text AS embedding FROM users WHERE id = $1 AND profile_embedding IS NOT NULL',
+      userId,
+    );
+    return this.parseVector(rows[0]?.embedding);
+  }
+
+  private async getOpportunityEmbeddings(ids: string[]): Promise<Map<string, number[]>> {
+    if (ids.length === 0) return new Map();
+    const placeholders = ids.map((_, index) => `$${index + 1}`).join(', ');
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ id: string; embedding: string | null }>>(
+      `SELECT id, embedding::text AS embedding FROM opportunities WHERE id IN (${placeholders}) AND embedding IS NOT NULL`,
+      ...ids,
+    );
+    return new Map(
+      rows
+        .map((row) => [row.id, this.parseVector(row.embedding)] as const)
+        .filter((entry): entry is readonly [string, number[]] => entry[1] !== null),
+    );
+  }
+
+  private parseVector(value: string | null | undefined): number[] | null {
+    if (!value) return null;
+    const trimmed = value.trim();
+    if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return null;
+    const parsed = trimmed
+      .slice(1, -1)
+      .split(',')
+      .map((part) => Number(part.trim()));
+    if (parsed.length !== 768 || parsed.some((part) => !Number.isFinite(part))) {
+      return null;
+    }
+    return parsed;
   }
 }

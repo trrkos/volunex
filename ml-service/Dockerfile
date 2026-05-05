@@ -12,7 +12,9 @@ RUN if [ "$WITH_BERT" = "true" ]; then \
             --extra-index-url https://download.pytorch.org/whl/cpu \
             -r requirements-bert.txt; \
     else \
-        pip install --no-cache-dir -r requirements.txt; \
+        pip install --no-cache-dir \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            -r requirements.txt; \
     fi
 
 COPY app/ ./app/

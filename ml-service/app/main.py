@@ -1,6 +1,6 @@
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .health import router as health_router
@@ -17,6 +17,8 @@ from .models import (
     MatchResponse,
     RecommendRequest,
     RecommendResponse,
+    EmbedRequest,
+    EmbedResponse,
     CFRecommendRequest,
     CFRecommendResponse,
     HybridRecommendRequest,
@@ -30,6 +32,7 @@ from .models import (
     ReviewProfileResponse,
 )
 from .recommender import recommend
+from .embedder import Embedder
 from .collaborative_filter import CollaborativeFilter
 from .hybrid_recommender import hybrid_recommend
 from .sentiment_analyzer import (
@@ -55,6 +58,14 @@ app.include_router(dna_router, prefix="/dna", tags=["dna"])
 app.include_router(crisis_router, prefix="/crisis", tags=["crisis"])
 app.include_router(mission_router, prefix="/mission", tags=["mission"])
 app.include_router(scheduling_router, prefix="/scheduling", tags=["scheduling"])
+
+
+@app.post("/embed", response_model=EmbedResponse)
+def embed_texts(req: EmbedRequest):
+    embeddings = Embedder().embed_texts(req.texts, type=req.type)
+    if embeddings is None:
+        raise HTTPException(status_code=503, detail="Embedding model unavailable")
+    return EmbedResponse(embeddings=embeddings.tolist())
 
 
 @app.post("/recommend", response_model=RecommendResponse)

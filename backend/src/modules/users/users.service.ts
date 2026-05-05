@@ -1,6 +1,7 @@
 import { NotFoundException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { BadgesService } from '../badges/badges.service';
+import { EmbeddingsService } from '../ml/embeddings.service';
 import type { UpdateMeDto } from './dto/update-me.dto';
 
 export type UserResponse = {
@@ -65,6 +66,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly badgesService: BadgesService,
+    private readonly embeddings: EmbeddingsService,
   ) {}
 
   async findById(id: string, requestorId: string | null): Promise<UserResponse | UserPublicMinimal> {
@@ -128,6 +130,7 @@ export class UsersService {
     });
 
     this.badgesService.evaluate(userId).catch(() => {});
+    void this.embeddings.updateUserEmbedding(userId);
 
     return toUserResponse(user);
   }

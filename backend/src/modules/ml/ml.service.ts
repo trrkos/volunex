@@ -17,6 +17,7 @@ export class MlService {
       categories: string[];
       skills: string[];
       bio?: string;
+      embedding?: number[];
     };
     opportunities: Array<{
       id: string;
@@ -25,6 +26,7 @@ export class MlService {
       city?: string;
       categories: string[];
       skills: string[];
+      embedding?: number[];
     }>;
     topN?: number;
   }): Promise<Array<{ opportunityId: string; score: number; reasons: string[] }>> {
@@ -54,6 +56,7 @@ export class MlService {
       categories: string[];
       skills: string[];
       bio?: string;
+      embedding?: number[];
     };
     opportunities: Array<{
       id: string;
@@ -64,6 +67,7 @@ export class MlService {
       lng?: number;
       categories: string[];
       skills: string[];
+      embedding?: number[];
     }>;
     interactions: Array<{
       userId: string;
@@ -109,6 +113,26 @@ export class MlService {
     } catch (err) {
       this.logger.warn('Hybrid ML unavailable', err);
       return [];
+    }
+  }
+
+  async embedTexts(
+    texts: string[],
+    type: 'query' | 'passage',
+  ): Promise<number[][] | null> {
+    try {
+      const res = await fetch(`${this.baseUrl}/embed`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts, type }),
+        signal: AbortSignal.timeout(120000),
+      });
+      if (!res.ok) throw new Error(`ML embed error: ${res.status}`);
+      const data = (await res.json()) as { embeddings?: number[][] };
+      return data.embeddings ?? null;
+    } catch (err) {
+      this.logger.warn('Embedding ML unavailable', err);
+      return null;
     }
   }
 

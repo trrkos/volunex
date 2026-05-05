@@ -13,12 +13,20 @@ from .models import (
     ReasonDetail,
     CFScore,
 )
-from .recommender import recommend as bert_recommend
+from .recommender import TFIDF_FALLBACK, recommend as bert_recommend
 from .collaborative_filter import CollaborativeFilter
 
 logger = logging.getLogger(__name__)
 
 _cf = CollaborativeFilter(n_factors=20)
+
+
+def _semantic_engine_from_results(results) -> str:
+    for result in results:
+        for reason in result.reasons:
+            if reason.startswith("engine:"):
+                return reason.split(":", 1)[1]
+    return TFIDF_FALLBACK
 
 
 # ── Haversine ──────────────────────────────────────────────
@@ -122,6 +130,7 @@ def _build_hybrid_reasons(
     rule_score: float,
     final_score: float,
     review_affinity: float | None = None,
+    semantic_engine: str = TFIDF_FALLBACK,
 ) -> tuple[list[str], str, list[ReasonDetail]]:
     """Build human-readable reasons + structured ReasonDetail list."""
     reasons: list[str] = []
@@ -205,6 +214,12 @@ def _build_hybrid_reasons(
         reasons.append(label)
         details.append(ReasonDetail(type="default", label=label))
 
+    engine_reason = f"engine:{semantic_engine}"
+    if engine_reason not in reasons:
+        if len(reasons) >= 4:
+            reasons = reasons[:3]
+        reasons.append(engine_reason)
+
     # Algorithm label
     if "cf" in algorithms_used and "bert" in algorithms_used:
         algorithm = "hybrid"
@@ -252,6 +267,7 @@ def hybrid_recommend(
     bert_results = bert_recommend(
         volunteer, opportunities, top_n=len(opportunities)
     )
+    semantic_engine = _semantic_engine_from_results(bert_results)
     bert_map: dict[str, float] = {
         r.opportunityId: r.score for r in bert_results
     }
@@ -315,6 +331,7 @@ def hybrid_recommend(
             rule,
             final,
             review_affinity=affinity,
+            semantic_engine=semantic_engine,
         )
 
         results.append(

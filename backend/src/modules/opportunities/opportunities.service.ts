@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmbeddingsService } from '../ml/embeddings.service';
 import type { CreateOpportunityDto } from './dto/create-opportunity.dto';
 import type { UpdateOpportunityDto } from './dto/update-opportunity.dto';
 import type { ListOpportunitiesQueryDto } from './dto/list-opportunities.dto';
@@ -132,7 +133,10 @@ function toResponse(row: {
 export class OpportunitiesService {
   private readonly logger = new Logger(OpportunitiesService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly embeddings: EmbeddingsService,
+  ) {}
 
   async create(userId: string, dto: CreateOpportunityDto): Promise<OpportunityResponse> {
     const member = await this.prisma.orgMember.findUnique({
@@ -174,6 +178,7 @@ export class OpportunitiesService {
       },
       include: { organization: true },
     });
+    void this.embeddings.updateOpportunityEmbedding(opp.id);
     return toResponse(opp);
   }
 
@@ -229,6 +234,7 @@ export class OpportunitiesService {
       data,
       include: { organization: true },
     });
+    void this.embeddings.updateOpportunityEmbedding(updated.id);
     return toResponse(updated);
   }
 
