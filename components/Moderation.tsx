@@ -8,8 +8,10 @@ import { PageContainer } from './ui/Layouts';
 import { Button, EmptyState, Input, TextAreaField, toast } from './ui';
 import { useAppStore } from '../store';
 import { ModerationReportStatus, ModerationTargetType, UserRole } from '../types';
+import type { User } from '../types';
 import { getApiErrorMessage } from '../utils/apiError';
 import { cn } from '../utils/cn';
+import { fetchAdminUsers, getApiClient } from '../api/client';
 
 function hoursAgo(iso: string): number {
   return (Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60);
@@ -32,8 +34,12 @@ const moderationStatusLabel = (status: ModerationReportStatus | string) => {
 
 const moderationAssigneeName = (name?: string | null) => {
   if (!name) return '';
-  return name === 'Test Admin' ? 'Админ платформы' : name;
+  if (name === 'Test Admin') return 'Админ платформы';
+  if (name === 'Test Moderator') return 'Модератор платформы';
+  return name;
 };
+
+const isLegacyMockAssignee = (user: User) => user.id === 'u_admin' || user.id === 'u_moderator';
 
 export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) => {
   const { t } = useTranslation();
@@ -59,6 +65,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
   const [rejectOpen, setRejectOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [quickNotesOpen, setQuickNotesOpen] = useState(false);
+  const [adminAssignees, setAdminAssignees] = useState<User[]>([]);
   const filtersRef = useRef<HTMLDivElement>(null);
   const assignRef = useRef<HTMLDivElement>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
@@ -88,6 +95,25 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
     if (currentUser && [UserRole.ADMIN, UserRole.MODERATOR].includes(currentUser.role)) {
       void listModerationReports();
     }
+  }, [currentUser?.id, currentUser?.role]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadAdminAssignees = async () => {
+      if (!currentUser || currentUser.role !== UserRole.ADMIN || getApiClient().mode !== 'http') {
+        setAdminAssignees([]);
+        return;
+      }
+      const [admins, moderators] = await Promise.all([
+        fetchAdminUsers({ role: UserRole.ADMIN }),
+        fetchAdminUsers({ role: UserRole.MODERATOR }),
+      ]);
+      if (!cancelled) setAdminAssignees([...admins, ...moderators]);
+    };
+    void loadAdminAssignees();
+    return () => {
+      cancelled = true;
+    };
   }, [currentUser?.id, currentUser?.role]);
 
   if (!currentUser) return null;
@@ -233,6 +259,38 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
     if (!selected || selected.targetType !== ModerationTargetType.OPPORTUNITY) return null;
     return opportunities.find((o) => o.id === selected.targetId) ?? null;
   }, [selected, opportunities]);
+  const assigneeCandidates = useMemo(() => {
+    const isHttpMode = getApiClient().mode === 'http';
+    const byId = new Map<string, User>();
+    const add = (user?: User | null) => {
+      if (!user) return;
+      if (![UserRole.ADMIN, UserRole.MODERATOR].includes(user.role)) return;
+      if (isHttpMode && isLegacyMockAssignee(user)) return;
+      byId.set(user.id, user);
+    };
+    adminAssignees.forEach(add);
+    users.forEach(add);
+    add(currentUser);
+    return Array.from(byId.values()).sort((a, b) => {
+      if (a.id === currentUser?.id) return -1;
+      if (b.id === currentUser?.id) return 1;
+      if (a.role !== b.role) return a.role === UserRole.ADMIN ? -1 : 1;
+      return a.name.localeCompare(b.name, 'ru');
+    });
+  }, [adminAssignees, users, currentUser]);
+  const selectedAssigneeName = selected?.assignedToUserId
+    ? moderationAssigneeName(assigneeCandidates.find((u) => u.id === selected.assignedToUserId)?.name) || selected.assignedToUserId
+    : '';
+  const assignReport = async (assignedToUserId?: string) => {
+    if (!selected) return;
+    const res = await assignModerationReport(selected.id, assignedToUserId);
+    setAssignOpen(false);
+    if ('error' in res) {
+      toast.error(getApiErrorMessage(t, res.error, { UNKNOWN: 'moderationFlow.errors.unknown' }));
+      return;
+    }
+    toast.success(t('common.saved'));
+  };
   const reasonLabel = (reason: string) => {
     const normalized = reason.toLocaleLowerCase('ru-RU');
     if (normalized.includes('оскорб')) return 'Оскорбления';
@@ -711,7 +769,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                   {selected.assignedToUserId && (
                     <div className="mt-2 flex items-center gap-1.5 text-xs text-stone-500">
                       <UserPlus size={12} />
-                      {t('pages.moderation.assignedTo')}: {moderationAssigneeName(users.find((u) => u.id === selected.assignedToUserId)?.name) || selected.assignedToUserId}
+                      {t('pages.moderation.assignedTo')}: {selectedAssigneeName}
                     </div>
                   )}
                 </div>
@@ -728,16 +786,16 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                       <div className="absolute left-0 mt-1 z-50 rounded-2xl border border-stone-200 bg-white py-1.5 shadow-xl min-w-[180px]">
                         <button
                           type="button"
-                          onClick={() => { assignModerationReport(selected.id, undefined); setAssignOpen(false); }}
+                          onClick={() => void assignReport(undefined)}
                           className="w-full px-4 py-2 text-left text-sm text-stone-600 hover:bg-stone-50"
                         >
                           {t('pages.moderation.unassign')}
                         </button>
-                        {users.filter((u) => [UserRole.ADMIN, UserRole.MODERATOR].includes(u.role)).map((u) => (
+                        {assigneeCandidates.map((u) => (
                           <button
                             key={u.id}
                             type="button"
-                            onClick={() => { assignModerationReport(selected.id, u.id); setAssignOpen(false); }}
+                            onClick={() => void assignReport(u.id)}
                             className={cn('w-full px-4 py-2 text-left text-sm', selected.assignedToUserId === u.id ? 'bg-stone-50 font-semibold' : 'text-stone-600 hover:bg-stone-50')}
                           >
                             {moderationAssigneeName(u.name)}
@@ -781,7 +839,7 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
                         <div key={h.id} className="text-xs text-stone-600 border-b border-stone-100 pb-2 last:border-0 last:pb-0">
                           <span className="font-semibold text-stone-700">{h.actorName}</span>
                           {h.action === 'ASSIGNED' ? (
-                            <> → {h.note ?? t('pages.moderation.unassigned')}</>
+                            <> → {h.note ?? t('messages.assignment.unassigned')}</>
                           ) : (
                             <> · {h.fromStatus && h.toStatus ? `${moderationStatusLabel(h.fromStatus)} → ${moderationStatusLabel(h.toStatus)}` : moderationStatusLabel(h.action)}</>
                           )}

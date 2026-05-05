@@ -22,11 +22,6 @@ export class UpdateMeDto {
   phone?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  telegram?: string;
-
-  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   skills?: string[];

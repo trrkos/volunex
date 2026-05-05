@@ -224,14 +224,22 @@ const RoleRoute: React.FC<{ children: React.ReactElement; allow: UserRole[]; fal
 };
 
 const App: React.FC = () => {
-  const { isLoading, currentUser } = useAppStore();
+  const { isLoading, currentUser, listOpportunities, loadApplications } = useAppStore();
   const location = useLocation();
   const { shortcutsModalOpen, closeShortcutsModal } = useKeyboardShortcuts();
+  const currentUserId = currentUser?.id;
+  const currentUserRole = currentUser?.role;
   useDarkMode();
 
   useEffect(() => {
     setOnUnauthorized(() => useAppStore.getState().logout());
   }, []);
+
+  useEffect(() => {
+    if (!currentUserId || currentUserRole !== UserRole.VOLUNTEER) return;
+    void listOpportunities({ page: { limit: 100, cursor: null } });
+    void loadApplications({ volunteerId: currentUserId, page: { limit: 100 } });
+  }, [currentUserId, currentUserRole, listOpportunities, loadApplications]);
 
   useEffect(() => {
     if (location.pathname === '/map') return;

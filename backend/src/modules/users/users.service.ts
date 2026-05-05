@@ -16,7 +16,6 @@ export type UserResponse = {
   bio: string | null;
   city: string | null;
   phone: string | null;
-  telegram: string | null;
   settings: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -35,7 +34,6 @@ function toUserResponse(row: {
   bio: string | null;
   city: string | null;
   phone: string | null;
-  telegram: string | null;
   settings: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -53,7 +51,6 @@ function toUserResponse(row: {
     bio: row.bio,
     city: row.city,
     phone: row.phone,
-    telegram: row.telegram,
     settings: row.settings,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -86,7 +83,6 @@ export class UsersService {
         bio: true,
         city: true,
         phone: true,
-        telegram: true,
         settings: true,
         createdAt: true,
         updatedAt: true,
@@ -106,7 +102,6 @@ export class UsersService {
     if (dto.bio !== undefined) data.bio = dto.bio;
     if (dto.city !== undefined) data.city = dto.city;
     if (dto.phone !== undefined) data.phone = dto.phone;
-    if (dto.telegram !== undefined) data.telegram = dto.telegram;
     if (dto.skills !== undefined) data.skills = dto.skills;
     if (dto.locale !== undefined) data.locale = dto.locale;
     if (dto.settings !== undefined) data.settings = dto.settings;
@@ -126,7 +121,6 @@ export class UsersService {
         bio: true,
         city: true,
         phone: true,
-        telegram: true,
         settings: true,
         createdAt: true,
         updatedAt: true,

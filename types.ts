@@ -49,7 +49,6 @@ export interface User {
   bio?: string;
   city?: string;
   phone?: string;
-  telegram?: string;
   settings?: UserSettings;
   isMentor?: boolean;
   mentorSince?: string;
@@ -269,7 +268,6 @@ export enum ApplicationMethod {
 
 export interface ApplicationFormPayload {
   phone?: string;
-  telegram?: string;
   motivation?: string;
   availability?: string;
   experience?: string;

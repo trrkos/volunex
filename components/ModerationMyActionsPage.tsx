@@ -7,12 +7,13 @@ import { EmptyState } from './ui';
 import { useAppStore } from '../store';
 import { ModerationReportStatus, UserRole } from '../types';
 import type { ModerationReportHistoryEntry } from '../types';
+import { getUserDisplayName } from '../utils/userLabels';
 
 type ActionWithReport = ModerationReportHistoryEntry & { report: { id: string; targetLabel: string; targetType: string; status: string } };
 
 export const ModerationMyActionsPage: React.FC = () => {
   const { t } = useTranslation();
-  const { currentUser, moderationReports } = useAppStore();
+  const { currentUser, moderationReports, users } = useAppStore();
 
   const myActions = useMemo(() => {
     if (!currentUser || ![UserRole.ADMIN, UserRole.MODERATOR].includes(currentUser.role)) return [];
@@ -47,6 +48,13 @@ export const ModerationMyActionsPage: React.FC = () => {
     if (action === ModerationReportStatus.IN_REVIEW) return t('moderationFlow.status.review');
     if (action === ModerationReportStatus.OPEN) return t('moderationFlow.status.open');
     return action;
+  };
+
+  const actionNote = (action: ActionWithReport) => {
+    if (action.action !== 'ASSIGNED') return action.note;
+    if (!action.note) return t('messages.assignment.unassigned');
+    const assignee = users.find((u) => u.id === action.note) ?? (currentUser?.id === action.note ? currentUser : null);
+    return assignee ? getUserDisplayName(assignee) : action.note;
   };
 
   return (
@@ -94,7 +102,7 @@ export const ModerationMyActionsPage: React.FC = () => {
                       <div className="font-serif text-lg text-stone-900 truncate">{a.report.targetLabel}</div>
                       <div className="mt-1 text-sm text-stone-600">
                         {actionLabel(a.action)}
-                        {a.note && <span className="text-stone-500"> · {a.note}</span>}
+                        {actionNote(a) && <span className="text-stone-500"> · {actionNote(a)}</span>}
                       </div>
                       <div className="mt-2 text-xs text-stone-400">
                         {new Date(a.createdAt).toLocaleString()}

@@ -143,7 +143,7 @@ export interface AppState {
   updateUserSkills: (skills: string[]) => void;
   updateCurrentUser: (patch: Partial<User>) => void;
   saveCurrentUser: (patch: Partial<User>) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
-  ensureConversationForApplication: (app: Application) => void;
+  ensureConversationForApplication: (app: Application) => Promise<{ ok: true; conversation: Conversation } | { ok: false; error: ApiError }>;
   setApplicationStatus: (appId: string, status: ApplicationStatus) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
 
   // Org verification

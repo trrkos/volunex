@@ -106,4 +106,4 @@ Remove-Item Env:SSL_CERT_FILE -ErrorAction SilentlyContinue
 
 ## Переменные `.env`
 
-Скопируйте примеры из `docs/DEPLOYMENT.md` или `.env.example` (если есть): `DATABASE_URL`, `JWT_SECRET`, `VITE_API_BASE_URL`, `ML_SERVICE_URL`, опционально SMTP и `TELEGRAM_BOT_TOKEN`.
+Скопируйте примеры из `docs/DEPLOYMENT.md` или `.env.example` (если есть): `DATABASE_URL`, `JWT_SECRET`, `VITE_API_BASE_URL`, `ML_SERVICE_URL`, опционально SMTP.

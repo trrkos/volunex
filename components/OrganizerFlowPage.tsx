@@ -83,7 +83,6 @@ const ApplicantCard = ({ name, role, matchScore, matchReason, status, onProfileC
                             ) : (
                                 <div className="grid grid-cols-1 gap-2">
                                     {app?.form?.phone && <div><span className="text-stone-400">{t('orgApplicants.formLabels.phone')}:</span> <span className="text-stone-800">{app.form.phone}</span></div>}
-                                    {app?.form?.telegram && <div><span className="text-stone-400">Telegram:</span> <span className="text-stone-800">{app.form.telegram}</span></div>}
                                     {app?.form?.motivation && <div><span className="text-stone-400 block mb-1">{t('orgApplicants.formLabels.motivation')}</span><div className="text-stone-800 whitespace-pre-wrap">{app.form.motivation}</div></div>}
                                     {app?.form?.availability && <div><span className="text-stone-400">{t('orgApplicants.formLabels.availability')}:</span> <span className="text-stone-800">{app.form.availability}</span></div>}
                                 </div>
@@ -251,15 +250,19 @@ export const OrganizerFlowPage: React.FC = () => {
     }, [effectiveOppId, flowSearch]);
     React.useEffect(() => { setExpandedCardId(null); }, [effectiveOppId]);
 
-    const handleWriteToApplicant = (applicationId: string) => {
+    const handleWriteToApplicant = async (applicationId: string) => {
         const conv = conversations.find(c => c.applicationId === applicationId);
         if (conv) {
             navigate('/messages', { state: { conversationId: conv.id } });
             return;
         }
         const app = applications.find(a => a.id === applicationId);
-        if (app) ensureConversationForApplication(app);
-        navigate('/messages', { state: { applicationId } });
+        if (!app) {
+            navigate('/messages', { state: { applicationId } });
+            return;
+        }
+        const res = await ensureConversationForApplication(app);
+        navigate('/messages', { state: 'error' in res ? { applicationId } : { conversationId: res.conversation.id } });
     };
 
     const handleOpenApplicants = (initialTab: 'pending' | 'approved' | 'rejected' | 'waitlist' = 'pending') => {
@@ -445,7 +448,7 @@ export const OrganizerFlowPage: React.FC = () => {
                                         isExpanded={expandedCardId === app.id}
                                         onToggleExpand={() => setExpandedCardId(expandedCardId === app.id ? null : app.id)}
                                         onProfileClick={() => navigate(`/profile/${app.volunteerId}`)}
-                                        onWrite={() => handleWriteToApplicant(app.id)}
+                                        onWrite={() => void handleWriteToApplicant(app.id)}
                                         onApprove={async () => {
                                             const res = await setApplicationStatus(app.id, ApplicationStatus.APPROVED);
                                             if ('error' in res) toast.error(getApiErrorMessage(t, res.error));
@@ -477,7 +480,7 @@ export const OrganizerFlowPage: React.FC = () => {
                                         matchReason={match ? t(match.reasonKey) : undefined}
                                         app={app}
                                         onProfileClick={() => navigate(`/profile/${app.volunteerId}`)}
-                                        onWrite={() => handleWriteToApplicant(app.id)}
+                                        onWrite={() => void handleWriteToApplicant(app.id)}
                                         onApprove={async () => {
                                             const res = await setApplicationStatus(app.id, ApplicationStatus.APPROVED);
                                             if ('error' in res) toast.error(getApiErrorMessage(t, res.error));

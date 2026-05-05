@@ -15,6 +15,8 @@ import {
   type TagSuggestions,
   type SuggestionState,
 } from './TagSuggestionPanel';
+import { getCategoryLabel } from '../utils/categoryLabels';
+import { formatPublicDate } from '../utils/dateLabels';
 
 // ─── DuplicateWarning ─────────────────────────────────────────────────────────
 
@@ -31,6 +33,26 @@ interface DuplicateCheckResult {
   similar: SimilarOpportunity[];
   isDuplicate: boolean;
 }
+
+const CREATE_EVENT_CATEGORY_OPTIONS = ['ecology', 'education', 'animals', 'social', 'culture', 'sport'].map((value) => ({
+  value,
+  label: getCategoryLabel(value),
+}));
+
+const CREATE_EVENT_CATEGORY_ALIASES: Record<string, string> = {
+  'Экология': 'ecology',
+  'Образование': 'education',
+  'Помощь животным': 'animals',
+  'Социальная помощь': 'social',
+  'Культура': 'culture',
+  'Спорт': 'sport',
+};
+
+const normalizeEventCategory = (value?: string | null): string => {
+  const trimmed = (value ?? '').trim();
+  if (!trimmed) return 'ecology';
+  return CREATE_EVENT_CATEGORY_ALIASES[trimmed] ?? trimmed;
+};
 
 async function checkDuplicate(title: string, description: string): Promise<DuplicateCheckResult> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
@@ -122,7 +144,7 @@ function DuplicateWarning({ title, description }: DuplicateWarningProps) {
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-stone-800 truncate">{opp.title}</p>
                           <p className="text-[10px] text-stone-500 mt-0.5">
-                            {opp.category}{opp.city ? ` · ${opp.city}` : ''}{opp.date ? ` · ${opp.date}` : ''}
+                            {getCategoryLabel(opp.category)}{opp.city ? ` · ${opp.city}` : ''}{opp.date ? ` · ${formatPublicDate(opp.date)}` : ''}
                             <span className="ml-2 text-red-500 font-bold">{Math.round(opp.similarity * 100)}% совпадение</span>
                           </p>
                         </div>
@@ -177,7 +199,7 @@ function DuplicateWarning({ title, description }: DuplicateWarningProps) {
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-stone-800 truncate">{opp.title}</p>
                           <p className="text-[10px] text-stone-500 mt-0.5">
-                            {opp.category}{opp.city ? ` · ${opp.city}` : ''}{opp.date ? ` · ${opp.date}` : ''}
+                            {getCategoryLabel(opp.category)}{opp.city ? ` · ${opp.city}` : ''}{opp.date ? ` · ${formatPublicDate(opp.date)}` : ''}
                             <span className="ml-2 text-amber-600 font-bold">{Math.round(opp.similarity * 100)}% похожесть</span>
                           </p>
                         </div>
@@ -752,7 +774,7 @@ export const CreateEventPage = () => {
     const [description, setDescription] = useState(existing?.description ?? '');
     const [date, setDate] = useState(existing?.date ?? '');
     const [location, setLocation] = useState(existing?.location ?? '');
-    const [category, setCategory] = useState(existing?.category ?? 'Экология');
+    const [category, setCategory] = useState(normalizeEventCategory(existing?.category));
     const [type, setType] = useState(existing?.type === OpportunityType.REMOTE ? 'Онлайн / Удаленно' : existing?.type === OpportunityType.LONG_TERM ? 'Долгосрочный проект' : 'Офлайн мероприятие');
     const [lat, setLat] = useState(existing?.geo ? String(existing.geo.lat) : '');
     const [lng, setLng] = useState(existing?.geo ? String(existing.geo.lng) : '');
@@ -796,7 +818,7 @@ export const CreateEventPage = () => {
         setDescription(existing.description ?? '');
         setDate(existing.date ?? '');
         setLocation(existing.location ?? '');
-        setCategory(existing.category ?? 'Экология');
+        setCategory(normalizeEventCategory(existing.category));
         setType(existing.type === OpportunityType.REMOTE ? 'Онлайн / Удаленно' : existing.type === OpportunityType.LONG_TERM ? 'Долгосрочный проект' : 'Офлайн мероприятие');
         setLat(existing.geo ? String(existing.geo.lat) : '');
         setLng(existing.geo ? String(existing.geo.lng) : '');
@@ -820,13 +842,13 @@ export const CreateEventPage = () => {
     };
 
     const handleToggleCategory = (cat: string) => {
-        setCategory(cat);
+        setCategory(normalizeEventCategory(cat));
     };
 
     const handleAddAll = () => {
         if (!suggestions) return;
         if (suggestions.categories.length > 0) {
-            setCategory(suggestions.categories[0]);
+            setCategory(normalizeEventCategory(suggestions.categories[0]));
         }
         setActiveTags((prev) => {
             const next = new Set(prev);
@@ -1064,7 +1086,7 @@ export const CreateEventPage = () => {
                                     label="Категория"
                                     value={category}
                                     onChange={setCategory}
-                                    options={['Экология', 'Образование', 'Помощь животным', 'Социальная помощь', 'Культура', 'Спорт']}
+                                    options={CREATE_EVENT_CATEGORY_OPTIONS}
                                     icon={Layers}
                                 />
                                 <SelectField 

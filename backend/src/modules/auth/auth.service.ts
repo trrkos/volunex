@@ -44,7 +44,6 @@ export interface AuthUser {
   bio: string | null;
   city: string | null;
   phone: string | null;
-  telegram: string | null;
   settings: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -70,7 +69,6 @@ function toAuthUser(row: {
   bio?: string | null;
   city?: string | null;
   phone?: string | null;
-  telegram?: string | null;
   settings?: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -88,7 +86,6 @@ function toAuthUser(row: {
     bio: row.bio ?? null,
     city: row.city ?? null,
     phone: row.phone ?? null,
-    telegram: row.telegram ?? null,
     settings: row.settings ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -181,7 +178,7 @@ export class AuthService {
     type UserForTokens = {
       id: string; email: string; name: string; role: UserRole; status: UserStatus;
       avatar: string | null; skills: string[]; locale: string | null; impactHours: number;
-      bio: string | null; city: string | null; phone: string | null; telegram: string | null;
+      bio: string | null; city: string | null; phone: string | null;
       settings: unknown; createdAt: Date; updatedAt: Date;
     };
     let user: UserForTokens | null = null;
@@ -195,7 +192,7 @@ export class AuthService {
           select: {
             id: true, email: true, name: true, role: true, status: true, avatar: true,
             skills: true, locale: true, impactHours: true, bio: true, city: true,
-            phone: true, telegram: true, settings: true, createdAt: true, updatedAt: true,
+            phone: true, settings: true, createdAt: true, updatedAt: true,
           },
         });
         await this.redis.del(`refresh:${refreshTokenLookupHash}`);
@@ -246,7 +243,6 @@ export class AuthService {
     bio: string | null;
     city: string | null;
     phone: string | null;
-    telegram: string | null;
     settings: unknown;
     createdAt: Date;
     updatedAt: Date;

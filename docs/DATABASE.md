@@ -11,7 +11,7 @@
 
 | Модель | Ключевые поля | Связи |
 |--------|----------------|--------|
-| User | id, email, passwordHash, name, role, status, avatar, skills[], locale, impactHours, bio, city, phone, telegram, settings (Json), companyId?, termsAcceptedAt, refreshTokenHash, createdAt, updatedAt | applications, conversations, reviews, organizations (через OrgMember), hourEntries, certificates, notifications, auditEvents |
+| User | id, email, passwordHash, name, role, status, avatar, skills[], locale, impactHours, bio, city, phone, settings (Json), companyId?, termsAcceptedAt, refreshTokenHash, createdAt, updatedAt | applications, conversations, reviews, organizations (через OrgMember), hourEntries, certificates, notifications, auditEvents |
 | Organization | id, name, type?, address?, contactEmail?, contactPhone?, createdAt, updatedAt | members (OrgMember), invites, opportunities, orgVerificationReqs |
 | OrgMember | id, organizationId, userId, role (OWNER/MANAGER/...), addedAt, invitedByUserId? | organization, user |
 | OrgInvite | id, organizationId, email, role, token, status, createdByUserId, acceptedAt?, acceptedByUserId?, revokedAt? | organization, createdBy, acceptedBy |

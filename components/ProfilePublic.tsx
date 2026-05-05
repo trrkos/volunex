@@ -28,12 +28,13 @@ export const ProfilePublicPage: React.FC = () => {
   const [fetchedInitiatives, setFetchedInitiatives] = useState<Opportunity[]>([]);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
+  const isHttpMode = getApiClient().mode === 'http';
 
-  const storeProfile = useMemo(() => users.find(u => u.id === id), [users, id]);
-  const profile = storeProfile ?? fetchedProfile;
+  const storeProfile = useMemo(() => (isHttpMode ? null : users.find(u => u.id === id)), [isHttpMode, users, id]);
+  const profile = fetchedProfile ?? storeProfile;
 
   useEffect(() => {
-    if (!id || storeProfile) {
+    if (!id || (!isHttpMode && storeProfile)) {
       setFetchedProfile(null);
       setProfileLoading(false);
       setProfileLoadFailed(false);
@@ -73,7 +74,7 @@ export const ProfilePublicPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [id, storeProfile]);
+  }, [id, isHttpMode, storeProfile]);
 
   useEffect(() => {
     if (profile?.role === UserRole.VOLUNTEER && profile.id) {

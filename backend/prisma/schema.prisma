@@ -194,7 +194,6 @@ model User {
   geoLat            Decimal?       @map("geo_lat") @db.Decimal(10, 7)
   geoLng            Decimal?       @map("geo_lng") @db.Decimal(10, 7)
   phone             String?
-  telegram          String?
   settings          Json?
   termsAcceptedAt   DateTime?  @map("terms_accepted_at")
   refreshTokenHash  String?    @map("refresh_token_hash")

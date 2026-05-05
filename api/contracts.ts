@@ -82,6 +82,14 @@ export type MarkConversationReadResult = {
   ok: boolean;
 };
 
+export type EnsureConversationForApplicationRequest = {
+  applicationId: Id;
+};
+
+export type EnsureConversationForApplicationResult = {
+  conversation: Conversation;
+};
+
 export type UpdateApplicationStatusRequest = {
   applicationId: Id;
   status: ApplicationStatus;
@@ -93,7 +101,7 @@ export type UpdateApplicationStatusResult = {
   systemMessage: Message;
 };
 
-export type UpdateMeRequest = Partial<Pick<User, 'name' | 'email' | 'bio' | 'city' | 'phone' | 'telegram' | 'skills' | 'locale' | 'settings'>>;
+export type UpdateMeRequest = Partial<Pick<User, 'name' | 'email' | 'bio' | 'city' | 'phone' | 'skills' | 'locale' | 'settings'>>;
 
 export type UpdateMeResult = {
   user: User;

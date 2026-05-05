@@ -31,6 +31,8 @@ import type {
   ListMessagesRequest,
   ListMessagesResult,
   MarkConversationReadResult,
+  EnsureConversationForApplicationRequest,
+  EnsureConversationForApplicationResult,
   SetModerationStatusRequest,
   SetModerationStatusResult,
   AssignModerationReportRequest,
@@ -89,7 +91,7 @@ import type {
   ListProductEventsRequest,
   ListProductEventsResult,
 } from './contracts';
-import type { Notification, Opportunity, User } from '../types';
+import type { Notification, Opportunity, User, UserRole } from '../types';
 import { NOTIFICATIONS, USERS } from '../constants';
 import { ApiError } from './errors';
 import {
@@ -127,6 +129,7 @@ import {
   mockListConversations,
   mockListMessages,
   mockMarkConversationRead,
+  mockEnsureConversationForApplication,
   mockListAuditEvents,
   mockTrackEvent,
   mockListProductEvents,
@@ -152,6 +155,7 @@ export interface ApiClient {
   sendMessage: (snapshot: ApiSnapshot, req: SendMessageRequest) => Promise<SendMessageResult>;
   listMessages: (snapshot: ApiSnapshot, currentUser: User | null, req: ListMessagesRequest) => Promise<ListMessagesResult>;
   markConversationRead: (snapshot: ApiSnapshot, currentUser: User | null, conversationId: string) => Promise<MarkConversationReadResult>;
+  ensureConversationForApplication: (snapshot: ApiSnapshot, currentUser: User | null, req: EnsureConversationForApplicationRequest) => Promise<EnsureConversationForApplicationResult>;
   updateMe: (snapshot: ApiSnapshot, currentUser: User | null, patch: UpdateMeRequest) => Promise<UpdateMeResult>;
   requestPasswordReset: (req: RequestPasswordResetRequest) => Promise<RequestPasswordResetResult>;
   resetPassword: (req: ResetPasswordRequest) => Promise<ResetPasswordResult>;
@@ -431,6 +435,26 @@ export async function fetchMyOrgMembers(): Promise<{ members: import('../types')
   return { members, users };
 }
 
+/** HTTP only: GET /admin/users. Used by admin-only controls that need real backend user ids. */
+export async function fetchAdminUsers(params: { role?: UserRole; q?: string; limit?: number } = {}): Promise<User[]> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const search = new URLSearchParams();
+  if (params.role) search.set('role', params.role);
+  if (params.q) search.set('q', params.q);
+  search.set('limit', String(params.limit ?? 100));
+  const res = await fetch(`${baseUrl}/admin/users?${search.toString()}`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+  if (res.status === 401) {
+    onUnauthorizedCb?.();
+  }
+  if (!res.ok) return [];
+  const data = (await res.json()) as { items?: unknown[] } | unknown[];
+  const items = Array.isArray(data) ? data : Array.isArray(data.items) ? data.items : [];
+  return items.map(mapBackendUser);
+}
+
 function createMockClient(): ApiClient {
   let mockNotifications = NOTIFICATIONS.map((notification) => ({ ...notification }));
 
@@ -444,6 +468,7 @@ function createMockClient(): ApiClient {
     sendMessage: async (snapshot, req) => mockSendMessage(snapshot, req),
     listMessages: async (snapshot, currentUser, req) => mockListMessages(snapshot, currentUser, req),
     markConversationRead: async (snapshot, currentUser, conversationId) => mockMarkConversationRead(snapshot, currentUser, conversationId),
+    ensureConversationForApplication: async (snapshot, currentUser, req) => mockEnsureConversationForApplication(snapshot, currentUser, req),
     updateMe: async (snapshot, currentUser, patch) => mockUpdateMe(snapshot, currentUser, patch),
     requestPasswordReset: async (req) => mockRequestPasswordReset(req),
     resetPassword: async (req) => mockResetPassword(req),
@@ -736,6 +761,8 @@ function createHttpClient(): ApiClient {
     },
     markConversationRead: async (_snapshot, _currentUser, conversationId) =>
       restPatch<MarkConversationReadResult>(`/conversations/${conversationId}/read`, {}),
+    ensureConversationForApplication: async (_snapshot, _currentUser, req) =>
+      restPost<EnsureConversationForApplicationResult>(`/applications/${req.applicationId}/conversation`, {}),
     updateMe: async (_snapshot, _currentUser, patch) =>
       restPatch<UpdateMeResult>('/users/me', patch),
     requestPasswordReset: async (req) => authFetch<RequestPasswordResetResult>('/auth/request-password-reset', { email: req.email }),

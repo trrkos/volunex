@@ -4,7 +4,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventBusService } from '../../common/event-bus/event-bus.service';
 import { MailService } from '../mail/mail.service';
 import { EmailLogService, EMAIL_LOG_TYPE } from '../digest/email-log.service';
-import { TelegramService } from './telegram.service';
 import type { CreateNotificationDto } from './dto/create-notification.dto';
 import type { ListNotificationsQueryDto } from './dto/list-notifications.dto';
 
@@ -50,7 +49,6 @@ export class NotificationsService implements OnModuleInit {
     private readonly eventBus: EventBusService,
     private readonly mail: MailService,
     private readonly emailLog: EmailLogService,
-    private readonly telegram: TelegramService,
   ) {}
 
   onModuleInit(): void {
@@ -111,11 +109,6 @@ export class NotificationsService implements OnModuleInit {
         await this.emailLog.logEmail(p.organizerId, EMAIL_LOG_TYPE.NEW_APPLICATION, p.applicationId);
       }
     }
-
-    // 3. Telegram — optional; TelegramService is a no-op when TELEGRAM_BOT_TOKEN is not configured
-    void this.telegram.sendMessage(
-      `📩 <b>Новый отклик</b>\nВозможность: ${p.opportunityTitle}\nОрганизатор ID: ${p.organizerId}`,
-    );
   }
 
   async create(dto: CreateNotificationDto): Promise<NotificationResponse> {
@@ -200,11 +193,6 @@ export class NotificationsService implements OnModuleInit {
       severity: crisis.severity,
     });
 
-    if (this.telegram.isConfigured()) {
-      void this.telegram.sendMessage(
-        `🚨 <b>Срочный кризис!</b>\n${crisis.title} (${crisis.severity})\nТребуется немедленная помощь!`,
-      );
-    }
   }
 
   async sendMissionUpdate(crisisId: string, mission: any): Promise<void> {

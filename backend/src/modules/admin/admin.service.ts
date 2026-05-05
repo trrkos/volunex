@@ -33,7 +33,6 @@ const USER_SELECT = {
   bio: true,
   city: true,
   phone: true,
-  telegram: true,
   settings: true,
   createdAt: true,
   updatedAt: true,

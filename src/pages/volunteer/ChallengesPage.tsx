@@ -4,6 +4,7 @@ import { Trophy, Users, Clock, ChevronDown, ChevronUp, Share2, CheckCircle2, Loa
 import { PageContainer } from '../../../components/ui/Layouts';
 import { Button } from '../../../components/ui';
 import { getAuthHeaders } from '../../../api';
+import { getCategoryLabel } from '../../../utils/categoryLabels';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -185,7 +186,7 @@ const ChallengeCard: React.FC<{
 
             {c.category && (
               <span className="inline-block text-xs px-2 py-0.5 rounded-full bg-stone-100 dark:bg-gray-700 text-stone-500 dark:text-gray-400 mb-2">
-                {c.category}
+                {getCategoryLabel(c.category)}
               </span>
             )}
 
@@ -415,9 +416,9 @@ export default function ChallengesPage() {
     <PageContainer>
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="mb-10">
-        <p className="text-xs font-bold uppercase tracking-widest text-stone-400 dark:text-gray-500 mb-2">Gamification</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-stone-400 dark:text-gray-500 mb-2">Игровые вызовы</p>
         <h1 className="text-5xl font-serif text-stone-900 dark:text-gray-100 leading-none tracking-tight mb-3">
-          Volunteer Challenges
+          Челленджи волонтёра
         </h1>
         <p className="text-stone-500 dark:text-gray-400 font-light text-lg max-w-lg leading-relaxed">
           Участвуйте в вызовах, зарабатывайте бейджи и соревнуйтесь с другими волонтёрами.

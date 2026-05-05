@@ -4,7 +4,6 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsGateway } from './notifications.gateway';
 import { NotificationsService } from './notifications.service';
-import { TelegramService } from './telegram.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { EventBusModule } from '../../common/event-bus/event-bus.module';
 import { MailModule } from '../mail/mail.module';
@@ -26,7 +25,7 @@ import { EmailLogService } from '../digest/email-log.service';
     }),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, NotificationsGateway, TelegramService, EmailLogService],
-  exports: [NotificationsService, TelegramService],
+  providers: [NotificationsService, NotificationsGateway, EmailLogService],
+  exports: [NotificationsService],
 })
 export class NotificationsModule {}

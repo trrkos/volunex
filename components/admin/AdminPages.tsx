@@ -8,11 +8,11 @@ import {
 } from 'recharts';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store';
-import { ApplicationStatus, ModerationReportStatus, OrgVerificationStatus, UserRole, UserStatus } from '../../types';
+import { ApplicationStatus, ModerationReportStatus, OrgVerificationStatus, type User, UserRole, UserStatus } from '../../types';
 import { Button, EmptyState, Input, PillTabs, SelectField, TextAreaField, TextField, toast } from '../ui';
 import { cn } from '../../utils/cn';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { getApiClient, fetchMlSettings, updateMlSettings } from '../../api/client';
+import { fetchAdminUsers, getApiClient, fetchMlSettings, updateMlSettings } from '../../api/client';
 import { ApiError } from '../../api';
 import { DEFAULT_MODERATION_SETTINGS, PLATFORM_SETTINGS } from '../../constants';
 import { ModerationPanel } from '../Moderation';
@@ -56,6 +56,8 @@ const moderationReportTargetLabel = (value: string) => {
   if (value === 'MESSAGE') return 'Сообщения';
   return value;
 };
+
+const isLegacyAdminSeedUser = (user: User) => user.id === 'u_admin' || user.id === 'u_moderator';
 
 const useMeasuredChartWidth = () => {
   const observerRef = useRef<ResizeObserver | null>(null);
@@ -323,6 +325,8 @@ export const AdminUsersPage: React.FC = () => {
   const bulkRef = useRef<HTMLDivElement | null>(null);
   const [bulkRole, setBulkRole] = useState<string>('');
   const [bulkStatus, setBulkStatus] = useState<string>('');
+  const [adminUsers, setAdminUsers] = useState<User[]>([]);
+  const isHttpMode = getApiClient().mode === 'http';
 
   const roleOptions = useMemo(
     () => [
@@ -350,9 +354,27 @@ export const AdminUsersPage: React.FC = () => {
     if (!bulkStatus) setBulkStatus(statusEditOptions[0]);
   }, [bulkRole, bulkStatus, roleEditOptions, statusEditOptions]);
 
+  const loadAdminUsers = useCallback(async () => {
+    if (!isHttpMode || currentUser?.role !== UserRole.ADMIN) {
+      setAdminUsers([]);
+      return;
+    }
+    const nextUsers = await fetchAdminUsers({ limit: 100 });
+    setAdminUsers(nextUsers.filter((user) => !isLegacyAdminSeedUser(user)));
+  }, [currentUser?.role, isHttpMode]);
+
+  useEffect(() => {
+    void loadAdminUsers();
+  }, [loadAdminUsers]);
+
+  const userRowsSource = useMemo(() => {
+    if (!isHttpMode) return users;
+    return adminUsers.length > 0 ? adminUsers : users.filter((user) => !isLegacyAdminSeedUser(user));
+  }, [adminUsers, isHttpMode, users]);
+
   const rows = useMemo(() => {
     const query = q.trim().toLowerCase();
-    return users
+    return userRowsSource
       .filter((u) => {
         if (query) {
           const hay = `${u.name} ${u.email} ${u.id}`.toLowerCase();
@@ -381,15 +403,15 @@ export const AdminUsersPage: React.FC = () => {
         return true;
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [q, roleFilter, statusFilter, users, t]);
+  }, [q, roleFilter, statusFilter, userRowsSource, t]);
 
   const stats = useMemo(() => {
-    const total = users.length;
-    const admins = users.filter((u) => u.role === UserRole.ADMIN).length;
-    const moderators = users.filter((u) => u.role === UserRole.MODERATOR).length;
-    const suspended = users.filter((u) => (u.status ?? UserStatus.ACTIVE) === UserStatus.SUSPENDED).length;
+    const total = userRowsSource.length;
+    const admins = userRowsSource.filter((u) => u.role === UserRole.ADMIN).length;
+    const moderators = userRowsSource.filter((u) => u.role === UserRole.MODERATOR).length;
+    const suspended = userRowsSource.filter((u) => (u.status ?? UserStatus.ACTIVE) === UserStatus.SUSPENDED).length;
     return { total, admins, moderators, suspended };
-  }, [users]);
+  }, [userRowsSource]);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -421,7 +443,10 @@ export const AdminUsersPage: React.FC = () => {
     if (next === UserRole.ADMIN && !window.confirm(t('admin.users.confirmMakeAdmin'))) return;
     const res = await setUserRole(userId, next);
     if ('error' in res) toast.error(getApiErrorMessage(t, res.error));
-    else toast.success(t('admin.users.toast.roleUpdated'));
+    else {
+      setAdminUsers((prev) => prev.map((user) => (user.id === userId ? { ...user, role: next } : user)));
+      toast.success(t('admin.users.toast.roleUpdated'));
+    }
   };
 
   const onSetStatus = async (userId: string, next: UserStatus) => {
@@ -429,7 +454,10 @@ export const AdminUsersPage: React.FC = () => {
     if (next === UserStatus.DELETED && !window.confirm(t('admin.users.confirmDeleteUser'))) return;
     const res = await setUserStatus(userId, next);
     if ('error' in res) toast.error(getApiErrorMessage(t, res.error));
-    else toast.success(t('admin.users.toast.statusUpdated'));
+    else {
+      setAdminUsers((prev) => prev.map((user) => (user.id === userId ? { ...user, status: next } : user)));
+      toast.success(t('admin.users.toast.statusUpdated'));
+    }
   };
 
   const handleCopy = async (value: string, label: string) => {
@@ -513,7 +541,11 @@ export const AdminUsersPage: React.FC = () => {
     const ids = selectedUsers.map((u) => u.id).filter((id) => canEdit(id));
     if (ids.length === 0) return toast.error(t('admin.users.toast.noSelection'));
     const results = await Promise.all(ids.map((id) => setUserRole(id, nextRole)));
-    const ok = results.filter((r) => !('error' in r)).length;
+    const okIds = ids.filter((_, index) => !('error' in results[index]));
+    const ok = okIds.length;
+    if (ok > 0) {
+      setAdminUsers((prev) => prev.map((user) => (okIds.includes(user.id) ? { ...user, role: nextRole } : user)));
+    }
     if (ok > 0) toast.success(t('admin.users.toast.bulkRoleUpdated', { count: ok }));
   };
 
@@ -523,7 +555,11 @@ export const AdminUsersPage: React.FC = () => {
     const ids = selectedUsers.map((u) => u.id).filter((id) => canEdit(id));
     if (ids.length === 0) return toast.error(t('admin.users.toast.noSelection'));
     const results = await Promise.all(ids.map((id) => setUserStatus(id, nextStatus)));
-    const ok = results.filter((r) => !('error' in r)).length;
+    const okIds = ids.filter((_, index) => !('error' in results[index]));
+    const ok = okIds.length;
+    if (ok > 0) {
+      setAdminUsers((prev) => prev.map((user) => (okIds.includes(user.id) ? { ...user, status: nextStatus } : user)));
+    }
     if (ok > 0) toast.success(t('admin.users.toast.bulkStatusUpdated', { count: ok }));
   };
 

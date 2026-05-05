@@ -2,7 +2,7 @@ import type { StateCreator } from 'zustand';
 import { UserRole } from '../types';
 import type { Application } from '../types';
 import { MOCK_CONVERSATIONS } from '../constants';
-import { asApiError, getApiClient } from '../api';
+import { ApiError, asApiError, getApiClient } from '../api';
 import i18n from '../i18n';
 import type { AppState } from './types';
 import { OrgMemberRole } from '../types';
@@ -74,12 +74,46 @@ export const createConversationsSlice: StateCreator<AppState, [], [], Conversati
     }
   },
 
-  ensureConversationForApplication: (app: Application) => {
-    const { currentUser, conversations, opportunities } = get();
-    if (!currentUser) return;
-    if (conversations.some((c) => c.applicationId === app.id)) return;
+  ensureConversationForApplication: async (app: Application) => {
+    const api = getApiClient();
+    const snapshot = get();
+    const currentUser = snapshot.currentUser;
+    if (!currentUser) {
+      return { ok: false as const, error: new ApiError('Unauthorized', 'UNAUTHORIZED', { status: 401 }) };
+    }
+    const existing = snapshot.conversations.find((c) => c.applicationId === app.id);
+    if (existing) return { ok: true as const, conversation: existing };
+
+    try {
+      const { conversation } = await api.ensureConversationForApplication(
+        {
+          users: snapshot.users,
+          opportunities: snapshot.opportunities,
+          applications: snapshot.applications,
+          conversations: snapshot.conversations,
+          orgVerifications: snapshot.orgVerifications,
+          moderationReports: snapshot.moderationReports,
+          hourEntries: snapshot.hourEntries,
+          certificates: snapshot.certificates,
+        },
+        currentUser,
+        { applicationId: app.id },
+      );
+      set((state) => ({
+        conversations: state.conversations.some((c) => c.id === conversation.id)
+          ? state.conversations.map((c) => (c.id === conversation.id ? conversation : c))
+          : [conversation, ...state.conversations],
+      }));
+      return { ok: true as const, conversation };
+    } catch (e) {
+      if (api.mode === 'http') return { ok: false as const, error: asApiError(e) };
+    }
+
+    const { opportunities } = snapshot;
     const opp = opportunities.find((o) => o.id === app.opportunityId);
-    if (!opp) return;
+    if (!opp) {
+      return { ok: false as const, error: new ApiError('Opportunity not found', 'NOT_FOUND', { status: 404 }) };
+    }
     const volunteerName = app.volunteerName ?? (currentUser.role === UserRole.VOLUNTEER ? currentUser.name : 'Volunteer');
     const volunteerAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(volunteerName)}&background=random`;
     const organizerId = opp.organizerId ?? `org_${opp.id}`;
@@ -107,6 +141,7 @@ export const createConversationsSlice: StateCreator<AppState, [], [], Conversati
       ],
     };
     set((state) => ({ conversations: [newConversation, ...state.conversations] }));
+    return { ok: true as const, conversation: newConversation };
   },
 
   markConversationAsRead: (conversationId) => {

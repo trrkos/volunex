@@ -29,7 +29,6 @@ export const MOCK_USER_VOLUNTEER: User = {
   impactHours: 124,
   city: 'Москва',
   bio: 'Верю, что маленькие шаги меняют мир. Люблю природу и помогать людям.',
-  telegram: '@elena',
   phone: '+7 (999) 111-22-33'
 };
 
@@ -319,7 +318,7 @@ export const APPLICATIONS: Application[] = [
     status: ApplicationStatus.PENDING,
     appliedDate: '2023-10-01',
     method: ApplicationMethod.FORM,
-    form: { phone: '+7 (999) 111-11-11', telegram: '@ivan_p', motivation: 'Хочу помогать с садом, есть опыт волонтёрства.', availability: 'Выходные' }
+    form: { phone: '+7 (999) 111-11-11', motivation: 'Хочу помогать с садом, есть опыт волонтёрства.', availability: 'Выходные' }
   },
   {
     id: 'a2',
@@ -347,7 +346,7 @@ export const APPLICATIONS: Application[] = [
     status: ApplicationStatus.PENDING,
     appliedDate: '2023-10-02',
     method: ApplicationMethod.FORM,
-    form: { phone: '+7 (999) 111-22-33', telegram: '@elena', motivation: 'Верю, что маленькие шаги меняют мир. Люблю природу.', availability: 'Сб–Вс' }
+    form: { phone: '+7 (999) 111-22-33', motivation: 'Верю, что маленькие шаги меняют мир. Люблю природу.', availability: 'Сб–Вс' }
   },
   {
     id: 'a5',
@@ -359,18 +358,18 @@ export const APPLICATIONS: Application[] = [
   },
   { id: 'a6', opportunityId: 'o1', volunteerId: 'u5', volunteerName: 'Дмитрий Козлов', status: ApplicationStatus.PENDING, appliedDate: '2024-10-05', method: ApplicationMethod.FORM, form: { phone: '+7 (999) 333-33-33', motivation: 'Логист по профессии, могу помочь с организацией.', availability: 'По вечерам в будни' } },
   { id: 'a7', opportunityId: 'o1', volunteerId: 'u6', volunteerName: 'Ольга Новикова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-04' },
-  { id: 'a8', opportunityId: 'o1', volunteerId: 'u7', volunteerName: 'Михаил Соколов', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-28', method: ApplicationMethod.FORM, form: { telegram: '@mikhail_s', motivation: 'Садовод-любитель, хочу передать опыт.', availability: 'Воскресенья' } },
+  { id: 'a8', opportunityId: 'o1', volunteerId: 'u7', volunteerName: 'Михаил Соколов', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-28', method: ApplicationMethod.FORM, form: { motivation: 'Садовод-любитель, хочу передать опыт.', availability: 'Воскресенья' } },
   { id: 'a9', opportunityId: 'o1', volunteerId: 'u8', volunteerName: 'Наталья Волкова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-06', method: ApplicationMethod.FORM, form: { phone: '+7 (999) 444-44-44', motivation: 'Преподаю IT, готова вести занятия для пенсионеров.', experience: '5 лет преподавания' } },
   { id: 'a10', opportunityId: 'o1', volunteerId: 'u9', volunteerName: 'Андрей Морозов', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-25' },
   { id: 'a11', opportunityId: 'o2', volunteerId: 'u5', volunteerName: 'Дмитрий Козлов', status: ApplicationStatus.PENDING, appliedDate: '2024-10-01', method: ApplicationMethod.FORM, form: { phone: '+7 (999) 333-33-33', motivation: 'Готов помогать с обучением пенсионеров цифровой грамотности.', availability: 'Среда, четверг' } },
   { id: 'a12', opportunityId: 'o2', volunteerId: 'u8', volunteerName: 'Наталья Волкова', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-18', method: ApplicationMethod.FORM, form: { phone: '+7 (999) 444-44-44', motivation: 'Преподаю IT, готова вести занятия.', experience: '5 лет преподавания' } },
-  { id: 'a13', opportunityId: 'o1', volunteerId: 'u10', volunteerName: 'Татьяна Кузнецова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-07', method: ApplicationMethod.FORM, form: { telegram: '@tatyana_k', motivation: 'Работаю в сфере заботы о пожилых, хочу участвовать в экопроектах.', availability: 'Субботы' } },
+  { id: 'a13', opportunityId: 'o1', volunteerId: 'u10', volunteerName: 'Татьяна Кузнецова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-07', method: ApplicationMethod.FORM, form: { motivation: 'Работаю в сфере заботы о пожилых, хочу участвовать в экопроектах.', availability: 'Субботы' } },
   { id: 'a14', opportunityId: 'o1', volunteerId: 'u11', volunteerName: 'Павел Федоров', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-20' },
-  { id: 'a15', opportunityId: 'o2', volunteerId: 'u10', volunteerName: 'Татьяна Кузнецова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-02', method: ApplicationMethod.FORM, form: { telegram: '@tatyana_k', motivation: 'Готова помогать с обучением пожилых людей.', availability: 'Выходные' } },
+  { id: 'a15', opportunityId: 'o2', volunteerId: 'u10', volunteerName: 'Татьяна Кузнецова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-02', method: ApplicationMethod.FORM, form: { motivation: 'Готова помогать с обучением пожилых людей.', availability: 'Выходные' } },
   { id: 'a16', opportunityId: 'o2', volunteerId: 'u6', volunteerName: 'Ольга Новикова', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-22', method: ApplicationMethod.FORM, form: { motivation: 'Образование и педагогика — моя сфера.', experience: 'Обучение взрослых' } },
   { id: 'a17', opportunityId: 'o1', volunteerId: 'u12', volunteerName: 'Юлия Романова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-08', method: ApplicationMethod.FORM, form: { phone: '+7 (999) 555-55-55', motivation: 'Медиа и экология — хочу совместить.', availability: 'Гибкий график' } },
   { id: 'a18', opportunityId: 'o1', volunteerId: 'u13', volunteerName: 'Сергей Васильев', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-15' },
-  { id: 'a19', opportunityId: 'o2', volunteerId: 'u14', volunteerName: 'Екатерина Павлова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-03', method: ApplicationMethod.FORM, form: { telegram: '@ekaterina_p', motivation: 'Учитель, хочу вести занятия для старшего поколения.', experience: 'Школа, курсы для взрослых' } },
+  { id: 'a19', opportunityId: 'o2', volunteerId: 'u14', volunteerName: 'Екатерина Павлова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-03', method: ApplicationMethod.FORM, form: { motivation: 'Учитель, хочу вести занятия для старшего поколения.', experience: 'Школа, курсы для взрослых' } },
   { id: 'a20', opportunityId: 'o2', volunteerId: 'u15', volunteerName: 'Алексей Новиков', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-10' },
   { id: 'a21', opportunityId: 'o1', volunteerId: 'u14', volunteerName: 'Екатерина Павлова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-09', method: ApplicationMethod.FORM, form: { motivation: 'Готова выходить на субботники и помогать с садом.', availability: 'Суббота' } },
   { id: 'a22', opportunityId: 'o1', volunteerId: 'u15', volunteerName: 'Алексей Новиков', status: ApplicationStatus.PENDING, appliedDate: '2024-10-10' },
@@ -378,7 +377,7 @@ export const APPLICATIONS: Application[] = [
   { id: 'a24', opportunityId: 'o1', volunteerId: 'u16', volunteerName: 'Марина Семёнова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-11' },
   { id: 'a25', opportunityId: 'o2', volunteerId: 'u17', volunteerName: 'Никита Егоров', status: ApplicationStatus.PENDING, appliedDate: '2024-10-04', method: ApplicationMethod.FORM, form: { phone: '+7 (999) 666-66-66', motivation: 'Студент, хочу помогать с IT для пенсионеров.', availability: 'Вечера' } },
   { id: 'a26', opportunityId: 'o1', volunteerId: 'u17', volunteerName: 'Никита Егоров', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-08' },
-  { id: 'a27', opportunityId: 'o2', volunteerId: 'u18', volunteerName: 'Виктория Крылова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-05', method: ApplicationMethod.FORM, form: { telegram: '@viktoria_k', motivation: 'Соцработник, готова помогать на занятиях.', availability: 'Пн, Ср, Пт' } },
+  { id: 'a27', opportunityId: 'o2', volunteerId: 'u18', volunteerName: 'Виктория Крылова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-05', method: ApplicationMethod.FORM, form: { motivation: 'Соцработник, готова помогать на занятиях.', availability: 'Пн, Ср, Пт' } },
   { id: 'a28', opportunityId: 'o1', volunteerId: 'u18', volunteerName: 'Виктория Крылова', status: ApplicationStatus.PENDING, appliedDate: '2024-10-12', method: ApplicationMethod.FORM, form: { motivation: 'Помощь людям и природе — мои приоритеты.', availability: 'Выходные' } },
   { id: 'a29', opportunityId: 'o2', volunteerId: 'u19', volunteerName: 'Артём Борисов', status: ApplicationStatus.APPROVED, appliedDate: '2024-09-05' },
   { id: 'a30', opportunityId: 'o1', volunteerId: 'u19', volunteerName: 'Артём Борисов', status: ApplicationStatus.PENDING, appliedDate: '2024-10-13' },

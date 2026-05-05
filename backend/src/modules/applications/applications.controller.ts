@@ -36,6 +36,16 @@ export class ApplicationsController {
     return this.applications.cancel(id, user.id);
   }
 
+  @Post('applications/:id/conversation')
+  @UseGuards(JwtAuthGuard)
+  @ApiCookieAuth('access-token')
+  @ApiOperation({ summary: 'Ensure an application conversation exists' })
+  @ApiResponse({ status: 200, description: 'Success' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  ensureConversation(@Param('id') id: string, @CurrentUser() user: JwtPayloadUser) {
+    return this.applications.ensureConversation(id, user.id);
+  }
+
   @Patch('applications/:id/status')
   @UseGuards(JwtAuthGuard)
   @ApiCookieAuth('access-token')

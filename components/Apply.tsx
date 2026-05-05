@@ -33,7 +33,6 @@ export const ApplyPage: React.FC = () => {
   }, [applications, currentUser, opportunity]);
 
   const [phone, setPhone] = useState(() => currentUser?.phone ?? '');
-  const [telegram, setTelegram] = useState(() => currentUser?.telegram ?? '');
   const [availability, setAvailability] = useState('');
   const [motivation, setMotivation] = useState('');
   const [experience, setExperience] = useState('');
@@ -114,13 +113,11 @@ export const ApplyPage: React.FC = () => {
       if (!raw) return;
       const parsed = JSON.parse(raw) as {
         phone?: string;
-        telegram?: string;
         availability?: string;
         motivation?: string;
         experience?: string;
       };
       if (parsed.phone) setPhone(parsed.phone);
-      if (parsed.telegram) setTelegram(parsed.telegram);
       if (parsed.availability) setAvailability(parsed.availability);
       if (parsed.motivation) setMotivation(parsed.motivation);
       if (parsed.experience) setExperience(parsed.experience);
@@ -136,7 +133,6 @@ export const ApplyPage: React.FC = () => {
       try {
         const payload = {
           phone,
-          telegram,
           availability,
           motivation,
           experience,
@@ -147,12 +143,11 @@ export const ApplyPage: React.FC = () => {
       }
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [availability, draftKey, experience, motivation, opportunity, phone, telegram]);
+  }, [availability, draftKey, experience, motivation, opportunity, phone]);
 
   useEffect(() => {
     const staticFilled = [
       phone.trim(),
-      telegram.trim(),
       availability.trim(),
       motivation.trim(),
       experience.trim(),
@@ -162,9 +157,9 @@ export const ApplyPage: React.FC = () => {
       const val = dynamicValues[f.id];
       return typeof val === 'boolean' ? val : String(val ?? '').trim().length > 0;
     }).length;
-    const total = 5 + dynamicTotal;
+    const total = 4 + dynamicTotal;
     setProgress(total > 0 ? Math.round(((staticFilled + dynamicFilled) / total) * 100) : 0);
-  }, [availability, experience, motivation, phone, telegram, dynamicValues, dynamicFields]);
+  }, [availability, experience, motivation, phone, dynamicValues, dynamicFields]);
 
   return (
     <PageContainer className="pb-20">
@@ -304,13 +299,6 @@ export const ApplyPage: React.FC = () => {
                 placeholder={t('apply.phonePlaceholder')}
                 hint={t('apply.phoneHint')}
                 className={filledClass(phone)}
-              />
-              <TextField
-                label={t('apply.telegram')}
-                value={telegram}
-                onChange={(e) => setTelegram(e.target.value)}
-                placeholder={t('apply.telegramPlaceholder')}
-                className={filledClass(telegram)}
               />
             </div>
 
@@ -525,7 +513,6 @@ export const ApplyPage: React.FC = () => {
 
                   const res = await applyToOpportunityWithForm(opportunity.id, {
                     phone: phone.trim() || undefined,
-                    telegram: telegram.trim() || undefined,
                     availability: availability.trim() || undefined,
                     motivation: motivation.trim(),
                     experience: experience.trim() || undefined,

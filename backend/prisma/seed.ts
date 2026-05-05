@@ -1500,7 +1500,6 @@ async function main(): Promise<void> {
         method: 'FORM',
         formPayload: {
           phone: '+7 (900) 000-20-26',
-          telegram: '@demo_volunteer',
           motivation: 'Хочу помочь провести эко-квест для школьников и умею работать с группами.',
           availability: 'Готов(а) участвовать весь день мероприятия',
         },
@@ -1512,7 +1511,6 @@ async function main(): Promise<void> {
         method: 'FORM',
         formPayload: {
           phone: '+7 (900) 000-20-26',
-          telegram: '@demo_volunteer',
           motivation: 'Хочу помочь провести эко-квест для школьников и умею работать с группами.',
           availability: 'Готов(а) участвовать весь день мероприятия',
         },

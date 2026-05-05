@@ -149,7 +149,7 @@ export class RpcApiController {
    */
   @Post('/updateMe')
   async updateMe(
-    @Body() req: Partial<{ name: string; email: string; bio: string; city: string; phone: string; telegram: string; skills: string[]; locale: string; settings: unknown }>,
+    @Body() req: Partial<{ name: string; email: string; bio: string; city: string; phone: string; skills: string[]; locale: string; settings: unknown }>,
     @CurrentUser() user: JwtPayloadUser | null,
   ) {
     if (!user) throw new UnauthorizedException({ message: 'Authentication required', code: 'UNAUTHORIZED' });

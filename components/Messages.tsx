@@ -868,7 +868,7 @@ export const MessagesPage = () => {
                                         overdue,
                                         slaSoon
                                       } : undefined}
-                                      action={canAssignMe ? {
+                                      action={canAssignMe && !isActive ? {
                                         label: t('messages.assignment.assignMe'),
                                         onClick: () => {
                                           void handleAssign(currentUser?.id);

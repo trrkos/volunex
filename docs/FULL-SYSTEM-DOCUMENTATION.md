@@ -1274,7 +1274,7 @@ volunex/
 
 | Модель | Ключевые поля |
 |--------|----------------|
-| **User** | id, email, passwordHash, name, role, status, avatar, skills[], locale, impactHours, bio, city, phone, telegram, settings (Json), companyId?, termsAcceptedAt, refreshTokenHash, createdAt, updatedAt |
+| **User** | id, email, passwordHash, name, role, status, avatar, skills[], locale, impactHours, bio, city, phone, settings (Json), companyId?, termsAcceptedAt, refreshTokenHash, createdAt, updatedAt |
 | **Organization** | id, name, type?, address?, contactEmail?, contactPhone?, createdAt, updatedAt |
 | **OrgMember** | id, organizationId, userId, role (OWNER|MANAGER|...), addedAt, invitedByUserId? |
 | **OrgInvite** | id, organizationId, email, role, token, status, createdByUserId, acceptedAt?, acceptedByUserId?, revokedAt? |
@@ -1496,7 +1496,7 @@ volunex/
 | listRecommendations | limit? | { items } | Авторизованный |
 | createOpportunity | title, organizationId, organizationName?, location?, date?, type?, description?, imageUrl?, category?, spotsTotal?, tags?, isDraft? | { opportunity } | ORGANIZER |
 | updateOpportunity | id, patch: Record<string, unknown> | { opportunity } | Автор или ADMIN |
-| updateMe | name?, email?, bio?, city?, phone?, telegram?, skills?, locale?, settings? | { user } | Авторизованный |
+| updateMe | name?, email?, bio?, city?, phone?, skills?, locale?, settings? | { user } | Авторизованный |
 | createOrgInvite | organizationId, email, role | { invite, auditEvent } | Авторизованный |
 | revokeOrgInvite | inviteId | { invite, auditEvent } | Авторизованный |
 | acceptOrgInvite | token | { invite, member, user, auditEvent } | Авторизованный |
@@ -1691,7 +1691,7 @@ users, refresh_tokens, organizations, org_members, org_invites, opportunities, a
 
 ### 40.3 Ключевые таблицы (поля)
 
-**users:** id (PK), email (UNIQUE), password_hash, name, role, status, avatar, skills[], locale, impact_hours, bio, city, phone, telegram, settings (JSONB), company_id? (ESG), terms_accepted_at, refresh_token_hash?, created_at, updated_at. Индексы: email, (role, status).
+**users:** id (PK), email (UNIQUE), password_hash, name, role, status, avatar, skills[], locale, impact_hours, bio, city, phone, settings (JSONB), company_id? (ESG), terms_accepted_at, refresh_token_hash?, created_at, updated_at. Индексы: email, (role, status).
 
 **opportunities:** id, title, organizer_id, organization_id, organization_name?, location?, geo_lat?, geo_lng?, date, type, description, image_url?, category, spots_total, spots_filled, tags[], is_archived?, is_closed?, is_hidden?, hidden_reason?, is_draft?, created_at, updated_at. Индексы: organizer_id, organization_id, (category, date), (is_hidden, is_closed, is_archived).
 

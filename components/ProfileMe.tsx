@@ -26,7 +26,6 @@ export const ProfileMePage: React.FC = () => {
     bio: currentUser?.bio ?? '',
     city: currentUser?.city ?? '',
     phone: currentUser?.phone ?? '',
-    telegram: currentUser?.telegram ?? '',
     skills: currentUser?.skills ?? [],
   }));
 
@@ -38,7 +37,6 @@ export const ProfileMePage: React.FC = () => {
       (currentUser.bio ?? '') === form.bio &&
       (currentUser.city ?? '') === form.city &&
       (currentUser.phone ?? '') === form.phone &&
-      (currentUser.telegram ?? '') === form.telegram &&
       JSON.stringify(currentUser.skills ?? []) === JSON.stringify(form.skills ?? []);
     return !same;
   }, [currentUser, form]);
@@ -65,7 +63,6 @@ export const ProfileMePage: React.FC = () => {
       bio: form.bio.trim() || undefined,
       city: form.city.trim() || undefined,
       phone: form.phone.trim() || undefined,
-      telegram: form.telegram.trim() || undefined,
       skills: form.skills,
     });
     if ('error' in res) {
@@ -195,17 +192,6 @@ export const ProfileMePage: React.FC = () => {
                       className="py-4 rounded-2xl"
                       containerClassName="mb-0"
                     />
-                    <div className="mt-4">
-                      <TextField
-                        label={t('profile.telegram')}
-                        type="text"
-                        value={form.telegram}
-                        onChange={(e) => setForm((p) => ({ ...p, telegram: e.target.value }))}
-                        placeholder={t('profile.telegramPlaceholder')}
-                        className="py-4 rounded-2xl"
-                        containerClassName="mb-0"
-                      />
-                    </div>
                   </div>
                 </div>
 

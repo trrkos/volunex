@@ -295,6 +295,53 @@ export class ApplicationsService {
     return { applicationId };
   }
 
+  async ensureConversation(applicationId: string, userId: string) {
+    const application = await this.prisma.application.findUnique({
+      where: { id: applicationId },
+      include: {
+        opportunity: true,
+        conversation: {
+          include: {
+            application: true,
+            volunteer: { select: { name: true, avatar: true } },
+            organizer: { select: { name: true, avatar: true } },
+            opportunity: { select: { title: true } },
+            messages: { orderBy: { createdAt: 'asc' } },
+          },
+        },
+      },
+    });
+    if (!application) {
+      throw new NotFoundException({ message: 'Application not found', code: 'NOT_FOUND' });
+    }
+    const isParticipant = application.volunteerId === userId || application.opportunity.organizerId === userId;
+    if (!isParticipant) {
+      throw new ForbiddenException({ message: 'Forbidden', code: 'FORBIDDEN' });
+    }
+
+    const conversation =
+      application.conversation ??
+      (await this.prisma.conversation.create({
+        data: {
+          applicationId,
+          volunteerId: application.volunteerId,
+          organizerId: application.opportunity.organizerId,
+          opportunityId: application.opportunityId,
+        },
+        include: {
+          application: true,
+          volunteer: { select: { name: true, avatar: true } },
+          organizer: { select: { name: true, avatar: true } },
+          opportunity: { select: { title: true } },
+          messages: { orderBy: { createdAt: 'asc' } },
+        },
+      }));
+
+    return {
+      conversation: toConversationResponse(conversation, false),
+    };
+  }
+
   async updateStatus(applicationId: string, dto: UpdateStatusDto, userId: string) {
     const application = await this.prisma.application.findUnique({
       where: { id: applicationId },

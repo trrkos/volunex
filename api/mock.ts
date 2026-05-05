@@ -25,6 +25,8 @@ import {
   ListMessagesRequest,
   ListMessagesResult,
   MarkConversationReadResult,
+  EnsureConversationForApplicationRequest,
+  EnsureConversationForApplicationResult,
   SetHourEntryStatusRequest,
   SetHourEntryStatusResult,
   SetModerationStatusRequest,
@@ -336,6 +338,18 @@ export function mockListConversations(snapshot: ApiSnapshot, _currentUser: User 
     return String(bl).localeCompare(String(al));
   });
   return applyCursorPage(filtered, req.page);
+}
+
+export function mockEnsureConversationForApplication(
+  snapshot: ApiSnapshot,
+  _currentUser: User | null,
+  req: EnsureConversationForApplicationRequest,
+): EnsureConversationForApplicationResult {
+  const existing = snapshot.conversations.find((c) => c.applicationId === req.applicationId);
+  if (existing) return { conversation: existing };
+  const app = snapshot.applications.find((a) => a.id === req.applicationId);
+  if (!app) throw new ApiError('Application not found', 'NOT_FOUND', { status: 404 });
+  return { conversation: createConversationForApplication(snapshot, app) };
 }
 
 export function mockListMessages(snapshot: ApiSnapshot, currentUser: User | null, req: ListMessagesRequest): ListMessagesResult {

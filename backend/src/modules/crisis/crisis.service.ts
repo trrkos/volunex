@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { CrisisStatus, NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { TelegramService } from '../notifications/telegram.service';
 import type { CrisisGateway } from './crisis.gateway';
 import type { CreateCrisisDto } from './dto/create-crisis.dto';
 
@@ -30,7 +29,6 @@ export class CrisisService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly notifications: NotificationsService,
-    private readonly telegram: TelegramService,
   ) {
     this.mlUrl = this.config.get<string>('ML_SERVICE_URL', 'http://localhost:8000');
   }
@@ -91,10 +89,6 @@ export class CrisisService {
         });
       }
     }
-
-    void this.telegram.sendMessage(
-      `🚨 <b>Новый кризис</b>\n${crisis.title} (${crisis.severity})\nТребуется волонтёров: ${crisis.neededCount}\nНайдено подходящих: ${matchResult.totalFound}`,
-    );
 
     const full = await this.prisma.crisis.findUnique({
       where: { id: crisis.id },

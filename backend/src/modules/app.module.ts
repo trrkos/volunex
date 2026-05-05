@@ -41,7 +41,6 @@ import { EventBusModule } from '../common/event-bus/event-bus.module';
 import { StreakModule } from '../streak/streak.module';
 import { EsgModule } from '../esg/esg.module';
 import { ABTestModule } from './ab-test/ab-test.module';
-import { TelegramAppModule } from './telegram-app/telegram-app.module';
 import { PredictionsModule } from './predictions/predictions.module';
 import { DigestModule } from './digest/digest.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
@@ -114,7 +113,6 @@ import { SchedulingModule } from './scheduling/scheduling.module';
     EsgModule,
     ABTestModule,
     PredictionsModule,
-    TelegramAppModule,
     DigestModule,
     SkillsModule,
     OnboardingModule,

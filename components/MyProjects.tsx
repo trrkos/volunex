@@ -300,7 +300,7 @@ const OrganizerCard: React.FC<OrganizerCardProps> = ({ item, funnel, onArchive, 
 // --- Main Page Component ---
 
 const MyProjectsPageInternal = () => {
-    const { currentUser, applications, opportunities, cancelApplication, conversations, updateOpportunity, reviews, addReview, loadOrganizerOpportunities, loadApplications } = useAppStore();
+    const { currentUser, applications, opportunities, cancelApplication, conversations, updateOpportunity, reviews, addReview, loadOrganizerOpportunities, loadApplications, ensureConversationForApplication } = useAppStore();
     const [activeTab, setActiveTab] = useState('active');
     const [funnelByOpportunityId, setFunnelByOpportunityId] = useState<Record<string, { views: number; viewToApply: number }>>({});
     const navigate = useNavigate();
@@ -382,13 +382,23 @@ const MyProjectsPageInternal = () => {
         }
     };
 
-    const handleWriteOrganizer = (applicationId: string) => {
+    const handleWriteOrganizer = async (applicationId: string) => {
         const conv = conversations.find(c => c.applicationId === applicationId);
         if (conv) {
             navigate('/messages', { state: { conversationId: conv.id } });
             return;
         }
-        navigate('/messages', { state: { applicationId } });
+        const app = applications.find((a) => a.id === applicationId);
+        if (!app) {
+            navigate('/messages', { state: { applicationId } });
+            return;
+        }
+        const res = await ensureConversationForApplication(app);
+        if ('error' in res) {
+            toast.error(getApiErrorMessage(t, res.error));
+            return;
+        }
+        navigate('/messages', { state: { conversationId: res.conversation.id } });
     };
 
     const handleArchiveInitiative = async (id: string) => {
@@ -617,7 +627,7 @@ const MyProjectsPageInternal = () => {
                                             item={item} 
                                             onDownload={() => handleDownloadCertificate(item.id)}
                                             onCancel={() => handleCancelApplication(item.id)}
-                                            onWrite={() => handleWriteOrganizer(item.id)}
+                                            onWrite={() => void handleWriteOrganizer(item.id)}
                                             onDetails={() => navigate(`/opportunities/${item.opportunity?.id}`)}
                                             isDownloading={isDownloading === item.id}
                                             reviewExists={!!review}

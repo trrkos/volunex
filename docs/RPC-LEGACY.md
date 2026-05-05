@@ -17,7 +17,7 @@
 | listRecommendations | limit? | { items } | Авторизованный |
 | createOpportunity | title, organizationId, organizationName?, location?, date?, type?, description?, imageUrl?, category?, spotsTotal?, tags?, isDraft? | { opportunity } | ORGANIZER |
 | updateOpportunity | id, patch: Record<string, unknown> | { opportunity } | Автор или ADMIN |
-| updateMe | name?, email?, bio?, city?, phone?, telegram?, skills?, locale?, settings? | { user } | Авторизованный |
+| updateMe | name?, email?, bio?, city?, phone?, skills?, locale?, settings? | { user } | Авторизованный |
 | createOrgInvite | organizationId, email, role | { invite, auditEvent } | Авторизованный |
 | revokeOrgInvite | inviteId | { invite, auditEvent } | Авторизованный |
 | acceptOrgInvite | token | { invite, member, user, auditEvent } | Авторизованный |

@@ -121,6 +121,13 @@ const DEMO_ADMIN_ACCOUNT: DemoAccount = {
     details: 'Модерация, пользователи, настройки',
 };
 
+const DEMO_MODERATOR_ACCOUNT: DemoAccount = {
+    email: 'moderator@volunex.local',
+    password: 'VolunexMod2026!',
+    name: 'Модератор',
+    details: 'Очередь жалоб и решения',
+};
+
 const DEMO_VOLUNTEER_PASSWORD = 'Seed2026Volunteer!';
 const DEMO_ORGANIZER_PASSWORD = 'VolunexOrg2026!';
 
@@ -235,7 +242,7 @@ export const LoginPage: React.FC = () => {
             <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50/80 p-4">
                 <div className="text-sm font-semibold text-amber-900">Быстрый вход для проверки</div>
                 <p className="mt-1 text-xs text-amber-700/90">Выберите конкретный демо-профиль, чтобы открыть нужный сценарий.</p>
-                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
                     <button
                         type="button"
                         onClick={() => quickLogin(DEMO_ADMIN_ACCOUNT)}
@@ -243,6 +250,14 @@ export const LoginPage: React.FC = () => {
                         className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-white px-3 py-2.5 text-sm font-medium text-amber-950 transition-colors hover:bg-amber-50 disabled:opacity-60"
                     >
                         <ShieldCheck size={16} /> Админ
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => quickLogin(DEMO_MODERATOR_ACCOUNT)}
+                        disabled={isLoading}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-white px-3 py-2.5 text-sm font-medium text-amber-950 transition-colors hover:bg-amber-50 disabled:opacity-60"
+                    >
+                        <ShieldCheck size={16} /> Модератор
                     </button>
                     <button
                         type="button"

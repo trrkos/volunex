@@ -289,12 +289,14 @@ export const ManageApplicantsPage: React.FC = () => {
                     variant="secondary"
                     className="p-2.5 rounded-xl"
                     onClick={() => {
-                      if (!conv) {
-                        ensureConversationForApplication(app);
-                        navigate('/messages', { state: { applicationId: app.id } });
-                        return;
-                      }
-                      navigate('/messages', { state: { conversationId: conv.id } });
+                      void (async () => {
+                        if (!conv) {
+                          const res = await ensureConversationForApplication(app);
+                          navigate('/messages', { state: 'error' in res ? { applicationId: app.id } : { conversationId: res.conversation.id } });
+                          return;
+                        }
+                        navigate('/messages', { state: { conversationId: conv.id } });
+                      })();
                     }}
                   >
                     <MessageCircle size={18} />
@@ -347,9 +349,6 @@ export const ManageApplicantsPage: React.FC = () => {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                         {app.form?.phone && (
                           <div><span className="text-stone-400">{t('orgApplicants.formLabels.phone')}:</span> <span className="text-stone-900 font-semibold">{app.form.phone}</span></div>
-                        )}
-                        {app.form?.telegram && (
-                          <div><span className="text-stone-400">Telegram:</span> <span className="text-stone-900 font-semibold">{app.form.telegram}</span></div>
                         )}
                         {app.form?.availability && (
                           <div className="md:col-span-2">

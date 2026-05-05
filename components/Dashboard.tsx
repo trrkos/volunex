@@ -307,17 +307,22 @@ const OrganizerDashboard = () => {
         void loadApplications({ organizerId: currentUser.id, page: { limit: 100 } });
     }, [currentUser?.id, currentUser?.role, loadApplications, loadOrganizerOpportunities]);
 
+    const orgId = useMemo(() => orgMembers.find((m) => m.userId === currentUser?.id)?.organizationId ?? null, [currentUser?.id, orgMembers]);
+
     const myOpportunityIds = useMemo(() => {
         const uid = currentUser?.id;
-        if (!uid) return new Set<string>();
-        return new Set(opportunities.filter(o => o.organizerId === uid).map(o => o.id));
-    }, [currentUser?.id, opportunities]);
+        if (!uid && !orgId) return new Set<string>();
+        return new Set(
+            opportunities
+                .filter((o) => o.organizerId === uid || (orgId != null && o.organizationId === orgId))
+                .map((o) => o.id)
+        );
+    }, [currentUser?.id, orgId, opportunities]);
 
     const myApplications = useMemo(() => applications.filter(a => myOpportunityIds.has(a.opportunityId)), [applications, myOpportunityIds]);
     const incoming = useMemo(() => myApplications.filter(a => a.status === ApplicationStatus.PENDING), [myApplications]);
     const approved = useMemo(() => myApplications.filter(a => a.status === ApplicationStatus.APPROVED), [myApplications]);
 
-    const orgId = useMemo(() => orgMembers.find((m) => m.userId === currentUser?.id)?.organizationId ?? null, [currentUser?.id, orgMembers]);
     const orgVerificationLatest = useMemo(
         () => orgVerifications.filter((r) => r.orgUserId === currentUser?.id).sort((a, b) => (b.updatedAt > a.updatedAt ? 1 : -1))[0] ?? null,
         [currentUser?.id, orgVerifications]
@@ -329,8 +334,9 @@ const OrganizerDashboard = () => {
 
         const directRatings = reviews
             .filter((r) =>
-                r.targetType === ReviewTargetType.ORGANIZATION &&
-                (r.targetId === uid || myOpportunityIds.has(r.opportunityId))
+                (r.targetType === ReviewTargetType.ORGANIZATION &&
+                    (r.targetId === uid || r.targetId === orgId || myOpportunityIds.has(r.opportunityId))) ||
+                (r.targetType === ReviewTargetType.OPPORTUNITY && myOpportunityIds.has(r.opportunityId))
             )
             .map((r) => r.rating)
             .filter((rating) => Number.isFinite(rating));
@@ -340,18 +346,32 @@ const OrganizerDashboard = () => {
             return { rating: Math.round((sum / directRatings.length) * 10) / 10, count: directRatings.length };
         }
 
-        const ratedOpportunities = opportunities.filter(
-            (o) => o.organizerId === uid && o.orgAvgRating != null && o.orgReviewCount > 0
-        );
-        const totalReviews = ratedOpportunities.reduce((acc, o) => acc + o.orgReviewCount, 0);
+        const orgRatings = new Map<string, { rating: number; count: number }>();
+        opportunities
+            .filter(
+                (o) =>
+                    (o.organizerId === uid || (orgId != null && o.organizationId === orgId)) &&
+                    o.orgAvgRating != null &&
+                    Number.isFinite(o.orgAvgRating) &&
+                    o.orgReviewCount > 0
+            )
+            .forEach((o) => {
+                const key = o.organizationId || o.organizerId || o.id;
+                if (!orgRatings.has(key)) {
+                    orgRatings.set(key, { rating: o.orgAvgRating ?? 0, count: o.orgReviewCount });
+                }
+            });
+
+        const ratedOrganizations = [...orgRatings.values()];
+        const totalReviews = ratedOrganizations.reduce((acc, o) => acc + o.count, 0);
         if (totalReviews === 0) return { rating: null as number | null, count: 0 };
 
-        const weighted = ratedOpportunities.reduce(
-            (acc, o) => acc + (o.orgAvgRating ?? 0) * o.orgReviewCount,
+        const weighted = ratedOrganizations.reduce(
+            (acc, o) => acc + o.rating * o.count,
             0
         );
         return { rating: Math.round((weighted / totalReviews) * 10) / 10, count: totalReviews };
-    }, [currentUser?.id, myOpportunityIds, opportunities, reviews]);
+    }, [currentUser?.id, myOpportunityIds, opportunities, orgId, reviews]);
     const myTeam: TeamMember[] = useMemo(() => {
         if (!orgId) return [];
         return orgMembers
