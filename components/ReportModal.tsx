@@ -3,8 +3,9 @@ import { Flag, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button, TextAreaField, toast } from './ui';
 import { useAppStore } from '../store';
-import { ModerationReportStatus, ModerationTargetType } from '../types';
+import { ModerationTargetType } from '../types';
 import { DEFAULT_MODERATION_SETTINGS } from '../constants';
+import { getApiErrorMessage } from '../utils/apiError';
 
 type Props = {
   targetType: ModerationTargetType.USER | ModerationTargetType.OPPORTUNITY;
@@ -20,22 +21,24 @@ export const ReportModal: React.FC<Props> = ({ targetType, targetId, targetLabel
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim()) {
       toast.error(t('reportModal.reasonRequired'));
       return;
     }
     if (!currentUser) return;
-    addModerationReport({
+    const res = await addModerationReport({
       targetType,
       targetId,
       targetLabel,
       reason: reason.trim(),
       details: details.trim() || undefined,
-      reporterId: currentUser.id,
-      status: ModerationReportStatus.OPEN,
     });
+    if ('error' in res) {
+      toast.error(getApiErrorMessage(t, res.error));
+      return;
+    }
     toast.success(t('reportModal.submitted'));
     onClose();
   };

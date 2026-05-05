@@ -37,7 +37,7 @@ const moderationAssigneeName = (name?: string | null) => {
 
 export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) => {
   const { t } = useTranslation();
-  const { currentUser, moderationReports, setModerationStatus, setUserStatus, setOpportunityVisibility, assignModerationReport, platformSettings, users, opportunities } = useAppStore();
+  const { currentUser, moderationReports, listModerationReports, setModerationStatus, setUserStatus, setOpportunityVisibility, assignModerationReport, platformSettings, users, opportunities } = useAppStore();
   const modSettings = platformSettings?.moderationSettings;
   const SLA_HOURS = modSettings?.slaHours ?? 24;
   const [q, setQ] = useState('');
@@ -83,6 +83,12 @@ export const ModerationPanel: React.FC<{ embedded?: boolean }> = ({ embedded }) 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (currentUser && [UserRole.ADMIN, UserRole.MODERATOR].includes(currentUser.role)) {
+      void listModerationReports();
+    }
+  }, [currentUser?.id, currentUser?.role]);
 
   if (!currentUser) return null;
   if (![UserRole.ADMIN, UserRole.MODERATOR].includes(currentUser.role)) {

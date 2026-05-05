@@ -136,6 +136,29 @@ export class ModerationService {
     return { items, nextCursor };
   }
 
+  async listForReporter(reporterId: string, query: ListModerationQueryDto) {
+    const limit = Math.min(query.limit ?? 20, 100);
+    const cursor =
+      query.cursor && query.cursor.trim() ? { id: query.cursor } : undefined;
+
+    const rows = await this.prisma.moderationReport.findMany({
+      where: { reporterId },
+      orderBy: { createdAt: 'desc' },
+      take: limit + 1,
+      ...(cursor && { cursor }),
+      include: {
+        history: { orderBy: { createdAt: 'asc' } },
+      },
+    });
+
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit).map(toReportResponse);
+    const nextCursor =
+      hasMore && items.length > 0 ? items[items.length - 1].id : null;
+
+    return { items, nextCursor };
+  }
+
   async setStatus(id: string, dto: SetModerationStatusDto, userId: string) {
     const report = await this.prisma.moderationReport.findUnique({
       where: { id },
@@ -208,7 +231,7 @@ export class ModerationService {
     return { report: toReportResponse(withHistory!) };
   }
 
-  async assign(id: string, assignedToUserId: string, userId: string) {
+  async assign(id: string, assignedToUserId: string | null, userId: string) {
     const report = await this.prisma.moderationReport.findUnique({
       where: { id },
     });

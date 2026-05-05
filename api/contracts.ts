@@ -11,6 +11,7 @@ import {
   Message,
   ModerationReport,
   ModerationReportStatus,
+  ModerationTargetType,
   Notification,
   OrgInvite,
   OrgMember,
@@ -248,6 +249,23 @@ export type SetOrgVerificationStatusResult = { request: OrgVerificationRequest }
 
 export type SetModerationStatusRequest = { id: Id; status: ModerationReportStatus; note?: string };
 export type SetModerationStatusResult = { report: ModerationReport };
+export type AssignModerationReportRequest = { id: Id; assignedToUserId?: Id | null };
+export type AssignModerationReportResult = { report: ModerationReport };
+export type CreateModerationReportRequest = {
+  targetType: ModerationTargetType;
+  targetId: Id;
+  targetLabel?: string;
+  reason: string;
+  details?: string;
+};
+export type CreateModerationReportResult = { report: ModerationReport };
+export type ListModerationReportsRequest = {
+  status?: ModerationReportStatus;
+  targetType?: ModerationTargetType;
+  assignedToUserId?: Id | null;
+  page?: PageRequest;
+};
+export type ListModerationReportsResult = PageResult<ModerationReport>;
 
 // --- Hours & certificates ---
 

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Flag, ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,11 @@ import { cn } from '../utils/cn';
 
 export const MyReportsPage: React.FC = () => {
   const { t } = useTranslation();
-  const { currentUser, moderationReports } = useAppStore();
+  const { currentUser, moderationReports, listModerationReports } = useAppStore();
+
+  useEffect(() => {
+    if (currentUser) void listModerationReports();
+  }, [currentUser, listModerationReports]);
 
   const myReports = useMemo(() => {
     if (!currentUser) return [];

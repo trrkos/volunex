@@ -33,6 +33,12 @@ import type {
   MarkConversationReadResult,
   SetModerationStatusRequest,
   SetModerationStatusResult,
+  AssignModerationReportRequest,
+  AssignModerationReportResult,
+  CreateModerationReportRequest,
+  CreateModerationReportResult,
+  ListModerationReportsRequest,
+  ListModerationReportsResult,
   SetOrgVerificationStatusRequest,
   SetOrgVerificationStatusResult,
   SetHourEntryStatusRequest,
@@ -98,6 +104,9 @@ import {
   mockRevokeOrgInvite,
   mockSendMessage,
   mockSetModerationStatus,
+  mockAssignModerationReport,
+  mockCreateModerationReport,
+  mockListModerationReports,
   mockSetOrgVerificationStatus,
   mockSetUserRole,
   mockSetUserStatus,
@@ -154,6 +163,9 @@ export interface ApiClient {
   setOrgVerificationStatus: (snapshot: ApiSnapshot, currentUser: User | null, req: SetOrgVerificationStatusRequest) => Promise<SetOrgVerificationStatusResult>;
 
   setModerationStatus: (snapshot: ApiSnapshot, currentUser: User | null, req: SetModerationStatusRequest) => Promise<SetModerationStatusResult>;
+  assignModerationReport: (snapshot: ApiSnapshot, currentUser: User | null, req: AssignModerationReportRequest) => Promise<AssignModerationReportResult>;
+  createModerationReport: (snapshot: ApiSnapshot, currentUser: User | null, req: CreateModerationReportRequest) => Promise<CreateModerationReportResult>;
+  listModerationReports: (snapshot: ApiSnapshot, currentUser: User | null, req: ListModerationReportsRequest) => Promise<ListModerationReportsResult>;
 
   addHourEntry: (snapshot: ApiSnapshot, currentUser: User | null, req: AddHourEntryRequest) => Promise<AddHourEntryResult>;
   setHourEntryStatus: (snapshot: ApiSnapshot, currentUser: User | null, req: SetHourEntryStatusRequest) => Promise<SetHourEntryStatusResult>;
@@ -444,6 +456,9 @@ function createMockClient(): ApiClient {
     submitOrgVerification: async (snapshot, currentUser, req) => mockSubmitOrgVerification(snapshot, currentUser, req),
     setOrgVerificationStatus: async (snapshot, currentUser, req) => mockSetOrgVerificationStatus(snapshot, currentUser, req),
     setModerationStatus: async (snapshot, currentUser, req) => mockSetModerationStatus(snapshot, currentUser, req),
+    assignModerationReport: async (snapshot, currentUser, req) => mockAssignModerationReport(snapshot, currentUser, req),
+    createModerationReport: async (snapshot, currentUser, req) => mockCreateModerationReport(snapshot, currentUser, req),
+    listModerationReports: async (snapshot, currentUser, req) => mockListModerationReports(snapshot, currentUser, req),
     addHourEntry: async (snapshot, currentUser, req) => mockAddHourEntry(snapshot, currentUser, req),
     setHourEntryStatus: async (snapshot, currentUser, req) => mockSetHourEntryStatus(snapshot, currentUser, req),
     generateCertificate: async (snapshot, currentUser, req) => mockGenerateCertificate(snapshot, currentUser, req),
@@ -749,6 +764,24 @@ function createHttpClient(): ApiClient {
       restPatch<SetOrgVerificationStatusResult>(`/org-verification/${req.id}/status`, { status: req.status, reviewerNote: req.reviewerNote }),
     setModerationStatus: async (_snapshot, _currentUser, req) =>
       restPatch<SetModerationStatusResult>(`/moderation/reports/${req.id}`, { status: req.status, note: req.note }),
+    assignModerationReport: async (_snapshot, _currentUser, req) =>
+      restPatch<AssignModerationReportResult>(`/moderation/reports/${req.id}/assign`, { assignedToUserId: req.assignedToUserId ?? null }),
+    createModerationReport: async (_snapshot, _currentUser, req) =>
+      restPost<CreateModerationReportResult>('/moderation/reports', req),
+    listModerationReports: async (_snapshot, currentUser, req) => {
+      const params: Record<string, string | number | undefined | null> = {
+        status: req.status,
+        targetType: req.targetType,
+        assignedToUserId: req.assignedToUserId ?? undefined,
+        limit: req.page?.limit ?? undefined,
+        cursor: req.page?.cursor ?? undefined,
+      };
+      const path = currentUser?.role === 'ADMIN' || currentUser?.role === 'MODERATOR'
+        ? '/moderation/reports'
+        : '/moderation/my-reports';
+      const data = await restGet<{ items: ListModerationReportsResult['items']; nextCursor?: string | null }>(path, params);
+      return { items: data.items, nextCursor: data.nextCursor ?? null };
+    },
     addHourEntry: async (_snapshot, _currentUser, req) =>
       restPost<AddHourEntryResult>('/hours', {
         opportunityId: req.opportunityId,

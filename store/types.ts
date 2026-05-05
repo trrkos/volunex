@@ -45,6 +45,9 @@ import type {
   CreateReviewRequest,
   CreateReviewResult,
   OpportunitySentiment,
+  ListModerationReportsRequest,
+  ListModerationReportsResult,
+  CreateModerationReportRequest,
 } from '../api/contracts';
 
 export interface RealtimeSystemHealth {
@@ -127,6 +130,7 @@ export interface AppState {
   loadOpportunitySentiment: (opportunityId: string) => Promise<{ ok: true; sentiment: OpportunitySentiment } | { ok: false; error: ApiError }>;
   listConversations: (req: ListConversationsRequest) => Promise<{ ok: true; page: ListConversationsResult } | { ok: false; error: ApiError }>;
   listMessages: (req: ListMessagesRequest) => Promise<{ ok: true; page: ListMessagesResult } | { ok: false; error: ApiError }>;
+  listModerationReports: (req?: ListModerationReportsRequest) => Promise<{ ok: true; page: ListModerationReportsResult } | { ok: false; error: ApiError }>;
   createOpportunity: (opp: Omit<Opportunity, 'id' | 'spotsFilled'> & { organizationId?: string }) => Promise<{ ok: true; opportunity: Opportunity } | { ok: false; error: ApiError }>;
   updateOpportunity: (
     id: string,
@@ -158,8 +162,8 @@ export interface AppState {
     status: ModerationReportStatus,
     note?: string
   ) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
-  assignModerationReport: (reportId: string, assignedToUserId?: string) => void;
-  addModerationReport: (report: Omit<ModerationReport, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  assignModerationReport: (reportId: string, assignedToUserId?: string | null) => Promise<{ ok: true } | { ok: false; error: ApiError }>;
+  addModerationReport: (report: CreateModerationReportRequest) => Promise<{ ok: true; report: ModerationReport } | { ok: false; error: ApiError }>;
   updateModerationSettings: (settings: Partial<ModerationSettings>) => void;
 
   // Hours

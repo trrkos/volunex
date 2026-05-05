@@ -1,6 +1,6 @@
 import type { StateCreator } from 'zustand';
 import { NotificationType, UserRole } from '../types';
-import type { ModerationReport, ModerationReportHistoryEntry, ModerationSettings } from '../types';
+import type { ModerationReport, ModerationSettings } from '../types';
 import { DEFAULT_MODERATION_SETTINGS, MODERATION_REPORTS } from '../constants';
 import { asApiError, getApiClient } from '../api';
 import { createNotification } from './_utils';
@@ -9,6 +9,7 @@ import type { AppState } from './types';
 export type ModerationSlice = Pick<
   AppState,
   | 'moderationReports'
+  | 'listModerationReports'
   | 'setModerationStatus'
   | 'assignModerationReport'
   | 'addModerationReport'
@@ -17,6 +18,22 @@ export type ModerationSlice = Pick<
 
 export const createModerationSlice: StateCreator<AppState, [], [], ModerationSlice> = (set, get) => ({
   moderationReports: MODERATION_REPORTS,
+
+  listModerationReports: async (req = {}) => {
+    const api = getApiClient();
+    const { currentUser, users, opportunities, applications, conversations, orgVerifications, moderationReports, hourEntries, certificates } = get();
+    try {
+      const page = await api.listModerationReports(
+        { users, opportunities, applications, conversations, orgVerifications, moderationReports, hourEntries, certificates },
+        currentUser,
+        { page: { limit: 100, cursor: null }, ...req }
+      );
+      set({ moderationReports: page.items });
+      return { ok: true as const, page };
+    } catch (e) {
+      return { ok: false as const, error: asApiError(e) };
+    }
+  },
 
   setModerationStatus: async (id, status, note) => {
     const api = getApiClient();
@@ -36,43 +53,54 @@ export const createModerationSlice: StateCreator<AppState, [], [], ModerationSli
     }
   },
 
-  assignModerationReport: (reportId, assignedToUserId) => {
-    const { currentUser, users, moderationReports } = get();
-    if (!currentUser || ![UserRole.ADMIN, UserRole.MODERATOR].includes(currentUser.role)) return;
-    const found = moderationReports.find((r) => r.id === reportId);
-    if (!found) return;
-    const assignee = assignedToUserId ? users.find((u) => u.id === assignedToUserId) : null;
-    const historyEntry: ModerationReportHistoryEntry = {
-      id: `mh_${Date.now()}_${Math.random().toString(16).slice(2)}`,
-      reportId,
-      actorId: currentUser.id,
-      actorName: currentUser.name,
-      action: 'ASSIGNED',
-      note: assignee ? assignee.name : undefined,
-      createdAt: new Date().toISOString(),
-    };
-    const history = [...(found.history ?? []), historyEntry];
-    set((state) => ({
-      moderationReports: state.moderationReports.map((r) =>
-        r.id === reportId
-          ? { ...r, assignedToUserId: assignedToUserId ?? undefined, history, updatedAt: new Date().toISOString() }
-          : r
-      ),
-    }));
+  assignModerationReport: async (reportId, assignedToUserId) => {
+    const api = getApiClient();
+    const { currentUser, users, opportunities, applications, conversations, orgVerifications, moderationReports, hourEntries, certificates } = get();
+    if (!currentUser || ![UserRole.ADMIN, UserRole.MODERATOR].includes(currentUser.role)) {
+      return { ok: false as const, error: asApiError(new Error('Forbidden')) };
+    }
+    try {
+      const { report } = await api.assignModerationReport(
+        { users, opportunities, applications, conversations, orgVerifications, moderationReports, hourEntries, certificates },
+        currentUser,
+        { id: reportId, assignedToUserId }
+      );
+      set((state) => ({
+        moderationReports: state.moderationReports.map((r) => (r.id === reportId ? report : r)),
+      }));
+      return { ok: true as const };
+    } catch (e) {
+      return { ok: false as const, error: asApiError(e) };
+    }
   },
 
-  addModerationReport: (report) => {
-    set((state) => {
-      const now = new Date().toISOString();
-      const next: ModerationReport = {
-        ...report,
-        id: `rep_${Date.now()}`,
-        createdAt: now,
-        updatedAt: now,
-      };
-      return { moderationReports: [next, ...state.moderationReports] };
-    });
+  addModerationReport: async (report) => {
+    const api = getApiClient();
     const state = get();
+    if (!state.currentUser) {
+      return { ok: false as const, error: asApiError(new Error('Unauthorized')) };
+    }
+    let created: ModerationReport;
+    try {
+      const res = await api.createModerationReport(
+        {
+          users: state.users,
+          opportunities: state.opportunities,
+          applications: state.applications,
+          conversations: state.conversations,
+          orgVerifications: state.orgVerifications,
+          moderationReports: state.moderationReports,
+          hourEntries: state.hourEntries,
+          certificates: state.certificates,
+        },
+        state.currentUser,
+        report
+      );
+      created = res.report;
+      set((s) => ({ moderationReports: [created, ...s.moderationReports] }));
+    } catch (e) {
+      return { ok: false as const, error: asApiError(e) };
+    }
     const moderators = state.users.filter(
       (u) => u.role === UserRole.ADMIN || u.role === UserRole.MODERATOR
     );
@@ -81,7 +109,7 @@ export const createModerationSlice: StateCreator<AppState, [], [], ModerationSli
       state.locale === 'ru' ? `Новая жалоба: ${targetLabel}` : `New report: ${targetLabel}`;
     const body = report.reason ?? report.details ?? '';
     moderators.forEach((m) => {
-      if (m.id !== report.reporterId) {
+      if (m.id !== created.reporterId) {
         get().addNotification(
           createNotification({
             userId: m.id,
@@ -93,6 +121,7 @@ export const createModerationSlice: StateCreator<AppState, [], [], ModerationSli
         );
       }
     });
+    return { ok: true as const, report: created };
   },
 
   updateModerationSettings: (settings: Partial<ModerationSettings>) => {

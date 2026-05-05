@@ -29,6 +29,12 @@ import {
   SetHourEntryStatusResult,
   SetModerationStatusRequest,
   SetModerationStatusResult,
+  AssignModerationReportRequest,
+  AssignModerationReportResult,
+  CreateModerationReportRequest,
+  CreateModerationReportResult,
+  ListModerationReportsRequest,
+  ListModerationReportsResult,
   SetOrgVerificationStatusRequest,
   SetOrgVerificationStatusResult,
   SetUserRoleRequest,
@@ -677,6 +683,87 @@ export function mockSetModerationStatus(
     updatedAt: nowIso(),
   };
   return { report };
+}
+
+export function mockAssignModerationReport(
+  snapshot: ApiSnapshot,
+  currentUser: User | null,
+  req: AssignModerationReportRequest
+): AssignModerationReportResult {
+  if (!currentUser) throw new ApiError('Unauthorized', 'UNAUTHORIZED', { status: 401 });
+  if (![UserRole.ADMIN, UserRole.MODERATOR].includes(currentUser.role)) throw new ApiError('Forbidden', 'FORBIDDEN', { status: 403 });
+  const found = (snapshot.moderationReports ?? []).find(r => r.id === req.id);
+  if (!found) throw new ApiError('Not found', 'NOT_FOUND', { status: 404 });
+  const assignee = req.assignedToUserId ? snapshot.users.find((u) => u.id === req.assignedToUserId) : null;
+  const historyEntry: ModerationReportHistoryEntry = {
+    id: `mh_${Date.now()}_${Math.random().toString(16).slice(2)}`,
+    reportId: found.id,
+    actorId: currentUser.id,
+    actorName: currentUser.name,
+    action: 'ASSIGNED',
+    note: assignee ? assignee.name : undefined,
+    createdAt: nowIso(),
+  };
+  const report: ModerationReport = {
+    ...found,
+    assignedToUserId: req.assignedToUserId ?? undefined,
+    history: [...(found.history ?? []), historyEntry],
+    updatedAt: nowIso(),
+  };
+  return { report };
+}
+
+export function mockCreateModerationReport(
+  _snapshot: ApiSnapshot,
+  currentUser: User | null,
+  req: CreateModerationReportRequest
+): CreateModerationReportResult {
+  if (!currentUser) throw new ApiError('Unauthorized', 'UNAUTHORIZED', { status: 401 });
+  const now = nowIso();
+  const id = `rep_${Date.now()}`;
+  const report: ModerationReport = {
+    id,
+    status: ModerationReportStatus.OPEN,
+    targetType: req.targetType,
+    targetId: req.targetId,
+    targetLabel: req.targetLabel ?? req.targetType,
+    reason: req.reason,
+    details: req.details,
+    reporterId: currentUser.id,
+    createdAt: now,
+    updatedAt: now,
+    history: [
+      {
+        id: `mh_${Date.now()}_${Math.random().toString(16).slice(2)}`,
+        reportId: id,
+        actorId: currentUser.id,
+        actorName: currentUser.name,
+        action: 'OPEN',
+        toStatus: ModerationReportStatus.OPEN,
+        createdAt: now,
+      },
+    ],
+  };
+  return { report };
+}
+
+export function mockListModerationReports(
+  snapshot: ApiSnapshot,
+  currentUser: User | null,
+  req: ListModerationReportsRequest
+): ListModerationReportsResult {
+  if (!currentUser) throw new ApiError('Unauthorized', 'UNAUTHORIZED', { status: 401 });
+  let list = snapshot.moderationReports ?? [];
+  if (![UserRole.ADMIN, UserRole.MODERATOR].includes(currentUser.role)) {
+    list = list.filter((r) => r.reporterId === currentUser.id);
+  }
+  if (req.status) list = list.filter((r) => r.status === req.status);
+  if (req.targetType) list = list.filter((r) => r.targetType === req.targetType);
+  if (req.assignedToUserId !== undefined) {
+    list = list.filter((r) => (r.assignedToUserId ?? null) === (req.assignedToUserId || null));
+  }
+  list = [...list].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return applyCursorPage(list, req.page);
 }
 
 // --- Hours ---

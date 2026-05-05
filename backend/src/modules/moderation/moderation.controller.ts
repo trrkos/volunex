@@ -31,6 +31,11 @@ export class ModerationController {
     return this.moderation.list(query);
   }
 
+  @Get('my-reports')
+  listMyReports(@CurrentUser() user: JwtPayloadUser, @Query() query: ListModerationQueryDto) {
+    return this.moderation.listForReporter(user.id, query);
+  }
+
   @Patch('reports/:id')
   @UseGuards(RolesGuard)
   @Roles(UserRole.MODERATOR, UserRole.ADMIN)
@@ -50,7 +55,7 @@ export class ModerationController {
     @CurrentUser() user: JwtPayloadUser,
     @Body() dto: AssignModerationDto,
   ) {
-    return this.moderation.assign(id, dto.assignedToUserId, user.id);
+    return this.moderation.assign(id, dto.assignedToUserId ?? null, user.id);
   }
 
   @Post('reports')
