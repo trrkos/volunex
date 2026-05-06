@@ -72,7 +72,17 @@ Production hybrid:
 - Uses the existing in-process `hybrid_recommend` pipeline.
 - Passes train interactions only.
 - Does not pass test interactions.
-- Keeps production logic unchanged.
+- Keeps production semantic/reranker/sentiment logic unchanged.
+
+Production hybrid legacy vs LightFM:
+
+- `production_hybrid_legacy` forces the legacy SVD collaborative filtering fallback.
+- `production_hybrid_lightfm` forces LightFM collaborative filtering.
+- LightFM uses implicit interactions plus user and item content features.
+- Item features include categories, skills/tags, city/location, and type/format when present.
+- User features include profile categories, skills, and city; non-target users can also inherit features from their train interactions.
+- Legacy SVD remains available as fallback through `CF_ENGINE=legacy` and as automatic fallback when LightFM training/inference fails.
+- `CF_ENGINE=disabled` keeps semantic/rules behavior without collaborative filtering.
 
 ## 5. Metrics
 
@@ -124,7 +134,58 @@ Real DB smoke run:
 
 The real DB table is not statistically robust and should not be used as the primary diploma claim.
 
-## 7. Cold-Start Slice
+## 7. LightFM Collaborative Filtering Evaluation
+
+Phase 4 adds a LightFM collaborative filtering engine behind the production hybrid interface while keeping the legacy SVD CF path as fallback. The HTTP request/response contract remains backward-compatible; optional `cf_engine` and `cf_score` metadata are returned when collaborative scores are available.
+
+LightFM is configured with `loss="warp"` and CPU execution. Raw LightFM logits are min-max normalized over the candidate set before being mixed into the hybrid score. If all candidate scores are equal, the normalized collaborative score is `0.5`, which avoids leaking raw logits into `finalScore`.
+
+Latest synthetic run with separate production hybrid CF variants:
+
+| variant | source | users | precision@5 | precision@10 | recall@10 | ndcg@10 | mrr@10 | coverage@10 | avg_latency_ms | status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| production_hybrid_legacy | synthetic | 100 | 0.0780 | 0.0570 | 0.2247 | 0.1554 | 0.1987 | 0.9700 | 1037.9300 | partial_rerank_subset |
+| production_hybrid_lightfm | synthetic | 100 | 0.0700 | 0.0560 | 0.2217 | 0.1472 | 0.1889 | 0.9650 | 1256.5210 | partial_rerank_subset |
+
+Because the production hybrid variants involve cross-encoder reranking, the main synthetic rows above are capped to 100 users for CPU runtime and should not be presented as full-set claims.
+
+Synthetic fixed subset comparison:
+
+| variant | source | users | precision@5 | precision@10 | recall@10 | ndcg@10 | mrr@10 | coverage@10 | avg_latency_ms | status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| production_hybrid_legacy | synthetic | 100 | 0.0780 | 0.0570 | 0.2247 | 0.1554 | 0.1987 | 0.9700 | 991.0750 | fixed_subset |
+| production_hybrid_lightfm | synthetic | 100 | 0.0700 | 0.0560 | 0.2217 | 0.1472 | 0.1889 | 0.9650 | 1146.7000 | fixed_subset |
+
+On this deterministic synthetic subset, LightFM does not outperform legacy SVD on `precision@5`, `ndcg@10`, `MRR@10`, or latency. The result is still useful because it validates that LightFM can run inside the production hybrid pipeline with normalized scores and fallback behavior, but it is not a quality win on this benchmark.
+
+Synthetic cold-start slice:
+
+| variant | source | cold_users | precision@5 | precision@10 | recall@10 | ndcg@10 | mrr@10 | coverage@10 | status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| production_hybrid_legacy | synthetic | 70 | 0.0314 | 0.0214 | 0.2143 | 0.1236 | 0.0958 | 0.9250 | partial_rerank_subset |
+| production_hybrid_lightfm | synthetic | 70 | 0.0257 | 0.0214 | 0.2143 | 0.1081 | 0.0769 | 0.9150 | partial_rerank_subset |
+
+In the synthetic cold-start slice, LightFM did not improve `precision@5` or `ndcg@10`. Recall@10 and precision@10 were equal to legacy in this run, while MRR and coverage were lower.
+
+Real DB smoke comparison:
+
+| variant | source | users | precision@5 | precision@10 | recall@10 | ndcg@10 | mrr@10 | coverage@10 | avg_latency_ms | status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| production_hybrid_legacy | db | 21 | 0.1429 | 0.1571 | 0.3800 | 0.2225 | 0.2050 | 0.9333 | 939.0830 | ok |
+| production_hybrid_lightfm | db | 21 | 0.2000 | 0.1476 | 0.3158 | 0.2238 | 0.2988 | 0.9333 | 846.5240 | ok |
+
+The DB smoke run is too small for a primary claim. It suggests LightFM can improve `precision@5`, `ndcg@10`, `MRR@10`, and latency on the current demo database, but it reduced `precision@10` and `recall@10`; the evaluator emits small-dataset warnings for this source.
+
+LightFM limitations:
+
+- The synthetic dataset is controlled and useful for comparison, but still simulated.
+- The real database is small, so DB metrics are smoke validation only.
+- LightFM may not outperform legacy SVD on every metric or every dataset.
+- CPU runtime is higher than legacy SVD on the synthetic fixed subset.
+- Small implicit interaction datasets can limit LightFM's advantage.
+- LightFM requires native build tooling in the Docker image (`build-essential` and `libgomp1`) because it compiles a C/OpenMP extension.
+
+## 8. Cold-Start Slice
 
 Cold-start users are defined as users with fewer than 3 train interactions.
 
@@ -137,13 +198,13 @@ Synthetic cold-start results:
 | e5_rerank | synthetic | 70 | 0.0257 | 0.0257 | 0.2571 | 0.1386 | 0.1039 | 0.9450 | partial_rerank_subset |
 | production_hybrid | synthetic | 70 | 0.0314 | 0.0214 | 0.2143 | 0.1236 | 0.0958 | 0.9250 | partial_rerank_subset |
 
-## 8. Sentiment Model Validation
+## 9. Sentiment Model Validation
 
 The neural sentiment model evaluates review text classification, not recommendation retrieval directly. It should not be included as a separate recommendation metrics column unless sentiment features directly affect ranking in the evaluated variant.
 
 For sentiment, honest validation requires separate classification metrics such as accuracy, macro-F1, and per-class F1 on labeled reviews. In the current phase, sentiment has smoke coverage and fallback tests only. Without a labeled sentiment dataset, no fake accuracy or F1 should be reported.
 
-## 9. Limitations
+## 10. Limitations
 
 - The production/demo DB is too small for statistical significance.
 - Synthetic data is controlled and useful for comparison, but it is still simulated.
@@ -152,22 +213,27 @@ For sentiment, honest validation requires separate classification metrics such a
 - Reranker-involved synthetic results were measured on a 100-user subset.
 - E5/e5_rerank latency includes batch embedding time; production hybrid latency uses precomputed embeddings, matching the production cache design.
 - Sentiment is evaluated separately unless it directly affects ranking.
+- LightFM Phase 4 results should be reported as a legacy-vs-LightFM comparison, not as an unconditional improvement.
 
-## 10. How To Reproduce
+## 11. How To Reproduce
 
 From `ml-service` with local dependencies installed:
 
 ```bash
 python scripts/generate_synthetic_eval_data.py --seed 42 --users 500 --opportunities 200 --interactions 5000
 python scripts/evaluate_recommendations.py --source synthetic --variants tfidf,e5,e5_rerank,production_hybrid
+python scripts/evaluate_recommendations.py --source synthetic --variants tfidf,e5,e5_rerank,production_hybrid_legacy,production_hybrid_lightfm
 python scripts/evaluate_recommendations.py --source db --variants tfidf,e5,e5_rerank,production_hybrid --test-days 14
+python scripts/evaluate_recommendations.py --source db --variants production_hybrid_legacy,production_hybrid_lightfm --test-days 14
 ```
 
 If the local Python environment lacks `sentence_transformers`, run evaluation in the Docker image:
 
 ```bash
 docker run --rm -v ${PWD}/ml-service:/app -v volunex-hf-cache:/root/.cache/huggingface -w /app volunex-ml-service python scripts/evaluate_recommendations.py --source synthetic --variants tfidf,e5,e5_rerank,production_hybrid
+docker run --rm -v ${PWD}/ml-service:/app -v volunex-hf-cache:/root/.cache/huggingface -w /app volunex-ml-service python scripts/evaluate_recommendations.py --source synthetic --variants tfidf,e5,e5_rerank,production_hybrid_legacy,production_hybrid_lightfm
 docker run --rm --network volunex_default -e EVALUATION_DATABASE_URL=postgresql://volunex:volunex_dev@postgres:5432/volunex -v ${PWD}/ml-service:/app -v volunex-hf-cache:/root/.cache/huggingface -w /app volunex-ml-service python scripts/evaluate_recommendations.py --source db --variants tfidf,e5,e5_rerank,production_hybrid --test-days 14
+docker run --rm --network volunex_default -e EVALUATION_DATABASE_URL=postgresql://volunex:volunex_dev@postgres:5432/volunex -v ${PWD}/ml-service:/app -v volunex-hf-cache:/root/.cache/huggingface -w /app volunex-ml-service python scripts/evaluate_recommendations.py --source db --variants production_hybrid_legacy,production_hybrid_lightfm --test-days 14
 ```
 
 Generated outputs are stored in:

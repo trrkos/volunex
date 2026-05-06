@@ -98,6 +98,7 @@ class CFScore(BaseModel):
     score: float  # 0.0–1.0
     similarUsers: int  # how many similar users liked this
     confidence: str  # "high" | "medium" | "low"
+    engine: str | None = None
 
 
 class CFRecommendResponse(BaseModel):
@@ -133,6 +134,8 @@ class HybridScore(BaseModel):
     finalScore: float
     bertScore: float | None
     cfScore: float | None
+    cf_engine: str | None = None
+    cf_score: float | None = None
     ruleScore: float
     rerank_applied: bool = False
     rerank_score: float | None = None

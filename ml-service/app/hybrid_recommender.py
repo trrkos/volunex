@@ -15,12 +15,16 @@ from .models import (
     CFScore,
 )
 from .recommender import TFIDF_FALLBACK, recommend as bert_recommend
-from .collaborative_filter import CollaborativeFilter
+from .collaborative_filter import (
+    CF_ENGINE_LEGACY,
+    CF_ENGINE_LIGHTFM,
+    HybridCollaborativeFilter,
+)
 from .reranker import Reranker
 
 logger = logging.getLogger(__name__)
 
-_cf = CollaborativeFilter(n_factors=20)
+_cf = HybridCollaborativeFilter()
 DEFAULT_RERANK_TOP_K = 50
 
 
@@ -165,6 +169,7 @@ def _build_hybrid_reasons(
     review_affinity: float | None = None,
     semantic_engine: str = TFIDF_FALLBACK,
     rerank_applied: bool = False,
+    cf_engine_reason: str | None = None,
 ) -> tuple[list[str], str, list[ReasonDetail]]:
     """Build human-readable reasons + structured ReasonDetail list."""
     reasons: list[str] = []
@@ -249,6 +254,8 @@ def _build_hybrid_reasons(
         details.append(ReasonDetail(type="default", label=label))
 
     reserved_reasons = []
+    if cf_engine_reason:
+        reserved_reasons.append(cf_engine_reason)
     if rerank_applied:
         reserved_reasons.append("reranked_by_cross_encoder")
     reserved_reasons.append(f"engine:{semantic_engine}")
@@ -296,7 +303,8 @@ def hybrid_recommend(
     opp_reviews_map = opportunity_review_map or {}
 
     w = weights or {"bert": 0.4, "cf": 0.4, "rules": 0.2}
-    cf_available = len(interactions) >= 10
+    cf_reason: str | None = None
+    cf_engine: str | None = None
 
     # ── Step 1: BERT scores ───────────────────────────────────
     bert_results = bert_recommend(
@@ -355,24 +363,33 @@ def hybrid_recommend(
 
     # ── Step 2: CF scores ─────────────────────────────────────
     cf_map: dict[str, CFScore] = {}
-    if cf_available:
+    if interactions:
         opp_ids = [o.id for o in opportunities]
-        cf_results = _cf.recommend(
+        cf_result = _cf.recommend(
             target_user_id=volunteer.userId,
             interactions=interactions,
             candidate_opp_ids=opp_ids,
             top_n=len(opportunities),
+            volunteer=volunteer,
+            opportunities=opportunities,
         )
+        cf_results = cf_result.scores
         cf_map = {r.opportunityId: r for r in cf_results}
+        if cf_map and cf_result.engine in {CF_ENGINE_LIGHTFM, CF_ENGINE_LEGACY}:
+            cf_engine = cf_result.engine
+            cf_reason = f"cf_{cf_result.engine}"
+        else:
+            cf_reason = "cf_skipped"
         logger.info(
-            "CF generated %d scores from %d interactions",
+            "CF engine=%s status=%s generated %d scores from %d interactions",
+            cf_result.engine,
+            cf_result.status,
             len(cf_map),
             len(interactions),
         )
     else:
         logger.info(
-            "CF skipped: only %d interactions (need 10+). "
-            "Using BERT+rules only.",
+            "CF skipped: no interactions. Using BERT+rules only.",
             len(interactions),
         )
 
@@ -387,7 +404,7 @@ def hybrid_recommend(
         rerank_score = rerank_scores.get(opp.id) if rerank_applied else None
         if rerank_applied and rerank_score is not None:
             final = 0.5 * rerank_score + 0.3 * cf_score_val + 0.2 * rule
-        elif cf_available and cf_score_val > 0:
+        elif cf_item is not None and cf_score_val > 0:
             final = (
                 w["bert"] * bert_score
                 + w["cf"] * cf_score_val
@@ -417,15 +434,19 @@ def hybrid_recommend(
             review_affinity=affinity,
             semantic_engine=semantic_engine,
             rerank_applied=rerank_applied,
+            cf_engine_reason=cf_reason,
         )
 
+        rounded_cf_score = round(cf_score_val, 4) if cf_item is not None else None
         results.append(
             HybridScore(
                 opportunityId=opp.id,
                 title=opp.title,
                 finalScore=final,
                 bertScore=round(bert_score, 4),
-                cfScore=round(cf_score_val, 4) if cf_available else None,
+                cfScore=rounded_cf_score,
+                cf_engine=cf_engine if cf_item is not None else None,
+                cf_score=rounded_cf_score,
                 ruleScore=round(rule, 4),
                 rerank_applied=rerank_applied,
                 rerank_score=round(rerank_score, 4) if rerank_score is not None else None,

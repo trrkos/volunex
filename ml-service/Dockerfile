@@ -7,6 +7,10 @@ ARG WITH_BERT=false
 
 COPY requirements.txt requirements-bert.txt ./
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN if [ "$WITH_BERT" = "true" ]; then \
         pip install --no-cache-dir \
             --extra-index-url https://download.pytorch.org/whl/cpu \

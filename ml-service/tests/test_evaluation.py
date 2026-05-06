@@ -12,6 +12,7 @@ from app.evaluation import (
     recall_at_k,
     temporal_split,
 )
+from scripts import evaluate_recommendations as eval_script
 from scripts.generate_synthetic_eval_data import generate_dataset
 
 
@@ -110,3 +111,93 @@ def test_synthetic_generation_is_deterministic_and_has_default_counts():
     assert len(first["users"]) == 500
     assert len(first["opportunities"]) == 200
     assert len(first["applications"]) == 5000
+
+
+def test_production_hybrid_legacy_and_lightfm_variants_are_distinct(monkeypatch):
+    seen_engines = []
+
+    def fake_score_production_hybrid(context, user_ids, top_n, embedding_bundle, cf_engine=None):
+        seen_engines.append(cf_engine)
+        return {"u1": ["o1"]}, None
+
+    monkeypatch.setattr(
+        eval_script,
+        "_score_production_hybrid",
+        fake_score_production_hybrid,
+    )
+    context = {
+        "source": "synthetic",
+        "ground_truth": {"u1": {"o1"}},
+        "opportunities": {"o1": {}},
+        "cold_users": set(),
+    }
+
+    legacy = eval_script._evaluate_variant(
+        "production_hybrid_legacy",
+        context,
+        top_n=10,
+        embedding_bundle=(None, None, [], [], None),
+        rerank_user_limit=0,
+        embedding_latency_ms=0.0,
+    )
+    lightfm = eval_script._evaluate_variant(
+        "production_hybrid_lightfm",
+        context,
+        top_n=10,
+        embedding_bundle=(None, None, [], [], None),
+        rerank_user_limit=0,
+        embedding_latency_ms=0.0,
+    )
+
+    assert seen_engines == ["legacy", "lightfm"]
+    assert legacy["variant"] == "production_hybrid_legacy"
+    assert lightfm["variant"] == "production_hybrid_lightfm"
+
+
+def test_fixed_subset_uses_same_users_for_legacy_and_lightfm(monkeypatch):
+    calls = []
+
+    def fake_evaluate_variant(
+        variant,
+        context,
+        top_n,
+        embedding_bundle,
+        rerank_user_limit,
+        embedding_latency_ms,
+        fixed_user_ids=None,
+        status_override=None,
+        details_override=None,
+    ):
+        calls.append((variant, list(fixed_user_ids or [])))
+        return {
+            "variant": variant,
+            "source": context["source"],
+            "status": status_override,
+            "details": details_override,
+            "metrics": {"evaluated_users": len(fixed_user_ids or [])},
+            "cold_metrics": {},
+            "avg_latency_ms": 0.0,
+            "users": len(fixed_user_ids or []),
+        }
+
+    monkeypatch.setattr(eval_script, "_evaluate_variant", fake_evaluate_variant)
+    context = {
+        "source": "synthetic",
+        "ground_truth": {"u2": {"o2"}, "u1": {"o1"}, "u3": {"o3"}},
+        "opportunities": {"o1": {}, "o2": {}, "o3": {}},
+    }
+
+    subset = eval_script._evaluate_fixed_subset(
+        ["production_hybrid_legacy", "production_hybrid_lightfm"],
+        context,
+        top_n=10,
+        embedding_bundle=(None, None, [], [], None),
+        embedding_latency_ms=0.0,
+        subset_size=2,
+    )
+
+    assert subset is not None
+    assert calls == [
+        ("production_hybrid_legacy", ["u1", "u2"]),
+        ("production_hybrid_lightfm", ["u1", "u2"]),
+    ]

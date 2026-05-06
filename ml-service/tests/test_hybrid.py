@@ -1,6 +1,13 @@
 """Unit tests for hybrid_recommender.hybrid_recommend() — BERT mocked, TF-IDF path."""
 import pytest
-from app.models import VolunteerProfile, OpportunityItem, InteractionRecord
+from app.collaborative_filter import CFRunResult
+from app.models import (
+    CFScore,
+    RecommendationResult,
+    VolunteerProfile,
+    OpportunityItem,
+    InteractionRecord,
+)
 from app.hybrid_recommender import hybrid_recommend
 
 
@@ -108,3 +115,71 @@ def test_hybrid_recommend_custom_weights():
     )
     assert len(results) == 1
     assert 0 <= results[0].finalScore <= 1
+
+
+def test_hybrid_recommend_lightfm_reason_preserves_semantic_engine(monkeypatch):
+    import app.hybrid_recommender as hybrid_module
+
+    class FakeCF:
+        def recommend(self, **kwargs):
+            return CFRunResult(
+                scores=[
+                    CFScore(
+                        opportunityId="o1",
+                        score=0.8,
+                        similarUsers=3,
+                        confidence="medium",
+                        engine="lightfm",
+                    )
+                ],
+                engine="lightfm",
+                status="ok",
+            )
+
+    def fake_bert_recommend(volunteer, opportunities, top_n=10):
+        return [
+            RecommendationResult(
+                opportunityId=opportunity.id,
+                score=0.7,
+                reasons=["engine:e5_precomputed"],
+            )
+            for opportunity in opportunities
+        ]
+
+    monkeypatch.setattr(hybrid_module, "_cf", FakeCF())
+    monkeypatch.setattr(hybrid_module, "bert_recommend", fake_bert_recommend)
+
+    results = hybrid_module.hybrid_recommend(
+        _vol(),
+        [_opp("o1"), _opp("o2")],
+        [
+            InteractionRecord(userId="v1", opportunityId="seen", weight=1.0),
+            InteractionRecord(userId="u2", opportunityId="o1", weight=1.0),
+        ],
+        top_n=2,
+    )
+
+    assert "cf_lightfm" in results[0].reasons
+    assert any(reason.startswith("engine:e5_") for reason in results[0].reasons)
+    assert results[0].cf_engine == "lightfm"
+    assert results[0].cf_score == results[0].cfScore
+
+
+def test_hybrid_recommend_cf_fallback_reason(monkeypatch):
+    import app.hybrid_recommender as hybrid_module
+
+    class FakeCF:
+        def recommend(self, **kwargs):
+            return CFRunResult(scores=[], engine="skipped", status="skipped")
+
+    monkeypatch.setattr(hybrid_module, "_cf", FakeCF())
+
+    results = hybrid_module.hybrid_recommend(
+        _vol(),
+        [_opp("o1")],
+        [InteractionRecord(userId="u2", opportunityId="o2", weight=1.0)],
+        top_n=1,
+    )
+
+    assert "cf_skipped" in results[0].reasons
+    assert results[0].cfScore is None

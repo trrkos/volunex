@@ -27,6 +27,15 @@ DEFAULT_SYNTHETIC_PATH = ROOT / "evaluation_data" / "synthetic_eval.json"
 RESULTS_DIR = ROOT / "evaluation_results"
 SMALL_DATASET_WARNING = "Small real dataset; DB evaluation is indicative only and not statistically robust."
 SMALL_EVAL_WARNING = "Small evaluation set; results are indicative, not statistically robust."
+PRODUCTION_HYBRID_VARIANTS = {
+    "production_hybrid",
+    "production_hybrid_legacy",
+    "production_hybrid_lightfm",
+}
+PRODUCTION_HYBRID_CF_ENGINE = {
+    "production_hybrid_legacy": "legacy",
+    "production_hybrid_lightfm": "lightfm",
+}
 
 
 def _item_id(application: dict[str, Any]) -> str:
@@ -318,6 +327,7 @@ def _score_production_hybrid(
     user_ids: list[str],
     top_n: int,
     embedding_bundle: tuple[np.ndarray | None, np.ndarray | None, list[str], list[str], str | None],
+    cf_engine: str | None = None,
 ) -> tuple[dict[str, list[str]], str | None]:
     try:
         from app.hybrid_recommender import hybrid_recommend
@@ -346,34 +356,45 @@ def _score_production_hybrid(
         for application in context["train"]
     ]
 
-    recommendations: dict[str, list[str]] = {}
-    for user_id in user_ids:
-        user = context["users"][user_id]
-        volunteer = VolunteerProfile(
-            userId=user_id,
-            city=user.get("city"),
-            lat=user.get("lat"),
-            lng=user.get("lng"),
-            categories=context["profile_categories"].get(user_id, []),
-            skills=[str(skill) for skill in user.get("skills") or []],
-            bio=user.get("bio"),
-            embedding=user_embedding_map.get(user_id),
-        )
-        opportunities = [
-            _to_opportunity_item(
-                context["opportunities"][item_id],
-                embedding=item_embedding_map.get(item_id),
+    previous_cf_engine = os.environ.get("CF_ENGINE")
+    if cf_engine:
+        os.environ["CF_ENGINE"] = cf_engine
+
+    try:
+        recommendations: dict[str, list[str]] = {}
+        for user_id in user_ids:
+            user = context["users"][user_id]
+            volunteer = VolunteerProfile(
+                userId=user_id,
+                city=user.get("city"),
+                lat=user.get("lat"),
+                lng=user.get("lng"),
+                categories=context["profile_categories"].get(user_id, []),
+                skills=[str(skill) for skill in user.get("skills") or []],
+                bio=user.get("bio"),
+                embedding=user_embedding_map.get(user_id),
             )
-            for item_id in _candidate_ids(context, user_id)
-        ]
-        results = hybrid_recommend(
-            volunteer=volunteer,
-            opportunities=opportunities,
-            interactions=interactions,
-            top_n=top_n,
-        )
-        recommendations[user_id] = [result.opportunityId for result in results]
-    return recommendations, None
+            opportunities = [
+                _to_opportunity_item(
+                    context["opportunities"][item_id],
+                    embedding=item_embedding_map.get(item_id),
+                )
+                for item_id in _candidate_ids(context, user_id)
+            ]
+            results = hybrid_recommend(
+                volunteer=volunteer,
+                opportunities=opportunities,
+                interactions=interactions,
+                top_n=top_n,
+            )
+            recommendations[user_id] = [result.opportunityId for result in results]
+        return recommendations, None
+    finally:
+        if cf_engine:
+            if previous_cf_engine is None:
+                os.environ.pop("CF_ENGINE", None)
+            else:
+                os.environ["CF_ENGINE"] = previous_cf_engine
 
 
 def _metrics_for(
@@ -408,7 +429,7 @@ def _evaluate_variant(
     details = ""
     if (
         fixed_user_ids is None
-        and variant in {"e5_rerank", "production_hybrid"}
+        and variant in {"e5_rerank", *PRODUCTION_HYBRID_VARIANTS}
         and rerank_user_limit > 0
         and len(user_ids) > rerank_user_limit
     ):
@@ -429,8 +450,14 @@ def _evaluate_variant(
         recommendations, error = _score_e5(context, user_ids, top_n, embedding_bundle)
     elif variant == "e5_rerank":
         recommendations, error = _score_e5_rerank(context, user_ids, top_n, embedding_bundle)
-    elif variant == "production_hybrid":
-        recommendations, error = _score_production_hybrid(context, user_ids, top_n, embedding_bundle)
+    elif variant in PRODUCTION_HYBRID_VARIANTS:
+        recommendations, error = _score_production_hybrid(
+            context,
+            user_ids,
+            top_n,
+            embedding_bundle,
+            cf_engine=PRODUCTION_HYBRID_CF_ENGINE.get(variant),
+        )
     else:
         recommendations = {}
         error = f"Unknown variant: {variant}"
@@ -492,7 +519,7 @@ def _evaluate_fixed_subset(
         for variant in variants
     ]
     return {
-        "name": "Synthetic reranker subset comparison",
+        "name": "Synthetic fixed subset comparison",
         "subset_size": len(user_ids),
         "user_ids": user_ids,
         "details": details,
@@ -647,7 +674,7 @@ def _save_results(
         cold_table,
     ]
     if subset_table:
-        markdown.extend(["", "## Synthetic reranker subset comparison", "", subset_table])
+        markdown.extend(["", "## Synthetic fixed subset comparison", "", subset_table])
     if summary_table:
         markdown.extend(["", "## Repeat Seed Summary", "", summary_table])
     md_path.write_text("\n".join(markdown) + "\n", encoding="utf-8")
@@ -662,7 +689,7 @@ def _run_for_seed(args: argparse.Namespace, seed: int) -> dict[str, Any]:
     context = _prepare_context(dataset, args.source, args.test_days)
     variants = [variant.strip() for variant in args.variants.split(",") if variant.strip()]
     embedding_latency_ms = 0.0
-    if any(variant in variants for variant in ("e5", "e5_rerank", "production_hybrid")):
+    if any(variant in variants for variant in ("e5", "e5_rerank", *PRODUCTION_HYBRID_VARIANTS)):
         embedding_started = time.perf_counter()
         embedding_bundle = _embed_context(context)
         embedding_latency_ms = (time.perf_counter() - embedding_started) * 1000
@@ -763,7 +790,7 @@ def main() -> None:
     print(cold_table)
     if subset_table:
         print()
-        print("## Synthetic reranker subset comparison")
+        print("## Synthetic fixed subset comparison")
         print()
         print(subset_table)
     if summary_table:
