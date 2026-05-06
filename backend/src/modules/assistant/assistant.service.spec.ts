@@ -1,5 +1,9 @@
 import { AssistantService } from './assistant.service';
-import { extractAssistantQueryIntent, opportunityMatchesAssistantIntent } from './assistant-query-intent';
+import {
+  extractAssistantQueryIntent,
+  mergeAssistantQueryIntentWithHistory,
+  opportunityMatchesAssistantIntent,
+} from './assistant-query-intent';
 
 describe('AssistantService', () => {
   let service: AssistantService;
@@ -43,6 +47,50 @@ describe('AssistantService', () => {
     date: '2026-05-12',
     organizationName: 'Добрый город',
     organization: { name: 'Добрый город' },
+  };
+
+  const spbChildProject = {
+    id: 'opp-spb-child',
+    title: 'Наставничество подростков в Санкт-Петербурге',
+    description: 'Помощь школьникам с уроками и профориентацией',
+    category: 'children',
+    location: 'Санкт-Петербург, молодежный центр',
+    date: '2026-05-16',
+    organizationName: 'Наставники будущего',
+    organization: { name: 'Наставники будущего' },
+  };
+
+  const educationProject = {
+    id: 'opp-education',
+    title: 'Карьерные встречи для школьников',
+    description: 'Наставники помогают ученикам с уроками и профориентацией',
+    category: 'education',
+    location: 'Москва, школа проектов',
+    date: '2026-05-12',
+    organizationName: 'Наставники будущего',
+    organization: { name: 'Наставники будущего' },
+  };
+
+  const ecologyProject = {
+    id: 'opp-ecology',
+    title: 'Восстановление городского сада',
+    description: 'Высадка растений и помощь городскому парку',
+    category: 'ecology',
+    location: 'Москва, парк',
+    date: '2026-05-12',
+    organizationName: 'Зелёная инициатива',
+    organization: { name: 'Зелёная инициатива' },
+  };
+
+  const ecologyWeekendProject = {
+    id: 'opp-ecology-weekend',
+    title: 'Субботник у озера',
+    description: 'Экологическая акция на выходных',
+    category: 'ecology',
+    location: 'Москва, городской парк',
+    date: '2026-05-16',
+    organizationName: 'Зелёная инициатива',
+    organization: { name: 'Зелёная инициатива' },
   };
 
   const elderlyProject = {
@@ -188,6 +236,128 @@ describe('AssistantService', () => {
     expect(JSON.stringify(result.opportunities)).not.toContain('animals');
   });
 
+  it('returns children and education context for schoolchildren queries without clarification', async () => {
+    prisma.opportunity.findMany.mockResolvedValue([childProject, educationProject, moscowAnimal, ecologyProject]);
+    ml.embedTexts.mockResolvedValue(null);
+    ml.ragChat.mockResolvedValue({
+      answer: 'Подойдут проекты для школьников и наставничества.',
+      method: 'rag',
+      referenced_opportunity_ids: ['opp-education', 'opp-child'],
+      context_count: 2,
+    });
+
+    const result = await service.chat('user-1', 'помочь школьникам');
+
+    const where = JSON.stringify(prisma.opportunity.findMany.mock.calls[0][0].where);
+    expect(where).toContain('children');
+    expect(where).toContain('education');
+    expect(ml.ragChat).toHaveBeenCalled();
+    expect(result.method).toBe('rag');
+    expect(result.answer).not.toContain('Уточните');
+    expect(result.referencedOpportunityIds).toEqual(['opp-education', 'opp-child']);
+    expect(result.opportunities.map((opp) => opp.category)).toEqual(['Образование', 'Дети']);
+    expect(JSON.stringify(ml.ragChat.mock.calls[0][0].context_items)).not.toContain('Животные');
+    expect(JSON.stringify(ml.ragChat.mock.calls[0][0].context_items)).not.toContain('Экология');
+  });
+
+  it('keeps the previous children topic when the user clarifies the city', async () => {
+    prisma.opportunity.findMany.mockResolvedValue([spbChildProject, ecologyProject, childProject]);
+    ml.embedTexts.mockResolvedValue(null);
+    ml.ragChat.mockResolvedValue({
+      answer: 'В Санкт-Петербурге подойдут детские проекты.',
+      method: 'rag',
+      referenced_opportunity_ids: ['opp-spb-child'],
+      context_count: 1,
+    });
+
+    const result = await service.chat('user-1', 'проекты в Санкт-Петербурге', [
+      { role: 'user', content: 'помочь детям' },
+      { role: 'assistant', content: 'В каком городе вы хотите искать проекты?' },
+    ]);
+
+    const where = JSON.stringify(prisma.opportunity.findMany.mock.calls[0][0].where);
+    expect(where).toContain('children');
+    expect(where).toContain('education');
+    expect(where).toContain('Санкт-Петербург');
+    expect(result.referencedOpportunityIds).toEqual(['opp-spb-child']);
+    expect(result.opportunities[0]).toEqual(expect.objectContaining({
+      category: 'Дети',
+      location: expect.stringContaining('Санкт-Петербург'),
+    }));
+    expect(JSON.stringify(ml.ragChat.mock.calls[0][0].context_items)).not.toContain('Экология');
+  });
+
+  it('prefers the current client conversation history over stale Redis history', async () => {
+    const redis = {
+      isEnabled: true,
+      get: jest.fn().mockResolvedValue(JSON.stringify([{ role: 'user', content: 'экология' }])),
+      setex: jest.fn().mockResolvedValue(undefined),
+    };
+    const serviceWithRedis = new AssistantService(redis as never, prisma as never, ml as never);
+
+    prisma.opportunity.findMany.mockResolvedValue([spbChildProject, ecologyProject]);
+    ml.embedTexts.mockResolvedValue(null);
+    ml.ragChat.mockResolvedValue({
+      answer: 'В Санкт-Петербурге подойдут детские проекты.',
+      method: 'rag',
+      referenced_opportunity_ids: ['opp-spb-child'],
+      context_count: 1,
+    });
+
+    const result = await serviceWithRedis.chat('user-1', 'проекты в Санкт-Петербурге', [
+      { role: 'user', content: 'помочь детям' },
+      { role: 'assistant', content: 'В каком городе вы хотите искать проекты?' },
+    ]);
+
+    const where = JSON.stringify(prisma.opportunity.findMany.mock.calls[0][0].where);
+    expect(where).toContain('children');
+    expect(where).not.toContain('ecology');
+    expect(result.referencedOpportunityIds).toEqual(['opp-spb-child']);
+  });
+
+  it('keeps the previous ecology topic when the user asks for weekend options', async () => {
+    prisma.opportunity.findMany.mockResolvedValue([ecologyWeekendProject, educationProject]);
+    ml.embedTexts.mockResolvedValue(null);
+    ml.ragChat.mockResolvedValue({
+      answer: 'На выходных подойдёт экологический субботник.',
+      method: 'rag',
+      referenced_opportunity_ids: ['opp-ecology-weekend'],
+      context_count: 1,
+    });
+
+    const result = await service.chat('user-1', 'Найти на выходных', [
+      { role: 'user', content: 'экология' },
+      { role: 'assistant', content: 'Нашёл экологические проекты.' },
+    ]);
+
+    const where = JSON.stringify(prisma.opportunity.findMany.mock.calls[0][0].where);
+    expect(where).toContain('ecology');
+    expect(result.referencedOpportunityIds).toEqual(['opp-ecology-weekend']);
+    expect(result.opportunities[0].category).toBe('Экология');
+    expect(JSON.stringify(ml.ragChat.mock.calls[0][0].context_items)).not.toContain('Образование');
+  });
+
+  it('does not reuse the previous topic when the new message has an explicit category', async () => {
+    prisma.opportunity.findMany.mockResolvedValue([ecologyProject]);
+    ml.embedTexts.mockResolvedValue(null);
+    ml.ragChat.mockResolvedValue({
+      answer: 'Подойдут экологические проекты.',
+      method: 'rag',
+      referenced_opportunity_ids: ['opp-ecology'],
+      context_count: 1,
+    });
+
+    const result = await service.chat('user-1', 'экология', [
+      { role: 'user', content: 'помочь детям' },
+      { role: 'assistant', content: 'Нашёл детские проекты.' },
+    ]);
+
+    const where = JSON.stringify(prisma.opportunity.findMany.mock.calls[0][0].where);
+    expect(where).toContain('ecology');
+    expect(where).not.toContain('children');
+    expect(result.referencedOpportunityIds).toEqual(['opp-ecology']);
+  });
+
   it('asks for clarification on weak queries without returning random cards', async () => {
     const result = await service.chat('user-1', 'что то');
 
@@ -262,6 +432,115 @@ describe('opportunityMatchesAssistantIntent', () => {
   });
 });
 
+describe('mergeAssistantQueryIntentWithHistory', () => {
+  it.each([
+    [
+      'помочь детям',
+      'Санкт-Петербург',
+      ['children'],
+      'Санкт-Петербург',
+      null,
+    ],
+    [
+      'проекты в Санкт-Петербурге',
+      'экология',
+      ['ecology'],
+      'Санкт-Петербург',
+      null,
+    ],
+    [
+      'проекты в Санкт-Петербурге',
+      'Найти на выходных',
+      [],
+      'Санкт-Петербург',
+      'weekend',
+    ],
+    [
+      'экология',
+      'на выходных',
+      ['ecology'],
+      null,
+      'weekend',
+    ],
+    [
+      'помочь животным',
+      'Москва',
+      ['animals'],
+      'Москва',
+      null,
+    ],
+  ])('merges previous topic "%s" with clarification "%s"', (previous, message, expectedCategories, expectedCity, expectedFormat) => {
+    const intent = extractAssistantQueryIntent(message);
+    const merged = mergeAssistantQueryIntentWithHistory(message, intent, [
+      { role: 'user', content: previous },
+    ]);
+
+    expect(merged.mergedFromHistory).toBe(true);
+    expectedCategories.forEach((category) => {
+      expect(merged.intent.requestedCategories).toContain(category);
+    });
+    expect(merged.intent.requestedCity).toBe(expectedCity);
+    expect(merged.intent.requestedFormat).toBe(expectedFormat);
+    expect(merged.intent.isWeakQuery).toBe(false);
+  });
+
+  it('keeps city through a topic change and a later format clarification', () => {
+    const intent = extractAssistantQueryIntent('Найти на выходных');
+    const merged = mergeAssistantQueryIntentWithHistory('Найти на выходных', intent, [
+      { role: 'user', content: 'проекты в Санкт-Петербурге' },
+      { role: 'assistant', content: 'Нашёл проекты в Санкт-Петербурге.' },
+      { role: 'user', content: 'экология' },
+    ]);
+
+    expect(merged.mergedFromHistory).toBe(true);
+    expect(merged.intent.requestedCategories).toContain('ecology');
+    expect(merged.intent.requestedCity).toBe('Санкт-Петербург');
+    expect(merged.intent.requestedFormat).toBe('weekend');
+    expect(merged.message).toContain('Санкт-Петербург');
+    expect(merged.message).not.toContain('Москва');
+  });
+
+  it('switches city slots without falling back to the old city', () => {
+    const intent = extractAssistantQueryIntent('Санкт-Петербург');
+    const merged = mergeAssistantQueryIntentWithHistory('Санкт-Петербург', intent, [
+      { role: 'user', content: 'спорт' },
+      { role: 'user', content: 'Казань' },
+      { role: 'user', content: 'Найти на выходных' },
+    ]);
+
+    expect(merged.mergedFromHistory).toBe(true);
+    expect(merged.intent.requestedCategories).toContain('sport');
+    expect(merged.intent.requestedCity).toBe('Санкт-Петербург');
+    expect(merged.message).not.toContain('Казань');
+  });
+
+  it.each([
+    ['спорт в Санкт-Петербурге', 'Екатеринбург', 'Екатеринбург', 'Санкт-Петербург'],
+    ['спорт в Москве', 'Новосибирск', 'Новосибирск', 'Москва'],
+  ])('replaces previous city for "%s" -> "%s"', (previous, message, expectedCity, staleCity) => {
+    const intent = extractAssistantQueryIntent(message);
+    const merged = mergeAssistantQueryIntentWithHistory(message, intent, [
+      { role: 'user', content: previous },
+    ]);
+
+    expect(merged.mergedFromHistory).toBe(true);
+    expect(merged.intent.requestedCategories).toContain('sport');
+    expect(merged.intent.requestedCity).toBe(expectedCity);
+    expect(merged.message).not.toContain(staleCity);
+  });
+
+  it('keeps a new explicit topic instead of merging the previous one', () => {
+    const intent = extractAssistantQueryIntent('экология');
+    const merged = mergeAssistantQueryIntentWithHistory('экология', intent, [
+      { role: 'user', content: 'помочь детям' },
+    ]);
+
+    expect(merged.mergedFromHistory).toBe(false);
+    expect(merged.intent.requestedCategories).toContain('ecology');
+    expect(merged.intent.requestedCategories).not.toContain('children');
+  });
+});
+
 describe('extractAssistantQueryIntent', () => {
   it.each([
     ['Хочу помочь животным в Москве', { requestedCity: 'Москва', category: 'animals', requestedFormat: null, isWeakQuery: false }],
@@ -282,5 +561,20 @@ describe('extractAssistantQueryIntent', () => {
     } else {
       expect(intent.requestedCategories).toEqual([]);
     }
+  });
+
+  it.each([
+    ['помочь школьникам', ['children', 'education']],
+    ['хочу помогать школьникам', ['children', 'education']],
+    ['помочь ученикам с уроками', ['children', 'education']],
+    ['наставничество для подростков', ['children', 'education']],
+    ['помочь детям', ['children']],
+  ])('understands school and mentoring query "%s"', (message, expectedCategories) => {
+    const intent = extractAssistantQueryIntent(message);
+
+    expect(intent.isWeakQuery).toBe(false);
+    expectedCategories.forEach((category) => {
+      expect(intent.requestedCategories).toContain(category);
+    });
   });
 });

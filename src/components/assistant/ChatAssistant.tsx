@@ -35,6 +35,20 @@ interface AssistantResponse {
   followUpSuggestions?: string[];
 }
 
+type QuickAction =
+  | { type: 'send_query'; label: string; message: string }
+  | { type: 'ask_city'; label: string }
+  | { type: 'show_topics'; label: string };
+
+type PendingClarification = 'city' | null;
+
+interface AssistantConversationContext {
+  lastMeaningfulQuery: string | null;
+  lastTopicQuery: string | null;
+  lastCity: string | null;
+  pendingClarification: PendingClarification;
+}
+
 /* ─── Constants ─────────────────────────────── */
 
 const STORAGE_PREFIX = 'chat_history_';
@@ -42,6 +56,25 @@ const SIZE_STORAGE_KEY = 'volunex_assistant_expanded';
 const MAX_MESSAGES = 20;
 const PULSE_DELAY_MS = 20_000;
 const ASSISTANT_DISCOVERY_ROUTES = ['/', '/opportunities', '/search', '/map', '/recommendations'];
+const CITY_SUGGESTIONS = ['Москва', 'Санкт-Петербург', 'Казань', 'Екатеринбург', 'Новосибирск'];
+const TOPIC_SUGGESTIONS = ['Животные', 'Экология', 'Помощь детям', 'Пожилые', 'Онлайн', 'Здоровье', 'Культура', 'Спорт'];
+const SEND_QUERY_BY_LABEL: Record<string, string> = {
+  'найти на выходных': 'на выходных',
+  'найти возможности': 'показать темы волонтёрства',
+  'помощь детям': 'помочь детям',
+  животные: 'помочь животным',
+  экология: 'экология',
+  пожилые: 'помочь пожилым',
+  онлайн: 'онлайн-волонтёрство',
+  здоровье: 'помочь в сфере здоровья',
+  культура: 'культура',
+  спорт: 'спорт',
+  москва: 'проекты в Москве',
+  'санкт-петербург': 'проекты в Санкт-Петербурге',
+  казань: 'проекты в Казани',
+  екатеринбург: 'проекты в Екатеринбурге',
+  новосибирск: 'проекты в Новосибирске',
+};
 
 /* ─── Persistence helpers ───────────────────── */
 
@@ -75,6 +108,96 @@ function saveExpandedPreference(value: boolean): void {
   try {
     localStorage.setItem(SIZE_STORAGE_KEY, String(value));
   } catch { /* ignore storage */ }
+}
+
+function normalizeActionLabel(label: string): string {
+  return label.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е').trim();
+}
+
+function quickActionFromLabel(label: string): QuickAction {
+  const normalized = normalizeActionLabel(label);
+  if (normalized === 'уточнить город') return { type: 'ask_city', label };
+  if (normalized === 'показать другие темы' || normalized === 'найти возможности') {
+    return { type: 'show_topics', label };
+  }
+  return {
+    type: 'send_query',
+    label,
+    message: SEND_QUERY_BY_LABEL[normalized] ?? label,
+  };
+}
+
+function hasTopicCue(normalized: string): boolean {
+  return /животн|собак|кош|приют|эколог|субботник|дет|школь|учен|подрост|образован|обучен|урок|настав|пожил|пенсионер|здоров|медицин|донор|культур|музей|спорт|онлайн|удален|дистанцион/i.test(normalized);
+}
+
+function extractCity(text: string): string | null {
+  const normalized = normalizeActionLabel(text);
+  if (/москв/i.test(normalized)) return 'Москва';
+  if (/санкт|петербург|питер|спб/i.test(normalized)) return 'Санкт-Петербург';
+  if (/казан/i.test(normalized)) return 'Казань';
+  if (/екатеринбург/i.test(normalized)) return 'Екатеринбург';
+  if (/новосибирск/i.test(normalized)) return 'Новосибирск';
+  return null;
+}
+
+function extractTopicQuery(text: string): string | null {
+  const normalized = normalizeActionLabel(text);
+  if (/животн|собак|кош|приют/i.test(normalized)) return 'помочь животным';
+  if (/эколог|субботник|раздельн|природ/i.test(normalized)) return 'экология';
+  if (/дет|школь|учен|подрост|образован|обучен|урок|настав/i.test(normalized)) return 'помочь детям';
+  if (/пожил|пенсионер/i.test(normalized)) return 'помочь пожилым';
+  if (/здоров|медицин|донор/i.test(normalized)) return 'помочь в сфере здоровья';
+  if (/культур|музей|театр|фестиваль/i.test(normalized)) return 'культура';
+  if (/спорт|забег|турнир|трениров/i.test(normalized)) return 'спорт';
+  if (/онлайн|удален|дистанцион/i.test(normalized)) return 'онлайн-волонтёрство';
+  return null;
+}
+
+function isCityClarification(text: string): boolean {
+  const normalized = normalizeActionLabel(text);
+  return /(москв|санкт|петербург|питер|спб|казан|екатеринбург|новосибирск)/i.test(normalized) && !hasTopicCue(normalized);
+}
+
+function isFormatClarification(text: string): boolean {
+  const normalized = normalizeActionLabel(text);
+  return /(выходн|вечер|онлайн|удален|дистанцион|без опыта|нович)/i.test(normalized) && !hasTopicCue(normalized);
+}
+
+function isContextualFormatClarification(text: string): boolean {
+  const normalized = normalizeActionLabel(text);
+  return /(выходн|вечер|без опыта|нович)/i.test(normalized) && !hasTopicCue(normalized);
+}
+
+function buildContextualRequest(text: string, context: AssistantConversationContext): string {
+  const topic = extractTopicQuery(text);
+  const city = extractCity(text);
+  const rememberedTopic = context.lastTopicQuery ?? context.lastMeaningfulQuery;
+  const rememberedCity = context.lastCity;
+
+  if (topic && !city && rememberedCity) {
+    return `${topic} ${rememberedCity}`.trim();
+  }
+  if (city && !topic && rememberedTopic) {
+    return `${rememberedTopic} ${city}`.trim();
+  }
+  if (context.pendingClarification === 'city' && city && rememberedTopic) {
+    return `${rememberedTopic} ${city}`.trim();
+  }
+  if (isContextualFormatClarification(text) && (rememberedTopic || rememberedCity)) {
+    return [rememberedTopic, rememberedCity, text].filter(Boolean).join(' ');
+  }
+  return text;
+}
+
+function hasAssistantContext(context: AssistantConversationContext): boolean {
+  return !!context.lastTopicQuery || !!context.lastCity || !!context.lastMeaningfulQuery;
+}
+
+function shouldRememberMeaningfulQuery(requestText: string, response: AssistantResponse): boolean {
+  if ((response.opportunities?.length ?? 0) === 0) return false;
+  if (isCityClarification(requestText) || isFormatClarification(requestText)) return false;
+  return true;
 }
 
 /* ─── API call ──────────────────────────────── */
@@ -174,7 +297,7 @@ const MessageBubble: React.FC<{
 
 const FollowUpSuggestions: React.FC<{
   suggestions: string[];
-  onSelect: (s: string) => void;
+  onSelect: (action: QuickAction) => void;
 }> = ({ suggestions, onSelect }) => {
   if (!suggestions.length) return null;
   return (
@@ -182,7 +305,7 @@ const FollowUpSuggestions: React.FC<{
       {suggestions.map((s) => (
         <button
           key={s}
-          onClick={() => onSelect(s)}
+          onClick={() => onSelect(quickActionFromLabel(s))}
           className="flex-shrink-0 px-3 py-1.5 text-xs font-medium rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors whitespace-nowrap"
         >
           {s}
@@ -197,12 +320,6 @@ const FollowUpSuggestions: React.FC<{
 const ChatIcon: React.FC<{ className?: string }> = ({ className }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-  </svg>
-);
-
-const MinimizeIcon: React.FC = () => (
-  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-    <path d="M5 12h14" />
   </svg>
 );
 
@@ -232,6 +349,12 @@ export const ChatAssistant: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [lastSuggestions, setLastSuggestions] = useState<string[]>([]);
   const [isExpanded, setIsExpanded] = useState(loadExpandedPreference);
+  const [assistantContext, setAssistantContext] = useState<AssistantConversationContext>({
+    lastMeaningfulQuery: null,
+    lastTopicQuery: null,
+    lastCity: null,
+    pendingClarification: null,
+  });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -308,7 +431,7 @@ export const ChatAssistant: React.FC = () => {
   }, [shouldShowAssistant, isOpen]);
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, options?: { displayText?: string; requestText?: string }) => {
       const trimmed = text.trim();
       if (!trimmed || isLoading) return;
       if (trimmed.length < 2) {
@@ -321,14 +444,31 @@ export const ChatAssistant: React.FC = () => {
         return;
       }
 
-      const userMsg: ChatMessage = { role: 'user', content: trimmed };
+      const displayText = options?.displayText?.trim() || trimmed;
+      if (isContextualFormatClarification(trimmed) && !hasAssistantContext(assistantContext)) {
+        const userMsg: ChatMessage = { role: 'user', content: displayText };
+        const assistantMsg: ChatMessage = {
+          role: 'assistant',
+          content: 'Сначала выберите тему или город, а потом я найду варианты на выходных.',
+          followUpSuggestions: TOPIC_SUGGESTIONS,
+          method: 'rule_based_fallback',
+        };
+        setMessages((prev) => [...prev, userMsg, assistantMsg]);
+        setInput('');
+        setLastSuggestions(TOPIC_SUGGESTIONS);
+        textareaRef.current?.focus();
+        return;
+      }
+
+      const requestText = (options?.requestText ?? buildContextualRequest(trimmed, assistantContext)).trim();
+      const userMsg: ChatMessage = { role: 'user', content: displayText };
       setMessages((prev) => [...prev, userMsg]);
       setInput('');
       setIsLoading(true);
       setLastSuggestions([]);
 
       try {
-        const response = await sendToAssistant(trimmed, [...messages, userMsg]);
+        const response = await sendToAssistant(requestText, [...messages, userMsg]);
         const assistantMsg: ChatMessage = {
           role: 'assistant',
           content: response.answer ?? response.reply ?? '',
@@ -338,6 +478,14 @@ export const ChatAssistant: React.FC = () => {
         };
         setMessages((prev) => [...prev, assistantMsg]);
         setLastSuggestions(response.followUpSuggestions ?? []);
+        setAssistantContext((prev) => ({
+          lastMeaningfulQuery: shouldRememberMeaningfulQuery(requestText, response)
+            ? requestText
+            : prev.lastMeaningfulQuery,
+          lastTopicQuery: extractTopicQuery(requestText) ?? prev.lastTopicQuery,
+          lastCity: extractCity(requestText) ?? prev.lastCity,
+          pendingClarification: null,
+        }));
       } catch {
         const errorMsg: ChatMessage = {
           role: 'assistant',
@@ -349,7 +497,44 @@ export const ChatAssistant: React.FC = () => {
         textareaRef.current?.focus();
       }
     },
-    [isLoading, messages],
+    [assistantContext, isLoading, messages],
+  );
+
+  const handleQuickAction = useCallback(
+    (action: QuickAction) => {
+      if (action.type === 'send_query') {
+        void sendMessage(action.message, { displayText: action.label });
+        return;
+      }
+
+      if (action.type === 'ask_city') {
+        setAssistantContext((prev) => ({ ...prev, pendingClarification: 'city' }));
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: 'В каком городе вы хотите искать проекты? Например: Москва, Санкт-Петербург, Казань.',
+            followUpSuggestions: CITY_SUGGESTIONS,
+          },
+        ]);
+        setLastSuggestions(CITY_SUGGESTIONS);
+        textareaRef.current?.focus();
+        return;
+      }
+
+      setAssistantContext((prev) => ({ ...prev, pendingClarification: null }));
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: 'Выберите тему, которая вам ближе:',
+          followUpSuggestions: TOPIC_SUGGESTIONS,
+        },
+      ]);
+      setLastSuggestions(TOPIC_SUGGESTIONS);
+      textareaRef.current?.focus();
+    },
+    [sendMessage],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -412,13 +597,6 @@ export const ChatAssistant: React.FC = () => {
                 <button
                   onClick={() => setIsOpen(false)}
                   className="p-1 rounded hover:bg-white/20 transition-colors"
-                  aria-label="Свернуть"
-                >
-                  <MinimizeIcon />
-                </button>
-                <button
-                  onClick={() => setIsOpen(false)}
-                  className="p-1 rounded hover:bg-white/20 transition-colors"
                   aria-label="Закрыть"
                 >
                   <CloseIcon />
@@ -444,7 +622,7 @@ export const ChatAssistant: React.FC = () => {
                         'Экология',
                         'Как подать заявку?',
                       ]}
-                      onSelect={sendMessage}
+                      onSelect={handleQuickAction}
                     />
                   </div>
                 </div>
@@ -468,7 +646,7 @@ export const ChatAssistant: React.FC = () => {
               <div className="px-4 py-2 border-t border-stone-100 bg-white flex-shrink-0">
                 <FollowUpSuggestions
                   suggestions={lastSuggestions}
-                  onSelect={sendMessage}
+                  onSelect={handleQuickAction}
                 />
               </div>
             )}

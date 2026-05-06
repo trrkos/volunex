@@ -12,6 +12,7 @@ import {
   formatSearchTerms,
   hasStructuredIntent,
   intentSearchTerms,
+  mergeAssistantQueryIntentWithHistory,
   opportunityHasExactRequestedCategory,
   opportunityMatchesAssistantIntent,
   scoreOpportunityForIntent,
@@ -111,21 +112,28 @@ export class AssistantService {
   ): Promise<AssistantResponse> {
     const startedAt = Date.now();
     const normalizedMessage = this.validateMessage(message);
-    const intent = extractAssistantQueryIntent(normalizedMessage);
     const history = await this.getHistory(userId, clientHistory);
-    const contextItems = await this.retrieveContextItems(normalizedMessage, intent);
+    const baseIntent = extractAssistantQueryIntent(normalizedMessage);
+    const merged = mergeAssistantQueryIntentWithHistory(
+      normalizedMessage,
+      baseIntent,
+      this.historyBeforeCurrentMessage(history, normalizedMessage),
+    );
+    const intent = merged.intent;
+    const effectiveMessage = merged.message;
+    const contextItems = await this.retrieveContextItems(effectiveMessage, intent);
 
     const mlResult =
       contextItems.length > 0
         ? await this.ml.ragChat({
-            message: normalizedMessage,
+            message: effectiveMessage,
             context_items: contextItems.map((item) => this.toModelContextItem(item)),
             conversation_history: history,
           })
         : null;
 
     const result = this.toAssistantResponse(
-      mlResult ?? this.localFallback(normalizedMessage, contextItems, intent),
+      mlResult ?? this.localFallback(effectiveMessage, contextItems, intent),
       contextItems,
       intent,
     );
@@ -420,8 +428,13 @@ export class AssistantService {
     const andFilters = this.structuredPrismaFilters(intent);
     const orFilters = structured ? [] : this.textPrismaFilters(message, terms);
 
-    const rows = exactCategoryFilters.length > 0
-      ? await this.findTextFallbackRows(exactCategoryFilters, [], limit)
+    const exactRows = exactCategoryFilters.length > 0
+      ? await this.findTextFallbackRows(exactCategoryFilters, this.textPrismaFilters(message, terms), limit)
+      : [];
+    const rows = exactRows.length > 0
+      ? exactRows
+      : exactCategoryFilters.length > 0
+        ? await this.findTextFallbackRows(exactCategoryFilters, [], limit)
       : [];
     const fallbackRows = rows.length > 0
       ? rows
@@ -466,7 +479,7 @@ export class AssistantService {
         ...(orFilters.length > 0 ? { OR: orFilters } : {}),
       },
       orderBy: [{ date: 'asc' }, { id: 'asc' }],
-      take: Math.max(limit * 4, 32),
+      take: Math.max(limit * 12, 120),
       select: {
         id: true,
         title: true,
@@ -652,8 +665,13 @@ export class AssistantService {
     userId: string,
     clientHistory?: ChatMessage[],
   ): Promise<ChatMessage[]> {
+    const cleanedClientHistory = this.cleanHistory(clientHistory);
+    if (cleanedClientHistory.length > 0) {
+      return cleanedClientHistory;
+    }
+
     if (!this.redis.isEnabled) {
-      return this.cleanHistory(clientHistory);
+      return [];
     }
 
     try {
@@ -695,6 +713,17 @@ export class AssistantService {
         content: message.content.trim().slice(0, 1000),
       }))
       .slice(-MAX_HISTORY);
+  }
+
+  private historyBeforeCurrentMessage(history: ChatMessage[], currentMessage: string): ChatMessage[] {
+    const normalizedCurrent = currentMessage.trim();
+    for (let index = history.length - 1; index >= 0; index -= 1) {
+      const item = history[index];
+      if (item.role === 'user' && item.content.trim() === normalizedCurrent) {
+        return history.slice(0, index);
+      }
+    }
+    return history;
   }
 
   private toVectorLiteral(embedding: number[]): string {

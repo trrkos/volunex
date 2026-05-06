@@ -9,6 +9,23 @@ export interface AssistantQueryIntent {
   isWeakQuery: boolean;
 }
 
+export interface AssistantIntentHistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AssistantIntentMergeResult {
+  message: string;
+  intent: AssistantQueryIntent;
+  mergedFromHistory: boolean;
+}
+
+interface AssistantConversationIntentState {
+  requestedCity: string | null;
+  requestedCategories: string[];
+  requestedFormat: AssistantQueryFormat | null;
+}
+
 export interface IntentOpportunityLike {
   title: string;
   description: string;
@@ -72,11 +89,29 @@ const CATEGORY_SYNONYMS: Record<string, string[]> = {
   children: [
     'дети',
     'детям',
+    'ребенку',
+    'ребенка',
     'ребенок',
+    'ребята',
     'школьники',
+    'школьникам',
+    'школьников',
+    'школьный',
+    'школьная',
+    'школьное',
+    'школьные',
+    'ученики',
+    'ученикам',
+    'учеников',
     'подростки',
+    'подросткам',
+    'подростков',
     'наставничество',
     'кружок',
+    'кружки',
+    'детский',
+    'детская',
+    'детское',
     'уроки',
     'образование детям',
   ],
@@ -111,11 +146,27 @@ const CATEGORY_SYNONYMS: Record<string, string[]> = {
   education: [
     'обучение',
     'образование',
+    'учеба',
+    'учебе',
+    'учебой',
+    'учебу',
+    'учебный',
     'наставник',
+    'наставничество',
     'ментор',
+    'менторство',
     'уроки',
+    'уроками',
+    'домашние задания',
+    'домашка',
+    'дз',
+    'репетиторство',
+    'репетитор',
     'математика',
     'английский',
+    'школьникам',
+    'ученикам',
+    'подросткам',
     'лекция',
   ],
   culture: [
@@ -224,6 +275,36 @@ export function extractAssistantQueryIntent(message: string): AssistantQueryInte
   };
 }
 
+export function mergeAssistantQueryIntentWithHistory(
+  message: string,
+  intent: AssistantQueryIntent,
+  history: AssistantIntentHistoryMessage[] = [],
+): AssistantIntentMergeResult {
+  const previous = buildConversationIntentState(history);
+  if (!previous || !shouldMergeWithConversationState(message, intent, previous)) {
+    return { message, intent, mergedFromHistory: false };
+  }
+
+  const currentHasTopic = hasExplicitTopicCategory(intent);
+  const requestedCategories = currentHasTopic
+    ? intent.requestedCategories
+    : previous.requestedCategories;
+  const requestedCity = intent.requestedCity ?? previous.requestedCity;
+  const requestedFormat = intent.requestedFormat ?? (currentHasTopic ? null : previous.requestedFormat);
+  const mergedIntent: AssistantQueryIntent = {
+    requestedCity,
+    requestedCategories,
+    requestedFormat,
+    isWeakQuery: false,
+  };
+
+  return {
+    message: buildMergedIntentMessage(message, mergedIntent),
+    intent: mergedIntent,
+    mergedFromHistory: true,
+  };
+}
+
 export function hasStructuredIntent(intent: AssistantQueryIntent): boolean {
   return !!intent.requestedCity || intent.requestedCategories.length > 0 || !!intent.requestedFormat;
 }
@@ -319,6 +400,106 @@ function extractRequestedCity(normalized: string): string | null {
   return null;
 }
 
+function buildConversationIntentState(history: AssistantIntentHistoryMessage[]): AssistantConversationIntentState | null {
+  const state: AssistantConversationIntentState = {
+    requestedCity: null,
+    requestedCategories: [],
+    requestedFormat: null,
+  };
+
+  for (const item of history) {
+    if (item.role !== 'user') continue;
+
+    const content = item.content.trim();
+    if (!content) continue;
+
+    const intent = extractAssistantQueryIntent(content);
+    if (intent.requestedCity) {
+      state.requestedCity = intent.requestedCity;
+    }
+    if (hasExplicitTopicCategory(intent)) {
+      state.requestedCategories = intent.requestedCategories;
+    }
+    if (intent.requestedFormat) {
+      state.requestedFormat = intent.requestedFormat;
+    }
+  }
+
+  if (!state.requestedCity && state.requestedCategories.length === 0 && !state.requestedFormat) {
+    return null;
+  }
+
+  return state;
+}
+
+function shouldMergeWithConversationState(
+  message: string,
+  intent: AssistantQueryIntent,
+  previous: AssistantConversationIntentState,
+): boolean {
+  const currentHasTopic = hasExplicitTopicCategory(intent);
+
+  if (currentHasTopic && !intent.requestedCity && !!previous.requestedCity) {
+    return true;
+  }
+
+  if (intent.requestedCity && previous.requestedCategories.length > 0 && !currentHasTopic) {
+    return !hasNonSlotMeaningfulTerms(message, intent);
+  }
+
+  if (intent.requestedFormat && !currentHasTopic && (previous.requestedCategories.length > 0 || !!previous.requestedCity)) {
+    return !hasNonSlotMeaningfulTerms(message, intent);
+  }
+
+  return false;
+}
+
+function hasExplicitTopicCategory(intent: AssistantQueryIntent): boolean {
+  return intent.requestedCategories.some((category) => {
+    if (category === 'online' && intent.requestedFormat === 'online') return false;
+    return true;
+  });
+}
+
+function hasNonSlotMeaningfulTerms(message: string, intent: AssistantQueryIntent): boolean {
+  const slotTerms = new Set<string>();
+
+  if (intent.requestedCity) {
+    cityStemTerms(normalizeIntentText(intent.requestedCity)).forEach((term) => slotTerms.add(term));
+  }
+
+  if (intent.requestedFormat) {
+    formatSearchTerms(intent.requestedFormat)
+      .flatMap(tokenizeIntentText)
+      .forEach((term) => slotTerms.add(term));
+  }
+
+  return tokenizeIntentText(message)
+    .filter((term) => term.length > 2)
+    .filter((term) => !GENERIC_QUERY_TERMS.has(term))
+    .some((term) => !Array.from(slotTerms).some((slot) => term === slot || term.includes(slot) || slot.includes(term)));
+}
+
+function buildMergedIntentMessage(originalMessage: string, intent: AssistantQueryIntent): string {
+  const parts = [
+    intent.requestedCategories.length > 0 ? formatIntentCategoryList(intent.requestedCategories) : null,
+    intent.requestedCity ? `в ${intent.requestedCity}` : null,
+    formatIntentPhrase(intent.requestedFormat),
+  ].filter((part): part is string => !!part);
+
+  return parts.length > 0 ? parts.join(' ') : originalMessage;
+}
+
+function formatIntentPhrase(format: AssistantQueryFormat | null): string | null {
+  if (!format) return null;
+  if (format === 'weekend') return 'на выходных';
+  if (format === 'evening') return 'вечером';
+  if (format === 'online') return 'онлайн';
+  if (format === 'offline') return 'очно';
+  if (format === 'no_experience') return 'без опыта';
+  return null;
+}
+
 function extractRequestedCategories(normalized: string): string[] {
   const categories: string[] = [];
   for (const [category, synonyms] of Object.entries(CATEGORY_SYNONYMS)) {
@@ -329,6 +510,7 @@ function extractRequestedCategories(normalized: string): string[] {
 
   if (categories.includes('medicine') && !categories.includes('health')) categories.push('health');
   if (categories.includes('health') && !categories.includes('medicine')) categories.push('medicine');
+  if (categories.includes('children') && !categories.includes('education')) categories.push('education');
 
   return Array.from(new Set(categories));
 }
