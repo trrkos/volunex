@@ -1,41 +1,52 @@
 const CATEGORY_LABELS_RU: Record<string, string> = {
-  ECOLOGY: 'Экология',
-  CHILDREN: 'Дети',
   ANIMALS: 'Животные',
-  HEALTH: 'Здоровье',
-  URBAN: 'Город',
-  SOCIAL: 'Социальная помощь',
-  ELDERLY: 'Пожилые',
-  EDUCATION: 'Образование',
+  CHILDREN: 'Дети',
   CULTURE: 'Культура',
-  SPORT: 'Спорт',
+  ECOLOGY: 'Экология',
+  EDUCATION: 'Образование',
+  ELDERLY: 'Пожилые',
+  EVENT: 'Мероприятия',
+  EVENTS: 'Мероприятия',
+  HEALTH: 'Здоровье',
   IT: 'IT-помощь',
-  MENTORSHIP: 'Наставничество',
-  REMOTE: 'Удалённо',
   LONG_TERM: 'Долгосрочно',
   LONGTERM: 'Долгосрочно',
   'LONG-TERM': 'Долгосрочно',
-  EVENT: 'Событие',
+  MEDICINE: 'Медицина',
+  MENTORSHIP: 'Наставничество',
+  ONLINE: 'Онлайн',
+  REMOTE: 'Онлайн',
+  SOCIAL: 'Социальная помощь',
+  SPORT: 'Спорт',
+  URBAN: 'Город',
 };
 
 const RUSSIAN_CATEGORY_LABELS: Record<string, string> = {
-  экология: 'Экология',
   дети: 'Дети',
   животные: 'Животные',
-  медицина: 'Здоровье',
   здоровье: 'Здоровье',
-  город: 'Город',
-  городское: 'Город',
-  социальное: 'Социальная помощь',
-  'социальная помощь': 'Социальная помощь',
-  пожилые: 'Пожилые',
-  образование: 'Образование',
-  культура: 'Культура',
-  'помощь голодающим': 'Помощь голодающим',
-  спорт: 'Спорт',
   искусство: 'Искусство',
-  наставничество: 'Наставничество',
+  культура: 'Культура',
+  медицина: 'Медицина',
   менторство: 'Наставничество',
+  мероприятия: 'Мероприятия',
+  наставничество: 'Наставничество',
+  образование: 'Образование',
+  онлайн: 'Онлайн',
+  пожилые: 'Пожилые',
+  'помощь голодающим': 'Помощь голодающим',
+  'социальная помощь': 'Социальная помощь',
+  социальное: 'Социальная помощь',
+  спорт: 'Спорт',
+  удаленно: 'Онлайн',
+  удалённо: 'Онлайн',
+  экология: 'Экология',
+};
+
+const humanizeCategory = (value: string): string => {
+  const cleaned = value.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return 'Доброе дело';
+  return cleaned.charAt(0).toLocaleUpperCase('ru-RU') + cleaned.slice(1);
 };
 
 export const getCategoryLabel = (value?: string | null): string => {
@@ -45,6 +56,6 @@ export const getCategoryLabel = (value?: string | null): string => {
   const lower = raw.toLocaleLowerCase('ru-RU');
   if (RUSSIAN_CATEGORY_LABELS[lower]) return RUSSIAN_CATEGORY_LABELS[lower];
 
-  const normalized = raw.replace(/[_\s]+/g, '-').toLocaleUpperCase('en-US');
-  return CATEGORY_LABELS_RU[normalized] ?? raw;
+  const normalized = raw.replace(/[\s_]+/g, '-').toLocaleUpperCase('en-US');
+  return CATEGORY_LABELS_RU[normalized] ?? humanizeCategory(raw);
 };

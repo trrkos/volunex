@@ -21,6 +21,18 @@ class FakeLexiconAnalyzer:
         return f"{sentiment}:{score}:{len(emotions)}:{len(aspects)}"
 
 
+class StrongLexiconAnalyzer(FakeLexiconAnalyzer):
+    def __init__(self, sentiment: str, score: float) -> None:
+        self.sentiment = sentiment
+        self.score = score
+
+    def analyze(self, text: str | None, rating: int | None = None) -> SentimentResult:
+        result = super().analyze(text, rating)
+        result.sentiment = self.sentiment
+        result.score = self.score
+        return result
+
+
 class FakeNeuralAnalyzer:
     def __init__(self, result: dict | None) -> None:
         self.result = result
@@ -70,6 +82,49 @@ def test_hybrid_failure_falls_back_to_lexicon_and_keeps_aspects(monkeypatch):
     assert result.emotions == ["joy"]
 
 
+def test_hybrid_neutral_neural_preserves_strong_lexicon_signal(monkeypatch):
+    monkeypatch.setenv("ENABLE_NEURAL_SENTIMENT", "true")
+    neural = FakeNeuralAnalyzer(
+        {
+            "label": "neutral",
+            "score": 0.82,
+            "raw_label": "neutral",
+            "model": "fake-model",
+        }
+    )
+    analyzer = HybridSentimentAnalyzer(StrongLexiconAnalyzer("negative", 0.22), neural)
+
+    result = analyzer.analyze("bad text", rating=2)
+
+    assert result.sentiment == "negative"
+    assert result.score == 0.22
+    assert result.analysis_method == "hybrid_neural_lexicon"
+    assert result.neural_label == "neutral"
+    assert result.neural_score == 0.82
+    assert result.sentiment_model == "fake-model"
+
+
+def test_hybrid_neutral_neural_preserves_positive_lexicon_signal(monkeypatch):
+    monkeypatch.setenv("ENABLE_NEURAL_SENTIMENT", "true")
+    neural = FakeNeuralAnalyzer(
+        {
+            "label": "neutral",
+            "score": 0.79,
+            "raw_label": "neutral",
+            "model": "fake-model",
+        }
+    )
+    analyzer = HybridSentimentAnalyzer(StrongLexiconAnalyzer("positive", 0.86), neural)
+
+    result = analyzer.analyze("great text", rating=5)
+
+    assert result.sentiment == "positive"
+    assert result.score == 0.86
+    assert result.analysis_method == "hybrid_neural_lexicon"
+    assert result.neural_label == "neutral"
+    assert result.neural_score == 0.79
+
+
 def test_hybrid_env_false_disables_neural_and_preserves_lexicon(monkeypatch):
     monkeypatch.setenv("ENABLE_NEURAL_SENTIMENT", "false")
     neural = FakeNeuralAnalyzer(
@@ -89,6 +144,20 @@ def test_hybrid_env_false_disables_neural_and_preserves_lexicon(monkeypatch):
     assert result.sentiment == "neutral"
     assert result.neural_label is None
     assert result.aspects == {"team": "positive"}
+
+
+def test_negated_negative_phrase_does_not_become_negative(monkeypatch):
+    monkeypatch.setenv("ENABLE_NEURAL_SENTIMENT", "false")
+    analyzer = HybridSentimentAnalyzer()
+
+    result = analyzer.analyze(
+        "Не могу сказать, что всё было плохо, в целом мне понравилось",
+        rating=4,
+    )
+
+    assert result.sentiment != "negative"
+    assert result.analysis_method == "lexicon_only"
+    assert result.neural_label is None
 
 
 def test_sentiment_endpoint_contract_keeps_legacy_fields(monkeypatch):

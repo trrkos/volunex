@@ -295,10 +295,21 @@ export class OpportunitiesService {
       where.organizerId = query.organizerId;
     }
     if (query.q && query.q.trim()) {
-      const q = `%${query.q.trim()}%`;
+      const q = query.q.trim();
+      const terms = Array.from(
+        new Set(
+          q
+            .split(/\s+/)
+            .map((term) => term.trim())
+            .filter((term) => term.length > 2),
+        ),
+      ).slice(0, 10);
       where.OR = [
         { title: { contains: q, mode: 'insensitive' } },
         { description: { contains: q, mode: 'insensitive' } },
+        { location: { contains: q, mode: 'insensitive' } },
+        { category: { contains: q, mode: 'insensitive' } },
+        ...(terms.length > 0 ? [{ tags: { hasSome: terms } }] : []),
       ];
     }
 
@@ -338,7 +349,8 @@ export class OpportunitiesService {
 
   /**
    * Fallback: ILIKE search in PostgreSQL when ML service is unavailable.
-   * Returns results in the same shape as ML search (score = 1.0 for all matches).
+   * Scores are intentionally conservative so broad/weak queries do not look
+   * like exact semantic matches in the UI.
    */
   async ilikeSearch(
     query: string,
@@ -377,10 +389,40 @@ export class OpportunitiesService {
     });
     return rows.map((r) => ({
       opportunityId: r.id,
-      score: 1.0,
+      score: this.fallbackSearchScore(normalized, terms, {
+        title: r.title,
+        description: r.description,
+        category: r.category,
+        tags: r.tags ?? [],
+      }),
       title: r.title,
       algorithm: 'ilike_fallback',
       opportunity: toResponse(r),
     }));
+  }
+
+  private fallbackSearchScore(
+    query: string,
+    terms: string[],
+    opportunity: { title: string; description: string; category: string; tags: string[] },
+  ): number {
+    const normalizedQuery = query.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+    const title = opportunity.title.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+    const description = opportunity.description.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+    const category = opportunity.category.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+    const tags = opportunity.tags.map((tag) => tag.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е'));
+
+    let score = 0.42;
+    if (normalizedQuery.length > 2 && title.includes(normalizedQuery)) score += 0.25;
+    if (normalizedQuery.length > 2 && description.includes(normalizedQuery)) score += 0.12;
+
+    for (const term of terms.slice(0, 6)) {
+      if (title.includes(term)) score += 0.07;
+      if (tags.some((tag) => tag.includes(term))) score += 0.05;
+      if (category.includes(term)) score += 0.04;
+      if (description.includes(term)) score += 0.02;
+    }
+
+    return Number(Math.min(0.92, score).toFixed(4));
   }
 }

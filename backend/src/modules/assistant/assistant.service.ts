@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { RedisService } from '../redis/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MlService } from '../ml/ml.service';
+import { formatCategoryLabel, formatCategoryLabelLower } from '../../common/category-labels';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -73,6 +74,14 @@ const HISTORY_TTL = 86400;
 const RETRIEVAL_LIMIT = 8;
 const EMBEDDING_DIMENSIONS = 768;
 
+const CITY_LOCATIVE: Record<string, string> = {
+  Москва: 'Москве',
+  'Санкт-Петербург': 'Санкт-Петербурге',
+  Казань: 'Казани',
+  Екатеринбург: 'Екатеринбурге',
+  Новосибирск: 'Новосибирске',
+};
+
 @Injectable()
 export class AssistantService {
   private readonly logger = new Logger(AssistantService.name);
@@ -90,17 +99,21 @@ export class AssistantService {
   ): Promise<AssistantResponse> {
     const startedAt = Date.now();
     const normalizedMessage = this.validateMessage(message);
+    const requestedCity = this.extractRequestedCity(normalizedMessage);
     const history = await this.getHistory(userId, clientHistory);
-    const contextItems = await this.retrieveContextItems(normalizedMessage);
+    const contextItems = await this.retrieveContextItems(normalizedMessage, requestedCity);
 
-    const mlResult = await this.ml.ragChat({
-      message: normalizedMessage,
-      context_items: contextItems,
-      conversation_history: history,
-    });
+    const mlResult =
+      contextItems.length > 0
+        ? await this.ml.ragChat({
+            message: normalizedMessage,
+            context_items: contextItems.map((item) => this.toModelContextItem(item)),
+            conversation_history: history,
+          })
+        : null;
 
     const result = this.toAssistantResponse(
-      mlResult ?? this.localFallback(normalizedMessage, contextItems),
+      mlResult ?? this.localFallback(normalizedMessage, contextItems, requestedCity),
       contextItems,
     );
 
@@ -127,14 +140,36 @@ export class AssistantService {
     return normalized;
   }
 
-  private async retrieveContextItems(message: string): Promise<AssistantContextItem[]> {
+  private async retrieveContextItems(
+    message: string,
+    requestedCity: string | null,
+  ): Promise<AssistantContextItem[]> {
+    if (requestedCity) {
+      const exact = await this.textFallbackSearch(message, RETRIEVAL_LIMIT, requestedCity);
+      if (exact.length === 0) return [];
+
+      try {
+        const embeddings = await this.ml.embedTexts([message], 'query');
+        const embedding = embeddings?.[0];
+        if (!embedding) return exact;
+
+        const semantic = await this.semanticSearch(embedding, RETRIEVAL_LIMIT, requestedCity);
+        return this.mergeContextItems(exact, semantic).slice(0, RETRIEVAL_LIMIT);
+      } catch (err) {
+        this.logger.warn(
+          `Assistant city semantic retrieval failed; using city text fallback (${err instanceof Error ? err.name : 'unknown'})`,
+        );
+        return exact;
+      }
+    }
+
     try {
       const embeddings = await this.ml.embedTexts([message], 'query');
       const embedding = embeddings?.[0];
       if (embedding) {
-        const semantic = await this.semanticSearch(embedding, RETRIEVAL_LIMIT);
+        const semantic = await this.semanticSearch(embedding, RETRIEVAL_LIMIT, requestedCity);
         if (semantic.length > 0) {
-          const exact = await this.textFallbackSearch(message, RETRIEVAL_LIMIT);
+          const exact = await this.textFallbackSearch(message, RETRIEVAL_LIMIT, requestedCity);
           return this.mergeContextItems(exact, semantic).slice(0, RETRIEVAL_LIMIT);
         }
       }
@@ -144,7 +179,7 @@ export class AssistantService {
       );
     }
 
-    return this.textFallbackSearch(message, RETRIEVAL_LIMIT);
+    return this.textFallbackSearch(message, RETRIEVAL_LIMIT, requestedCity);
   }
 
   private mergeContextItems(
@@ -164,11 +199,17 @@ export class AssistantService {
   private async semanticSearch(
     embedding: number[],
     limit: number,
+    requestedCity: string | null,
   ): Promise<AssistantContextItem[]> {
     if (embedding.length !== EMBEDDING_DIMENSIONS) {
       this.logger.warn(`Assistant query embedding has unexpected dimensions=${embedding.length}`);
       return [];
     }
+
+    const cityClause = requestedCity ? 'AND o.location ILIKE $3' : '';
+    const params = requestedCity
+      ? [this.toVectorLiteral(embedding), limit, `%${requestedCity}%`]
+      : [this.toVectorLiteral(embedding), limit];
 
     const rows = await this.prisma.$queryRawUnsafe<RawOpportunityRow[]>(
       `
@@ -187,11 +228,11 @@ export class AssistantService {
         AND COALESCE(o.is_archived, false) = false
         AND COALESCE(o.is_closed, false) = false
         AND COALESCE(o.is_draft, false) = false
+        ${cityClause}
       ORDER BY o.embedding <=> $1::vector
       LIMIT $2
       `,
-      this.toVectorLiteral(embedding),
-      limit,
+      ...params,
     );
 
     return rows.map((row) => this.toContextItem(row));
@@ -200,13 +241,20 @@ export class AssistantService {
   private async textFallbackSearch(
     message: string,
     limit: number,
+    requestedCity: string | null,
   ): Promise<AssistantContextItem[]> {
-    const terms = this.searchTerms(message);
+    const allTerms = this.searchTerms(message);
+    const terms = requestedCity ? this.removeCityAndGenericTerms(allTerms, requestedCity) : allTerms;
+    const phraseFilters: Prisma.OpportunityWhereInput[] = requestedCity
+      ? []
+      : [
+          { title: { contains: message, mode: 'insensitive' as const } },
+          { description: { contains: message, mode: 'insensitive' as const } },
+          { category: { contains: message, mode: 'insensitive' as const } },
+          { location: { contains: message, mode: 'insensitive' as const } },
+        ];
     const orFilters: Prisma.OpportunityWhereInput[] = [
-      { title: { contains: message, mode: 'insensitive' as const } },
-      { description: { contains: message, mode: 'insensitive' as const } },
-      { category: { contains: message, mode: 'insensitive' as const } },
-      { location: { contains: message, mode: 'insensitive' as const } },
+      ...phraseFilters,
       ...(terms.length > 0 ? [{ tags: { hasSome: terms } }] : []),
       ...terms.flatMap((term) => [
         { title: { contains: term, mode: 'insensitive' as const } },
@@ -222,7 +270,12 @@ export class AssistantService {
         isArchived: { not: true },
         isClosed: { not: true },
         isDraft: { not: true },
-        OR: orFilters,
+        ...(requestedCity
+          ? { location: { contains: requestedCity, mode: 'insensitive' as const } }
+          : {}),
+        OR: orFilters.length > 0
+          ? orFilters
+          : [{ location: { contains: requestedCity ?? message, mode: 'insensitive' as const } }],
       },
       orderBy: [{ date: 'asc' }, { id: 'asc' }],
       take: Math.max(limit * 4, 32),
@@ -242,7 +295,7 @@ export class AssistantService {
     return (rows as TextOpportunityRow[])
       .map((row) => ({
         row,
-        score: this.textMatchScore(row, terms),
+        score: requestedCity && terms.length === 0 ? 1 : this.textMatchScore(row, terms),
       }))
       .filter((item) => item.score > 0)
       .sort((a, b) => b.score - a.score || a.row.date.localeCompare(b.row.date) || a.row.id.localeCompare(b.row.id))
@@ -308,7 +361,7 @@ export class AssistantService {
       id: item.id,
       title: item.title,
       description: item.description,
-      category: item.category,
+      category: formatCategoryLabel(item.category),
       city: item.city,
       location: item.location,
       date: item.date,
@@ -328,14 +381,24 @@ export class AssistantService {
     };
   }
 
+  private toModelContextItem(item: AssistantContextItem): AssistantContextItem {
+    return {
+      ...item,
+      category: formatCategoryLabel(item.category),
+    };
+  }
+
   private localFallback(
     message: string,
     contextItems: AssistantContextItem[],
+    requestedCity: string | null,
   ): MlAssistantResponse {
     if (contextItems.length === 0) {
-      const answer = this.looksRussian(message)
-        ? 'Я не нашел подходящих возможностей в найденных данных. Попробуйте уточнить город, тему или формат волонтерства.'
-        : 'I did not find suitable opportunities in the retrieved data. Try clarifying the city, topic, or volunteering format.';
+      const answer = requestedCity && this.looksRussian(message)
+        ? `В ${this.cityLocative(requestedCity)} я не нашёл подходящих возможностей по найденным данным. Можно уточнить запрос или посмотреть похожие проекты в других городах.`
+        : this.looksRussian(message)
+          ? 'Я не нашёл подходящих возможностей в найденных данных. Попробуйте уточнить город, тему или формат волонтёрства.'
+          : 'I did not find suitable opportunities in the retrieved data. Try clarifying the city, topic, or volunteering format.';
       return {
         answer,
         method: 'rule_based_fallback',
@@ -351,7 +414,7 @@ export class AssistantService {
       : ['I found a few matching opportunities from the retrieved data:'];
 
     top.forEach((item, index) => {
-      const meta = [item.category, item.city].filter(Boolean).join(', ');
+      const meta = [formatCategoryLabelLower(item.category), item.city].filter(Boolean).join(', ');
       lines.push(`${index + 1}. ${item.title}${meta ? ` - ${meta}` : ''}`);
     });
 
@@ -369,6 +432,35 @@ export class AssistantService {
       return ['Уточнить город', 'Показать другие темы', 'Найти на выходных'];
     }
     return ['Показать похожие', 'Уточнить город', 'Найти на выходных'];
+  }
+
+  private extractRequestedCity(message: string): string | null {
+    const normalized = message
+      .toLocaleLowerCase('ru-RU')
+      .replace(/ё/g, 'е')
+      .replace(/\s+/g, ' ');
+
+    if (/(^|[\s,.;!?])(?:в|по)?\s*москв[аеуы](?=$|[\s,.;!?])/u.test(normalized)) {
+      return 'Москва';
+    }
+    if (/(^|[\s,.;!?])(?:в|по)?\s*казан[ьи](?=$|[\s,.;!?])/u.test(normalized)) {
+      return 'Казань';
+    }
+    if (/(^|[\s,.;!?])(?:в|по)?\s*(?:санкт[-\s]?петербург(?:е)?|питер(?:е)?|спб)(?=$|[\s,.;!?])/u.test(normalized)) {
+      return 'Санкт-Петербург';
+    }
+    if (/(^|[\s,.;!?])(?:в|по)?\s*екатеринбург(?:е)?(?=$|[\s,.;!?])/u.test(normalized)) {
+      return 'Екатеринбург';
+    }
+    if (/(^|[\s,.;!?])(?:в|по)?\s*новосибирск(?:е)?(?=$|[\s,.;!?])/u.test(normalized)) {
+      return 'Новосибирск';
+    }
+
+    return null;
+  }
+
+  private cityLocative(city: string): string {
+    return CITY_LOCATIVE[city] ?? city;
   }
 
   private async getHistory(
@@ -446,6 +538,37 @@ export class AssistantService {
     if (/петербург|спб/.test(normalized)) additions.push('петербург', 'санкт-петербург');
 
     return Array.from(new Set([...terms, ...additions])).slice(0, 30);
+  }
+
+  private removeCityAndGenericTerms(terms: string[], requestedCity: string): string[] {
+    const cityStems: Record<string, string[]> = {
+      Москва: ['москв', 'моск'],
+      Казань: ['казан'],
+      'Санкт-Петербург': ['санкт', 'петербург', 'питер', 'спб'],
+      Екатеринбург: ['екатеринбург'],
+      Новосибирск: ['новосибирск'],
+    };
+    const genericTerms = new Set([
+      'хочу',
+      'помочь',
+      'помогать',
+      'проект',
+      'проекты',
+      'проектов',
+      'возможность',
+      'возможности',
+      'волонтер',
+      'волонтёр',
+      'волонтерство',
+      'волонтёрство',
+    ]);
+    const stems = cityStems[requestedCity] ?? [];
+
+    return terms.filter((term) => {
+      const normalized = term.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+      if (genericTerms.has(normalized)) return false;
+      return !stems.some((stem) => normalized.includes(stem));
+    });
   }
 
   private toVectorLiteral(embedding: number[]): string {

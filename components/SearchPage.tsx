@@ -53,6 +53,25 @@ const SearchResultImage: React.FC<{ src?: string | null; title: string }> = ({ s
   );
 };
 
+const isWeakSearchQuery = (value: string): boolean => {
+  const normalized = value
+    .toLocaleLowerCase('ru-RU')
+    .replace(/ё/g, 'е')
+    .replace(/[^\p{L}\p{N}\s-]+/gu, ' ')
+    .trim();
+
+  if (!normalized) return false;
+  if (/^(что\s*то|что-нибудь|что нибудь|не знаю|любой проект|любой|что посоветуешь)$/.test(normalized)) {
+    return true;
+  }
+
+  const meaningfulTerms = normalized
+    .split(/\s+/)
+    .filter((term) => term.length > 3 && !['проект', 'проекты', 'помочь', 'помощь'].includes(term));
+
+  return meaningfulTerms.length === 0;
+};
+
 export const SearchPage: React.FC = () => {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -60,6 +79,7 @@ export const SearchPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const weakQuery = isWeakSearchQuery(query);
 
   const expandSearchQuery = (value: string): string => {
     const additions = new Set<string>();
@@ -315,9 +335,9 @@ export const SearchPage: React.FC = () => {
                             {getCategoryLabel(opportunity.category)}
                           </span>
                         </div>
-                        <div className="absolute top-3 right-3">
-                          <span className="px-2 py-0.5 bg-indigo-600/90 backdrop-blur text-[10px] font-bold text-white rounded-full">
-                            {Math.round(score * 100)}% совпадение
+                        <div className="absolute top-3 right-3 max-w-[9rem] text-right">
+                          <span className="inline-flex px-2 py-0.5 bg-indigo-600/90 backdrop-blur text-[10px] font-bold leading-tight text-white rounded-full text-center">
+                            {weakQuery ? 'Лучший найденный вариант' : `${Math.min(99, Math.round(score * 100))}% релевантность`}
                           </span>
                         </div>
                       </div>

@@ -5,6 +5,7 @@ import { OpportunitiesService } from '../opportunities/opportunities.service';
 import { MlService } from '../ml/ml.service';
 import { AdminService } from '../admin/admin.service';
 import { ABTestService, type ABVariant } from '../ab-test/ab-test.service';
+import { formatCategoryLabelLower } from '../../common/category-labels';
 
 export interface ReasonDetail {
   type: string;
@@ -24,6 +25,46 @@ export interface RecommendationItem {
   sentimentBoost: number;
   reasonDetails: ReasonDetail[];
   abVariant?: ABVariant;
+}
+
+const TECHNICAL_ML_REASON_LABELS: Record<string, string | null> = {
+  'engine:e5_precomputed': 'Подобрано по смысловому совпадению с вашим профилем',
+  'engine:e5_runtime': 'Подобрано по смысловому совпадению с вашим запросом',
+  'engine:tfidf_fallback': 'Подобрано по совпадению ключевых слов',
+  reranked_by_cross_encoder: 'Результат дополнительно уточнён моделью ранжирования',
+  cf_legacy: 'Учитывается история похожих откликов',
+  cf_lightfm: 'Учитываются похожие интересы и взаимодействия пользователей',
+  cf_skipped: null,
+};
+
+function mapTechnicalMlReason(reason: string): string | null | undefined {
+  if (reason in TECHNICAL_ML_REASON_LABELS) return TECHNICAL_ML_REASON_LABELS[reason];
+  if (reason.startsWith('engine:') || reason.startsWith('cf_')) return null;
+  return undefined;
+}
+
+function localizeMlReason(reason: string): string {
+  const match = reason.match(/^(Совпадение по (?:направлениям|категории): )(.+)$/u);
+  if (!match) return reason;
+
+  const labels = match[2]
+    .split(',')
+    .map((part) => formatCategoryLabelLower(part))
+    .filter(Boolean);
+
+  return `${match[1]}${labels.join(', ')}`;
+}
+
+function humanMlReasons(reasons: string[] | undefined): string[] {
+  const visible: string[] = [];
+  for (const reason of reasons ?? []) {
+    const technicalLabel = mapTechnicalMlReason(reason);
+    const label = technicalLabel === undefined ? localizeMlReason(reason) : technicalLabel;
+    if (label && !visible.includes(label)) {
+      visible.push(label);
+    }
+  }
+  return visible;
 }
 
 @Injectable()
@@ -185,7 +226,7 @@ export class RecommendationsService {
         r.opportunityId,
         {
           finalScore: r.finalScore,
-          reasons: r.reasons,
+          reasons: humanMlReasons(r.reasons),
           reasonDetails: r.reasonDetails ?? [],
           algorithm: r.algorithm,
           bertScore: r.bertScore,

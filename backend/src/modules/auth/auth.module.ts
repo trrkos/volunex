@@ -9,6 +9,7 @@ import { PASSWORD_RESET_MAILER } from './password-reset-mailer.interface';
 import { PasswordResetMailerStubService } from './password-reset-mailer-stub.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { MailModule } from '../mail/mail.module';
+import { UsersModule } from '../users/users.module';
 
 function isSmtpConfigured(config: ConfigService): boolean {
   const host = config.get<string>('SMTP_HOST');
@@ -20,6 +21,7 @@ function isSmtpConfigured(config: ConfigService): boolean {
   imports: [
     ConfigModule,
     MailModule,
+    UsersModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       useFactory: (config: ConfigService) => {

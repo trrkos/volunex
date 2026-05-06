@@ -10,6 +10,7 @@ import { useAppStore } from '../store';
 import { getApiErrorMessage } from '../utils/apiError';
 import { UserRole } from '../types';
 import { getCategoryLabel } from '../utils/categoryLabels';
+import { getVisibleMlReasons } from '../utils/mlReasons';
 
 interface ReasonDetail {
   type: string;
@@ -30,6 +31,7 @@ interface WhyCardProps {
 
 const WhyCard: React.FC<WhyCardProps> = ({ mlAlgorithm, mlScore, bertScore, cfScore, sentimentBoost, mlReasons, reasonDetails }) => {
   const [open, setOpen] = useState(false);
+  const visibleMlReasons = getVisibleMlReasons(mlReasons);
 
   const algorithmLabel =
     mlAlgorithm === 'hybrid' ? 'BERT + CF + Правила'
@@ -40,7 +42,7 @@ const WhyCard: React.FC<WhyCardProps> = ({ mlAlgorithm, mlScore, bertScore, cfSc
 
   const geoDetail = reasonDetails?.find((d) => d.type === 'geo_distance');
   const affinityDetail = reasonDetails?.find((d) => d.type === 'review_affinity');
-  const hasDetails = !!(bertScore != null || cfScore != null || (sentimentBoost != null && sentimentBoost > 0) || (mlReasons && mlReasons.length > 0) || geoDetail || affinityDetail);
+  const hasDetails = !!(bertScore != null || cfScore != null || (sentimentBoost != null && sentimentBoost > 0) || visibleMlReasons.length > 0 || geoDetail || affinityDetail);
 
   if (!algorithmLabel && !hasDetails) return null;
 
@@ -62,7 +64,7 @@ const WhyCard: React.FC<WhyCardProps> = ({ mlAlgorithm, mlScore, bertScore, cfSc
           {algorithmLabel && mlScore != null && (
             <div className="flex items-center gap-2 flex-wrap">
               <span className="px-2 py-0.5 rounded-full font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700">
-                {mlAlgorithm === 'hybrid' ? '⚡' : '🧠'} {Math.round(mlScore * 100)}% совпадение
+                {mlAlgorithm === 'hybrid' ? '⚡' : '🧠'} {Math.min(99, Math.round(mlScore * 100))}% релевантность
               </span>
               <span className="text-stone-400 dark:text-gray-500">{algorithmLabel}</span>
             </div>
@@ -109,9 +111,9 @@ const WhyCard: React.FC<WhyCardProps> = ({ mlAlgorithm, mlScore, bertScore, cfSc
             </div>
           )}
 
-          {mlReasons && mlReasons.length > 0 && (
+          {visibleMlReasons.length > 0 && (
             <ul className="space-y-1 pt-1 border-t border-stone-100 dark:border-gray-600">
-              {mlReasons
+              {visibleMlReasons
                 .filter((r) => {
                   if (geoDetail && r === geoDetail.label) return false;
                   if (affinityDetail && r === affinityDetail.label) return false;

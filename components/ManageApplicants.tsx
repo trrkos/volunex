@@ -11,6 +11,7 @@ import { PageContainer } from './ui/Layouts';
 import { Button, IconButton, Input, PillTabs, SelectField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 import { getApplicantMatch } from '../utils/matching';
+import { getVisibleMlReasons } from '../utils/mlReasons';
 import { DNAResult } from '../src/components/dna/DNAResult';
 
 const APPLICANTS_PAGE_SIZE = 25;
@@ -215,6 +216,7 @@ export const ManageApplicantsPage: React.FC = () => {
             const isExpanded = expandedId === app.id;
             const hasForm = !!app.form && Object.values(app.form).some((v) => v != null && String(v).trim() !== '');
             const methodLabel = (app.method ?? ApplicationMethod.ONE_CLICK) === ApplicationMethod.FORM ? t('orgApplicants.methodForm') : t('orgApplicants.methodOneClick');
+            const visibleMlReason = getVisibleMlReasons(app.mlReasons)[0];
             return (
               <div key={app.id} className="bg-white border border-stone-200 rounded-[1.5rem] p-5">
                 <div className="flex flex-col md:flex-row md:items-center gap-4">
@@ -242,10 +244,10 @@ export const ManageApplicantsPage: React.FC = () => {
                                 : 'bg-gray-100 text-gray-500'
                           }`}
                         >
-                          {Math.round(app.mlScore * 100)}% совпадение
+                          {Math.min(99, Math.round(app.mlScore * 100))}% релевантность
                         </div>
-                        {app.mlReasons?.[0] && (
-                          <span className="text-xs text-gray-400">{app.mlReasons[0]}</span>
+                        {visibleMlReason && (
+                          <span className="text-xs text-gray-400">{visibleMlReason}</span>
                         )}
                       </div>
                     ) : match ? (

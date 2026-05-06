@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../../store';
 import { assistantChat } from '../../../api/client';
+import { getCategoryLabel } from '../../../utils/categoryLabels';
 
 /* ─── Types ─────────────────────────────────── */
 
@@ -97,7 +98,7 @@ const OpportunityMiniCard: React.FC<{
   <div className="mt-2 rounded-lg border border-stone-200 bg-stone-50 p-3">
     <p className="font-medium text-sm text-stone-800 leading-snug">{opp.title}</p>
     <div className="mt-1 flex items-center gap-2 text-xs text-stone-500">
-      {opp.category && <span>{opp.category}</span>}
+      {opp.category && <span>{getCategoryLabel(opp.category)}</span>}
       {(opp.city || opp.location) && (
         <>
           <span>·</span>

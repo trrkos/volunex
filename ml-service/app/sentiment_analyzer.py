@@ -287,9 +287,17 @@ class HybridSentimentAnalyzer:
             lexicon_result.sentiment_model = None
             return lexicon_result
 
-        sentiment = neural_result["label"]
+        neural_label = neural_result["label"]
         neural_score = neural_result["score"]
+        sentiment = neural_label
         score = self._contract_score(sentiment, neural_score)
+        if (
+            neural_label == "neutral"
+            and lexicon_result.sentiment in {"positive", "negative"}
+            and abs(lexicon_result.score - 0.5) >= 0.2
+        ):
+            sentiment = lexicon_result.sentiment
+            score = lexicon_result.score
         summary = self.lexicon_analyzer._build_summary(
             sentiment,
             score,
@@ -305,7 +313,7 @@ class HybridSentimentAnalyzer:
             aspects=lexicon_result.aspects,
             summary=summary,
             analysis_method="hybrid_neural_lexicon",
-            neural_label=sentiment,
+            neural_label=neural_label,
             neural_score=neural_score,
             sentiment_model=neural_result["model"],
         )
