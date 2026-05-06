@@ -19,6 +19,8 @@ from .models import (
     RecommendResponse,
     EmbedRequest,
     EmbedResponse,
+    AssistantChatRequest,
+    AssistantChatResponse,
     CFRecommendRequest,
     CFRecommendResponse,
     HybridRecommendRequest,
@@ -33,6 +35,7 @@ from .models import (
 )
 from .recommender import recommend
 from .embedder import Embedder
+from .rag_assistant import RAGAssistant
 from .collaborative_filter import CollaborativeFilter
 from .hybrid_recommender import hybrid_recommend
 from .sentiment_analyzer import (
@@ -66,6 +69,16 @@ def embed_texts(req: EmbedRequest):
     if embeddings is None:
         raise HTTPException(status_code=503, detail="Embedding model unavailable")
     return EmbedResponse(embeddings=embeddings.tolist())
+
+
+@app.post("/assistant/rag-chat", response_model=AssistantChatResponse)
+def assistant_rag_chat(req: AssistantChatRequest):
+    result = RAGAssistant().answer(
+        message=req.message,
+        context_items=[item.model_dump() for item in req.context_items],
+        conversation_history=[item.model_dump() for item in req.conversation_history],
+    )
+    return AssistantChatResponse(**result)
 
 
 @app.post("/recommend", response_model=RecommendResponse)

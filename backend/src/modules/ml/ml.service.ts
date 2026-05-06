@@ -136,6 +136,46 @@ export class MlService {
     }
   }
 
+  async ragChat(payload: {
+    message: string;
+    context_items: Array<{
+      id: string;
+      title: string;
+      description?: string;
+      category?: string;
+      city?: string;
+      location?: string;
+      date?: string;
+      organizationName?: string;
+      detailPath?: string;
+    }>;
+    conversation_history?: Array<{
+      role: 'user' | 'assistant';
+      content: string;
+    }>;
+    language?: 'ru' | 'en';
+  }): Promise<{
+    answer: string;
+    method: 'rag' | 'rule_based_fallback';
+    referenced_opportunity_ids: string[];
+    context_count: number;
+    llm_provider?: string | null;
+  } | null> {
+    try {
+      const res = await fetch(`${this.baseUrl}/assistant/rag-chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(35000),
+      });
+      if (!res.ok) throw new Error(`ML RAG assistant error: ${res.status}`);
+      return res.json();
+    } catch (err) {
+      this.logger.warn('RAG assistant ML unavailable', err);
+      return null;
+    }
+  }
+
   async getCfOnlyRecommendations(
     payload: Parameters<MlService['getHybridRecommendations']>[0],
   ): ReturnType<MlService['getHybridRecommendations']> {

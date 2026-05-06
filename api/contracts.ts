@@ -153,6 +153,39 @@ export type ListRecommendationsResult = {
   }>;
 };
 
+export type AssistantChatMessage = {
+  role: 'user' | 'assistant';
+  content: string;
+};
+
+export type AssistantOpportunityCard = {
+  id: Id;
+  title: string;
+  description?: string;
+  category?: string;
+  city?: string;
+  location?: string;
+  date?: string;
+  organizationName?: string;
+  detailPath?: string;
+};
+
+export type AssistantChatRequest = {
+  message: string;
+  conversationHistory?: AssistantChatMessage[];
+};
+
+export type AssistantChatResult = {
+  answer: string;
+  method: 'rag' | 'rule_based_fallback';
+  referencedOpportunityIds: Id[];
+  opportunities: AssistantOpportunityCard[];
+  contextCount: number;
+  reply?: string;
+  intent?: string;
+  followUpSuggestions?: string[];
+};
+
 export type CreateReviewRequest = { opportunityId: Id; rating: number; text?: string };
 export type CreateReviewResult = { id: string; opportunityId: string; rating: number; text?: string | null };
 

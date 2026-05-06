@@ -52,6 +52,40 @@ class EmbedResponse(BaseModel):
     embeddings: list[list[float]]
 
 
+class AssistantContextItem(BaseModel):
+    id: str
+    title: str
+    description: str | None = None
+    category: str | None = None
+    city: str | None = None
+    location: str | None = None
+    date: str | None = None
+    startDate: str | None = None
+    organizationName: str | None = None
+    url: str | None = None
+    detailPath: str | None = None
+
+
+class AssistantHistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class AssistantChatRequest(BaseModel):
+    message: str
+    context_items: list[AssistantContextItem]
+    conversation_history: list[AssistantHistoryMessage] = []
+    language: Literal["ru", "en"] | None = None
+
+
+class AssistantChatResponse(BaseModel):
+    answer: str
+    method: Literal["rag", "rule_based_fallback"]
+    referenced_opportunity_ids: list[str]
+    context_count: int
+    llm_provider: str | None = None
+
+
 class CandidateProfile(BaseModel):
     applicationId: str
     userId: str

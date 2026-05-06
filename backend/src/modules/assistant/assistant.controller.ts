@@ -1,7 +1,7 @@
 import { Controller, Post, Body, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { AssistantService } from './assistant.service';
-import { AssistantChatDto } from './dto/chat.dto';
+import { AssistantChatDto } from './dto/assistant-chat.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser, JwtPayloadUser } from '../../common/decorators/current-user.decorator';
 
@@ -17,6 +17,6 @@ export class AssistantController {
     @CurrentUser() user: JwtPayloadUser,
     @Body() dto: AssistantChatDto,
   ) {
-    return this.assistant.chat(user.id, dto.message, dto.history);
+    return this.assistant.chat(user.id, dto.message, dto.conversationHistory ?? dto.history);
   }
 }

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../../store';
+import { assistantChat } from '../../../api/client';
 
 /* ─── Types ─────────────────────────────────── */
 
@@ -10,6 +11,7 @@ interface ChatMessage {
   content: string;
   opportunities?: OpportunityCard[] | null;
   followUpSuggestions?: string[];
+  method?: 'rag' | 'rule_based_fallback';
 }
 
 interface OpportunityCard {
@@ -21,10 +23,14 @@ interface OpportunityCard {
 }
 
 interface AssistantResponse {
-  reply: string;
+  answer: string;
+  reply?: string;
+  method: 'rag' | 'rule_based_fallback';
+  referencedOpportunityIds: string[];
   opportunities: OpportunityCard[] | null;
-  intent: string;
-  followUpSuggestions: string[];
+  contextCount: number;
+  intent?: string;
+  followUpSuggestions?: string[];
 }
 
 /* ─── Constants ─────────────────────────────── */
@@ -60,23 +66,13 @@ async function sendToAssistant(
   message: string,
   history: ChatMessage[],
 ): Promise<AssistantResponse> {
-  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').toString().trim().replace(/\/+$/, '');
-  const res = await fetch(`${baseUrl}/assistant/chat`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify({
-      message,
-      history: history.slice(-10).map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
-    }),
+  return assistantChat({
+    message,
+    conversationHistory: history.slice(-10).map((m) => ({
+      role: m.role,
+      content: m.content,
+    })),
   });
-  if (!res.ok) throw new Error(`${res.status}`);
-  return res.json();
 }
 
 /* ─── Sub-components ────────────────────────── */
@@ -138,6 +134,11 @@ const MessageBubble: React.FC<{
         }`}
       >
         <p className="whitespace-pre-wrap">{msg.content}</p>
+        {!isUser && msg.method === 'rule_based_fallback' && (
+          <div className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-100">
+            Ответ по найденным данным
+          </div>
+        )}
         {msg.opportunities && msg.opportunities.length > 0 && (
           <div className="mt-2 space-y-2">
             {msg.opportunities.map((opp) => (
@@ -288,6 +289,15 @@ export const ChatAssistant: React.FC = () => {
     async (text: string) => {
       const trimmed = text.trim();
       if (!trimmed || isLoading) return;
+      if (trimmed.length < 2) {
+        const validationMsg: ChatMessage = {
+          role: 'assistant',
+          content: 'Напишите чуть подробнее, чтобы я смог подобрать возможности.',
+          method: 'rule_based_fallback',
+        };
+        setMessages((prev) => [...prev, validationMsg]);
+        return;
+      }
 
       const userMsg: ChatMessage = { role: 'user', content: trimmed };
       setMessages((prev) => [...prev, userMsg]);
@@ -299,9 +309,10 @@ export const ChatAssistant: React.FC = () => {
         const response = await sendToAssistant(trimmed, [...messages, userMsg]);
         const assistantMsg: ChatMessage = {
           role: 'assistant',
-          content: response.reply,
-          opportunities: response.opportunities,
+          content: response.answer ?? response.reply ?? '',
+          opportunities: response.opportunities ?? [],
           followUpSuggestions: response.followUpSuggestions,
+          method: response.method,
         };
         setMessages((prev) => [...prev, assistantMsg]);
         setLastSuggestions(response.followUpSuggestions ?? []);

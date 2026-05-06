@@ -75,6 +75,8 @@ import type {
   ListOpportunitiesResult,
   ListRecommendationsRequest,
   ListRecommendationsResult,
+  AssistantChatRequest,
+  AssistantChatResult,
   CreateReviewRequest,
   CreateReviewResult,
   OpportunitySentiment,
@@ -299,6 +301,29 @@ export async function logoutFromServer(): Promise<void> {
 
 export function setOnUnauthorized(cb: () => void): void {
   onUnauthorizedCb = cb;
+}
+
+export async function assistantChat(req: AssistantChatRequest): Promise<AssistantChatResult> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const request = () => fetch(`${baseUrl}/assistant/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(req),
+  });
+  let res = await request();
+  if (res.status === 401) {
+    await fetch(`${baseUrl}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({}),
+    }).catch(() => null);
+    res = await request();
+  }
+  if (res.status === 401) onUnauthorizedCb?.();
+  if (!res.ok) throw new ApiError('Assistant request failed', 'UNKNOWN', { status: res.status });
+  return res.json();
 }
 
 /** HTTP only: GET /analytics/organizer. Returns opportunities with application stats for the current organizer. */
