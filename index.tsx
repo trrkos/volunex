@@ -3,6 +3,14 @@ import ReactDOM from 'react-dom/client';
 import { HelmetProvider } from 'react-helmet-async';
 import './index.css';
 
+if (!window.location.hash && window.location.pathname !== '/' && window.location.pathname !== '/index.html') {
+  window.history.replaceState(
+    null,
+    '',
+    `/#${window.location.pathname}${window.location.search}`,
+  );
+}
+
 console.log('React starting');
 const rootElement = document.getElementById('root');
 console.log('root element', rootElement);

@@ -67,6 +67,40 @@ function humanMlReasons(reasons: string[] | undefined): string[] {
   return visible;
 }
 
+const RECOMMENDATION_REASON_LABELS: Record<string, string> = {
+  'pages.recommendations.reason.sameCategory':
+    '\u0412 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u044f\u0445, \u0432 \u043a\u043e\u0442\u043e\u0440\u044b\u0445 \u0432\u044b \u0443\u0436\u0435 \u0443\u0447\u0430\u0441\u0442\u0432\u043e\u0432\u0430\u043b\u0438',
+  'pages.recommendations.reason.nearYou':
+    '\u0420\u044f\u0434\u043e\u043c \u0441 \u0432\u0430\u0448\u0438\u043c \u0433\u043e\u0440\u043e\u0434\u043e\u043c',
+  'pages.recommendations.reason.default':
+    '\u041c\u043e\u0436\u0435\u0442 \u0432\u0430\u043c \u043f\u043e\u0434\u043e\u0439\u0442\u0438',
+};
+
+function humanRecommendationReason(reason: string): string {
+  return RECOMMENDATION_REASON_LABELS[reason] ?? reason;
+}
+
+function localizeReasonDetail(detail: ReasonDetail): ReasonDetail {
+  if (detail.type !== 'category') return detail;
+
+  const separatorIndex = detail.label.indexOf(':');
+  if (separatorIndex < 0) {
+    return { ...detail, label: formatCategoryLabelLower(detail.label) };
+  }
+
+  const prefix = detail.label.slice(0, separatorIndex + 1);
+  const categories = detail.label
+    .slice(separatorIndex + 1)
+    .split(',')
+    .map((part) => formatCategoryLabelLower(part))
+    .filter(Boolean);
+
+  return {
+    ...detail,
+    label: `${prefix} ${categories.join(', ')}`.trim(),
+  };
+}
+
 @Injectable()
 export class RecommendationsService {
   constructor(
@@ -227,7 +261,7 @@ export class RecommendationsService {
         {
           finalScore: r.finalScore,
           reasons: humanMlReasons(r.reasons),
-          reasonDetails: r.reasonDetails ?? [],
+          reasonDetails: (r.reasonDetails ?? []).map(localizeReasonDetail),
           algorithm: r.algorithm,
           bertScore: r.bertScore,
           cfScore: r.cfScore,
@@ -255,7 +289,7 @@ export class RecommendationsService {
       const ml = hybridMap.get(opp.id);
       withMl.push({
         item: opp,
-        reason,
+        reason: humanRecommendationReason(reason),
         mlScore: ml?.finalScore ?? null,
         mlReasons: ml?.reasons ?? [],
         mlAlgorithm: ml?.algorithm ?? null,
