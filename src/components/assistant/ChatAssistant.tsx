@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { useAppStore } from '../../../store';
 import { assistantChat } from '../../../api/client';
 import { getCategoryLabel } from '../../../utils/categoryLabels';
@@ -37,6 +38,7 @@ interface AssistantResponse {
 /* ─── Constants ─────────────────────────────── */
 
 const STORAGE_PREFIX = 'chat_history_';
+const SIZE_STORAGE_KEY = 'volunex_assistant_expanded';
 const MAX_MESSAGES = 20;
 const PULSE_DELAY_MS = 20_000;
 const ASSISTANT_DISCOVERY_ROUTES = ['/', '/opportunities', '/search', '/map', '/recommendations'];
@@ -59,6 +61,20 @@ function saveHistory(userId: string, messages: ChatMessage[]): void {
       JSON.stringify(messages.slice(-MAX_MESSAGES)),
     );
   } catch { /* ignore quota */ }
+}
+
+function loadExpandedPreference(): boolean {
+  try {
+    return localStorage.getItem(SIZE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveExpandedPreference(value: boolean): void {
+  try {
+    localStorage.setItem(SIZE_STORAGE_KEY, String(value));
+  } catch { /* ignore storage */ }
 }
 
 /* ─── API call ──────────────────────────────── */
@@ -162,7 +178,7 @@ const FollowUpSuggestions: React.FC<{
 }> = ({ suggestions, onSelect }) => {
   if (!suggestions.length) return null;
   return (
-    <div className="flex gap-2 overflow-x-auto pb-2 px-1 scrollbar-hide">
+    <div className="flex flex-wrap gap-2 pb-1 px-1">
       {suggestions.map((s) => (
         <button
           key={s}
@@ -215,6 +231,7 @@ export const ChatAssistant: React.FC = () => {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [lastSuggestions, setLastSuggestions] = useState<string[]>([]);
+  const [isExpanded, setIsExpanded] = useState(loadExpandedPreference);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -264,6 +281,10 @@ export const ChatAssistant: React.FC = () => {
       textareaRef.current?.focus();
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    saveExpandedPreference(isExpanded);
+  }, [isExpanded]);
 
   useEffect(() => {
     if (!shouldShowAssistant) return;
@@ -355,6 +376,11 @@ export const ChatAssistant: React.FC = () => {
 
   if (!currentUser || !shouldShowAssistant) return null;
 
+  const panelPositionClass = isExpanded ? 'bottom-4 right-4' : 'bottom-24 right-6';
+  const panelSize = isExpanded
+    ? { width: 'min(760px, calc(100vw - 2rem))', height: 'min(760px, calc(100dvh - 2rem))' }
+    : { width: 'min(380px, calc(100vw - 2rem))', height: 'min(520px, calc(100dvh - 8rem))' };
+
   return (
     <>
       {/* Chat window */}
@@ -365,8 +391,8 @@ export const ChatAssistant: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="fixed bottom-24 right-6 z-50 flex flex-col bg-white rounded-2xl shadow-2xl border border-stone-200 overflow-hidden"
-            style={{ width: 380, height: 520 }}
+            className={`fixed ${panelPositionClass} z-50 flex flex-col bg-white rounded-2xl shadow-2xl border border-stone-200 overflow-hidden`}
+            style={panelSize}
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white flex-shrink-0">
@@ -375,6 +401,14 @@ export const ChatAssistant: React.FC = () => {
                 <span className="font-semibold text-sm">Волонтёрский ассистент</span>
               </div>
               <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setIsExpanded((prev) => !prev)}
+                  className="p-1 rounded hover:bg-white/20 transition-colors"
+                  aria-label={isExpanded ? 'Уменьшить окно' : 'Увеличить окно'}
+                  title={isExpanded ? 'Уменьшить окно' : 'Увеличить окно'}
+                >
+                  {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                </button>
                 <button
                   onClick={() => setIsOpen(false)}
                   className="p-1 rounded hover:bg-white/20 transition-colors"
@@ -475,25 +509,27 @@ export const ChatAssistant: React.FC = () => {
       </AnimatePresence>
 
       {/* FAB button */}
-      <motion.button
-        onClick={toggleOpen}
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg hover:shadow-xl hover:from-emerald-600 hover:to-emerald-700 transition-all flex items-center justify-center group"
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        aria-label="Найти подходящую возможность"
-        title="Найти подходящую возможность"
-      >
-        {isOpen ? (
-          <CloseIcon />
-        ) : (
-          <ChatIcon className="w-6 h-6" />
-        )}
+      {(!isOpen || !isExpanded) && (
+        <motion.button
+          onClick={toggleOpen}
+          className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg hover:shadow-xl hover:from-emerald-600 hover:to-emerald-700 transition-all flex items-center justify-center group"
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          aria-label="Найти подходящую возможность"
+          title="Найти подходящую возможность"
+        >
+          {isOpen ? (
+            <CloseIcon />
+          ) : (
+            <ChatIcon className="w-6 h-6" />
+          )}
 
-        {/* Pulse ring */}
-        {showPulse && !isOpen && (
-          <span className="absolute inset-0 rounded-full animate-ping bg-emerald-400 opacity-30" />
-        )}
-      </motion.button>
+          {/* Pulse ring */}
+          {showPulse && !isOpen && (
+            <span className="absolute inset-0 rounded-full animate-ping bg-emerald-400 opacity-30" />
+          )}
+        </motion.button>
+      )}
 
       {/* Tooltip */}
       {!isOpen && showPulse && (
