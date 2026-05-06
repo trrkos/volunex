@@ -11,6 +11,11 @@ import type { CreateOpportunityDto } from './dto/create-opportunity.dto';
 import type { UpdateOpportunityDto } from './dto/update-opportunity.dto';
 import type { ListOpportunitiesQueryDto } from './dto/list-opportunities.dto';
 import { OpportunityType as PrismaOpportunityType } from '@prisma/client';
+import {
+  extractAssistantQueryIntent,
+  formatSearchTerms,
+  hasStructuredIntent,
+} from '../assistant/assistant-query-intent';
 
 export interface SemanticSearchResult {
   opportunityId: string;
@@ -277,7 +282,7 @@ export class OpportunitiesService {
     const limit = Math.min(query.limit ?? 20, 100);
     const isAdmin = requestorRole === UserRole.ADMIN || requestorRole === UserRole.MODERATOR;
 
-    const where: Record<string, unknown> = {};
+    const where: Prisma.OpportunityWhereInput = {};
     if (!isAdmin) {
       where.isHidden = { not: true };
     }
@@ -297,22 +302,10 @@ export class OpportunitiesService {
       where.organizerId = query.organizerId;
     }
     if (query.q && query.q.trim()) {
-      const q = query.q.trim();
-      const terms = Array.from(
-        new Set(
-          q
-            .split(/\s+/)
-            .map((term) => term.trim())
-            .filter((term) => term.length > 2),
-        ),
-      ).slice(0, 10);
-      where.OR = [
-        { title: { contains: q, mode: 'insensitive' } },
-        { description: { contains: q, mode: 'insensitive' } },
-        { location: { contains: q, mode: 'insensitive' } },
-        { category: { contains: q, mode: 'insensitive' } },
-        ...(terms.length > 0 ? [{ tags: { hasSome: terms } }] : []),
-      ];
+      const searchFilter = this.catalogSearchFilter(query.q);
+      if (searchFilter) {
+        where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), searchFilter];
+      }
     }
 
     const bboxAll =
@@ -347,6 +340,123 @@ export class OpportunitiesService {
     const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].id : null;
 
     return { items, nextCursor };
+  }
+
+  private catalogSearchFilter(query: string): Prisma.OpportunityWhereInput | null {
+    const q = query.trim();
+    if (!q) return null;
+
+    const intent = extractAssistantQueryIntent(q);
+    if (hasStructuredIntent(intent)) {
+      const filters: Prisma.OpportunityWhereInput[] = [];
+
+      if (intent.requestedCity) {
+        filters.push({ location: { contains: intent.requestedCity, mode: 'insensitive' } });
+      }
+
+      const concreteCategories = intent.requestedCategories.filter((category) => category !== 'online');
+      if (concreteCategories.length > 0) {
+        filters.push({
+          OR: this.catalogCategoryFilters(concreteCategories),
+        });
+      }
+
+      if (intent.requestedFormat) {
+        const formatFilters = this.catalogFormatFilters(intent.requestedFormat);
+        if (formatFilters.length > 0) filters.push({ OR: formatFilters });
+      }
+
+      return filters.length > 0 ? { AND: filters } : null;
+    }
+
+    const terms = this.catalogSearchTerms(q).slice(0, 8);
+    if (terms.length === 0) return null;
+
+    return {
+      AND: terms.map((term) => ({
+        OR: this.catalogTermFilters(term),
+      })),
+    };
+  }
+
+  private catalogCategoryFilters(categories: string[]): Prisma.OpportunityWhereInput[] {
+    return [
+      { category: { in: categories } },
+    ];
+  }
+
+  private catalogFormatFilters(format: ReturnType<typeof extractAssistantQueryIntent>['requestedFormat']): Prisma.OpportunityWhereInput[] {
+    if (!format) return [];
+    const terms = formatSearchTerms(format);
+    return [
+      ...(format === 'online' ? [{ type: PrismaOpportunityType.Remote }] : []),
+      ...terms.flatMap((term) => this.catalogTextFilters(term, ['title', 'description', 'location'])),
+      ...(terms.length > 0 ? [{ tags: { hasSome: terms } }] : []),
+    ];
+  }
+
+  private catalogTermFilters(term: string): Prisma.OpportunityWhereInput[] {
+    return [
+      ...this.catalogTextFilters(term, ['title', 'description', 'location', 'category', 'organizationName']),
+      { tags: { hasSome: this.termVariants(term) } },
+    ];
+  }
+
+  private catalogTextFilters(
+    term: string,
+    fields: Array<'title' | 'description' | 'location' | 'category' | 'organizationName'>,
+  ): Prisma.OpportunityWhereInput[] {
+    return this.termVariants(term).flatMap((variant) =>
+      fields.map((field) => ({ [field]: { contains: variant, mode: 'insensitive' as const } })),
+    );
+  }
+
+  private catalogSearchTerms(query: string): string[] {
+    const stopwords = new Set([
+      'хочу',
+      'найти',
+      'показать',
+      'подобрать',
+      'проект',
+      'проекты',
+      'проектов',
+      'помощь',
+      'помочь',
+      'помогать',
+      'волонтерство',
+      'волонтерства',
+      'волонтёрство',
+      'волонтёрства',
+      'инициатива',
+      'инициативы',
+    ]);
+
+    const terms = query
+      .toLocaleLowerCase('ru-RU')
+      .replace(/ё/g, 'е')
+      .split(/\s+/)
+      .map((term) => term.replace(/[^\p{L}\p{N}-]+/gu, '').trim())
+      .filter((term) => term.length > 2);
+
+    const meaningful = terms.filter((term) => !stopwords.has(term));
+    return Array.from(new Set(meaningful));
+  }
+
+  private termVariants(term: string): string[] {
+    const variants = new Set([term]);
+    const eIndexes = Array.from(term)
+      .map((char, index) => (char === 'е' ? index : -1))
+      .filter((index) => index >= 0)
+      .slice(0, 4);
+    for (let mask = 1; mask < 1 << eIndexes.length; mask += 1) {
+      const chars = Array.from(term);
+      eIndexes.forEach((index, bit) => {
+        if (mask & (1 << bit)) chars[index] = 'ё';
+      });
+      variants.add(chars.join(''));
+    }
+    if (term.includes('ё')) variants.add(term.replace(/ё/g, 'е'));
+    return Array.from(variants);
   }
 
   /**

@@ -11,11 +11,11 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { motion, AnimatePresence } from 'framer-motion';
 import Supercluster from 'supercluster';
 import { useTranslation } from 'react-i18next';
-import { MapPin, Loader2, ArrowRight, Search } from 'lucide-react';
+import { MapPin, Loader2, ArrowRight, Search, X } from 'lucide-react';
 
 import { useAppStore } from '../store';
 import type { GeocodingResult } from '../services/geocodingService';
-import { Button, EmptyState, toast } from './ui';
+import { Button, EmptyState, SelectField, toast } from './ui';
 import { getApiErrorMessage } from '../utils/apiError';
 import { Opportunity, OpportunityType } from '../types';
 import {
@@ -33,10 +33,9 @@ import { MapControls } from './map/MapControls';
 import { FakeLocationPicker } from './map/FakeLocationPicker';
 import { UserLocationMarker } from './map/UserLocationMarker';
 import { AddressSearch } from './map/AddressSearch';
-import { RadiusFilter } from './map/RadiusFilter';
-import { RadiusCircleLayer } from './map/RadiusCircleLayer';
 import { MapStats } from './map/MapStats';
 import { getCategoryLabel } from '../utils/categoryLabels';
+import { useDebounce } from '../hooks/useDebounce';
 
 interface ClusterPoint {
   type: 'Feature';
@@ -51,6 +50,9 @@ interface ClusterFeature {
 type MapClusterItem = ClusterPoint | ClusterFeature;
 
 const MAP_LOADING_FALLBACK_MS = 4500;
+const MAP_SEARCH_DEBOUNCE_MS = 350;
+const MAP_PAGE_LIMIT = 100;
+const MAP_MAX_PAGES = 5;
 
 function isClusterFeature(
   item: MapClusterItem
@@ -143,6 +145,8 @@ export const MapPage: React.FC = () => {
   const [showPopupAfterFly, setShowPopupAfterFly] = useState(true);
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [filterType, setFilterType] = useState<string>('all');
+  const [projectSearchDraft, setProjectSearchDraft] = useState('');
+  const [projectSearch, setProjectSearch] = useState('');
   const [mapStyle, setMapStyle] = useState<MapStyleKey>(DEFAULT_MAP_STYLE);
   const [mapVisualLoading, setMapVisualLoading] = useState(true);
   const [canMountMap, setCanMountMap] = useState(false);
@@ -158,11 +162,6 @@ export const MapPage: React.FC = () => {
     name: string;
   } | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
-  const [radiusKm, setRadiusKm] = useState<number | null>(null);
-  const [radiusCenter, setRadiusCenter] = useState<{
-    lat: number;
-    lng: number;
-  } | null>(null);
   const [mapBbox, setMapBbox] = useState<{
     bboxNorth: number;
     bboxSouth: number;
@@ -170,6 +169,7 @@ export const MapPage: React.FC = () => {
     bboxWest: number;
   } | null>(null);
   const [showSearchInAreaButton, setShowSearchInAreaButton] = useState(false);
+  const debouncedProjectSearch = useDebounce(projectSearchDraft, MAP_SEARCH_DEBOUNCE_MS);
 
   const clearMapLoadingFallback = useCallback(() => {
     if (mapLoadingFallbackRef.current) {
@@ -201,39 +201,82 @@ export const MapPage: React.FC = () => {
 
   const loadOpportunities = useCallback(async () => {
     setLoading(true);
-    const res = await listOpportunities({
-      category: filterCategory || undefined,
-      type: filterType === 'all' ? undefined : (filterType as OpportunityType),
-      page: { limit: 100, cursor: null },
-      ...(mapBbox
-        ? {
-            bboxNorth: mapBbox.bboxNorth,
-            bboxSouth: mapBbox.bboxSouth,
-            bboxEast: mapBbox.bboxEast,
-            bboxWest: mapBbox.bboxWest,
-          }
-        : {}),
-    });
-    if (res.ok === false) {
-      toast.error(getApiErrorMessage(t, res.error));
-      setItems([]);
-    } else {
-      setItems(res.page.items);
+    const collected: Opportunity[] = [];
+    const seenIds = new Set<string>();
+    let cursor: string | null = null;
+
+    for (let page = 0; page < MAP_MAX_PAGES; page += 1) {
+      const res = await listOpportunities({
+        q: projectSearch.trim() || undefined,
+        category: filterCategory || undefined,
+        type: filterType === 'all' ? undefined : (filterType as OpportunityType),
+        page: { limit: MAP_PAGE_LIMIT, cursor },
+        ...(mapBbox
+          ? {
+              bboxNorth: mapBbox.bboxNorth,
+              bboxSouth: mapBbox.bboxSouth,
+              bboxEast: mapBbox.bboxEast,
+              bboxWest: mapBbox.bboxWest,
+            }
+          : {}),
+      });
+
+      if (res.ok === false) {
+        toast.error(getApiErrorMessage(t, res.error));
+        setItems(collected);
+        setLoading(false);
+        return;
+      }
+
+      for (const item of res.page.items) {
+        if (seenIds.has(item.id)) continue;
+        seenIds.add(item.id);
+        collected.push(item);
+      }
+      cursor = res.page.nextCursor ?? null;
+      if (!cursor) break;
     }
+
+    setItems(collected);
     setLoading(false);
     if (clearSearchInAreaBtnAfterLoadRef.current) {
       setShowSearchInAreaButton(false);
       clearSearchInAreaBtnAfterLoadRef.current = false;
     }
-  }, [filterCategory, filterType, listOpportunities, t, mapBbox]);
+  }, [filterCategory, filterType, listOpportunities, t, mapBbox, projectSearch]);
 
   useEffect(() => {
     void loadOpportunities();
   }, [loadOpportunities]);
 
+  useEffect(() => {
+    const next = debouncedProjectSearch.trim();
+    setProjectSearch((prev) => (prev === next ? prev : next));
+    setSelectedId(null);
+  }, [debouncedProjectSearch]);
+
   const _categories = useMemo(
     () => categoriesFromOpportunities(items),
     [items]
+  );
+  const categoryOptions = useMemo(
+    () => [
+      { value: '', label: t('map.filters.all') },
+      ..._categories
+        .filter((k) => k !== 'default')
+        .filter((k) => k !== 'all')
+        .map((cat) => ({ value: cat, label: getCategoryLabel(cat) })),
+    ],
+    [_categories, t]
+  );
+  const typeOptions = useMemo(
+    () => [
+      { value: 'all', label: t('map.filters.anyType') },
+      { value: OpportunityType.EVENT, label: t('map.types.event') },
+      { value: OpportunityType.REMOTE, label: t('map.types.remote') },
+      { value: OpportunityType.LONG_TERM, label: t('map.types.longTerm') },
+    ],
+    [t]
   );
   const filtered = useMemo(() => {
     return items.filter((o) => {
@@ -252,17 +295,20 @@ export const MapPage: React.FC = () => {
     [filtered]
   );
 
-  /** С учётом радиуса: если заданы radiusKm и radiusCenter — только точки в радиусе. */
-  const displayedWithGeo = useMemo(() => {
-    if (radiusKm == null || !radiusCenter) return withGeo;
-    return withGeo.filter((o) => {
-      const dist = haversineKm(radiusCenter, {
-        lat: o.geo!.lat,
-        lng: o.geo!.lng,
-      });
-      return dist <= radiusKm;
-    });
-  }, [withGeo, radiusKm, radiusCenter]);
+  const displayedWithGeo = withGeo;
+
+  const displayedSignature = useMemo(
+    () => displayedWithGeo.map((o) => o.id).join('|'),
+    [displayedWithGeo]
+  );
+
+  useEffect(() => {
+    if (!selectedId) return;
+    if (displayedWithGeo.some((o) => o.id === selectedId)) return;
+    pendingSelectionIdRef.current = null;
+    setSelectedId(null);
+    setShowPopupAfterFly(true);
+  }, [selectedId, displayedWithGeo]);
 
   const _withoutGeo = useMemo(
     () => filtered.filter((o) => !o.geo?.lat || !o.geo?.lng),
@@ -372,7 +418,6 @@ export const MapPage: React.FC = () => {
     (loc: { lat: number; lng: number; name: string }) => {
       setUserLocation(loc);
       setShowLocationPicker(false);
-      setRadiusCenter({ lat: loc.lat, lng: loc.lng });
 
       programmaticCameraRef.current = true;
       startMapVisualLoading();
@@ -440,14 +485,6 @@ export const MapPage: React.FC = () => {
     () => ({ lat: viewState.latitude, lng: viewState.longitude }),
     [viewState.latitude, viewState.longitude]
   );
-
-  const handleSetRadiusCenter = useCallback(() => {
-    if (userLocation) {
-      setRadiusCenter({ lat: userLocation.lat, lng: userLocation.lng });
-    } else {
-      setShowLocationPicker(true);
-    }
-  }, [userLocation]);
 
   const handleAddressSelect = useCallback(
     (result: GeocodingResult) => {
@@ -535,47 +572,55 @@ export const MapPage: React.FC = () => {
             {t('map.initiativesOnMap', 'Инициативы на карте')}
           </h2>
           <div className="mb-2">
+            <div className="relative mb-2">
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+              />
+              <input
+                type="text"
+                value={projectSearchDraft}
+                onChange={(e) => setProjectSearchDraft(e.target.value)}
+                placeholder="Найти проект, организацию или тему..."
+                className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-9 text-sm text-gray-700 shadow-sm outline-none transition-all placeholder:text-gray-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400"
+                aria-label="Поиск проектов на карте"
+              />
+              {projectSearchDraft && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProjectSearchDraft('');
+                    setProjectSearch('');
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 transition-colors hover:text-gray-500"
+                  aria-label="Очистить поиск проектов"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
             <AddressSearch onSelect={handleAddressSelect} />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
+          <div className="grid grid-cols-2 gap-2">
+            <SelectField
               value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
-              className="flex-1 min-w-0 px-2 py-1.5 text-sm rounded-lg border border-gray-200 bg-gray-50 text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-400 appearance-none cursor-pointer"
-              aria-label={t('map.filters.category')}
-            >
-              <option value="">{t('map.filters.all')}</option>
-              {_categories
-                .filter((k) => k !== 'default')
-                .filter((k) => k !== 'all')
-                .map((cat) => (
-                  <option key={cat} value={cat} className="capitalize">
-                    {getCategoryLabel(cat)}
-                  </option>
-                ))}
-            </select>
-            <select
+              onChange={setFilterCategory}
+              options={categoryOptions}
+              ariaLabel={t('map.filters.category')}
+              className="min-w-0"
+              buttonClassName="!rounded-xl !border-gray-200 !bg-white !px-3 !py-2 !pr-8 !text-sm !font-medium !text-gray-700 !shadow-sm hover:!border-indigo-200 focus:!border-indigo-400 focus:!ring-2 focus:!ring-indigo-100"
+              menuClassName="!w-56 !max-w-56 !rounded-xl !border-gray-200 !shadow-xl"
+              optionClassName="!px-3 !py-2 !text-sm !whitespace-normal"
+            />
+            <SelectField
               value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="flex-1 min-w-0 px-2 py-1.5 text-sm rounded-lg border border-gray-200 bg-gray-50 text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-400 appearance-none cursor-pointer"
-              aria-label={t('map.filters.type')}
-            >
-              <option value="all">{t('map.filters.anyType')}</option>
-              <option value={OpportunityType.EVENT}>
-                {t('map.types.event')}
-              </option>
-              <option value={OpportunityType.REMOTE}>
-                {t('map.types.remote')}
-              </option>
-              <option value={OpportunityType.LONG_TERM}>
-                {t('map.types.longTerm')}
-              </option>
-            </select>
-            <RadiusFilter
-              radius={radiusKm}
-              center={radiusCenter}
-              onChange={setRadiusKm}
-              onSetCenter={handleSetRadiusCenter}
+              onChange={setFilterType}
+              options={typeOptions}
+              ariaLabel={t('map.filters.type')}
+              className="min-w-0"
+              buttonClassName="!rounded-xl !border-gray-200 !bg-white !px-3 !py-2 !pr-8 !text-sm !font-medium !text-gray-700 !shadow-sm hover:!border-indigo-200 focus:!border-indigo-400 focus:!ring-2 focus:!ring-indigo-100"
+              menuClassName="!w-44 !max-w-44 !rounded-xl !border-gray-200 !shadow-xl"
+              optionClassName="!px-3 !py-2 !text-sm !whitespace-normal"
             />
           </div>
           <p className="text-xs text-gray-400 mt-2">
@@ -583,6 +628,11 @@ export const MapPage: React.FC = () => {
             <span className="font-medium text-gray-600">
                 {t('map.initiatives', 'инициатив')}
               </span>
+            {projectSearch && _withoutGeo.length > 0 && (
+              <span className="ml-1 text-gray-400">
+                · {_withoutGeo.length} без точки на карте
+              </span>
+            )}
             </p>
         </div>
           <div className="flex-1 overflow-y-auto">
@@ -592,7 +642,7 @@ export const MapPage: React.FC = () => {
                 {t('map.emptyTitle')}
               </div>
             ) : (
-              <div className="divide-y divide-gray-50">
+              <div key={displayedSignature} className="divide-y divide-gray-50">
                 {displayedWithGeo.map((opp) => {
                   const color = getCategoryColor(
                     opp.category ? [opp.category] : []
@@ -732,14 +782,6 @@ export const MapPage: React.FC = () => {
               maxZoom={MAP_CONFIG.maxZoom}
               onClick={() => setSelectedId(null)}
             >
-              {radiusKm != null && radiusCenter && (
-                <RadiusCircleLayer
-                  center={radiusCenter}
-                  radiusKm={radiusKm}
-                  color="#6366f1"
-                />
-              )}
-
               {clusters.map((cluster) => {
                 const [lng, lat] =
                   cluster.geometry.type === 'Point'
@@ -823,7 +865,7 @@ export const MapPage: React.FC = () => {
                 <motion.div
                   key="search-in-area"
                   role="presentation"
-                  className="absolute top-4 left-1/2 z-20 -translate-x-1/2 pointer-events-none"
+                  className="absolute top-28 left-1/2 z-30 -translate-x-1/2 pointer-events-none"
                   initial={{ opacity: 0, y: -24 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -16 }}
@@ -832,7 +874,7 @@ export const MapPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleSearchInArea()}
-                    className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-800 shadow-lg border border-gray-200 hover:bg-gray-50 hover:border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    className="pointer-events-auto inline-flex items-center gap-2 rounded-2xl border border-white/80 bg-stone-950 px-5 py-3 text-sm font-semibold text-white shadow-2xl shadow-stone-900/25 backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-white/80 focus:ring-offset-2 focus:ring-offset-transparent"
                   >
                     <Search size={14} />
                     {t('map.searchInArea', 'Искать в этой области')}
@@ -844,7 +886,6 @@ export const MapPage: React.FC = () => {
             {!showLocationPicker && (
               <MapStats
                 opportunities={displayedWithGeo}
-                radiusKm={radiusKm}
               />
             )}
 

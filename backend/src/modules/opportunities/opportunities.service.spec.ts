@@ -66,13 +66,45 @@ describe('OpportunitiesService.list', () => {
 
     await service.list({ limit: 20, q: 'Казань' }, null);
 
-    const where = prisma.opportunity.findMany.mock.calls[0][0].where;
-    expect(where.OR).toEqual(
-      expect.arrayContaining([
-        { location: { contains: 'Казань', mode: 'insensitive' } },
-        { category: { contains: 'Казань', mode: 'insensitive' } },
-      ]),
-    );
+    const where = JSON.stringify(prisma.opportunity.findMany.mock.calls[0][0].where);
+    expect(where).toContain('Казань');
+    expect(where).toContain('location');
+  });
+
+  it('searches by organization name for map and catalog queries', async () => {
+    prisma.opportunity.findMany.mockResolvedValue([
+      row(1, { organizationName: 'Зелёная инициатива' }),
+    ]);
+
+    await service.list({ limit: 20, q: 'Зеленая инициатива' }, null);
+
+    const where = JSON.stringify(prisma.opportunity.findMany.mock.calls[0][0].where);
+    expect(where).toContain('organizationName');
+    expect(where).toContain('зеленая');
+    expect(where).toContain('зелёная');
+  });
+
+  it('does not turn generic initiative wording into an empty exact search', async () => {
+    prisma.opportunity.findMany.mockResolvedValue([row(1)]);
+
+    await service.list({ limit: 20, q: 'инициатива' }, null);
+
+    const where = JSON.stringify(prisma.opportunity.findMany.mock.calls[0][0].where);
+    expect(where).not.toContain('инициатива');
+  });
+
+  it('requires both requested topic and city for structured catalog queries', async () => {
+    prisma.opportunity.findMany.mockResolvedValue([
+      row(1, { category: 'children', location: 'Санкт-Петербург, школьный центр' }),
+    ]);
+
+    await service.list({ limit: 20, q: 'помочь детям Санкт-Петербург' }, null);
+
+    const where = JSON.stringify(prisma.opportunity.findMany.mock.calls[0][0].where);
+    expect(where).toContain('children');
+    expect(where).toContain('education');
+    expect(where).toContain('Санкт-Петербург');
+    expect(where).not.toContain('ecology');
   });
 });
 

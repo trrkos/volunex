@@ -11,10 +11,9 @@ interface MapStatsOpportunity {
 
 interface MapStatsProps {
   opportunities: MapStatsOpportunity[];
-  radiusKm: number | null;
 }
 
-export function MapStats({ opportunities, radiusKm }: MapStatsProps) {
+export function MapStats({ opportunities }: MapStatsProps) {
   const total = opportunities.length;
   if (total === 0) return null;
 
@@ -41,7 +40,7 @@ export function MapStats({ opportunities, radiusKm }: MapStatsProps) {
           {total}
         </div>
         <div className="text-xs text-gray-400 mt-0.5 whitespace-nowrap">
-          {radiusKm != null ? `в ${radiusKm} км` : 'инициатив'}
+          инициатив
         </div>
       </div>
 

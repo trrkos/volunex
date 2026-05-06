@@ -64,9 +64,9 @@ export function AddressSearch({ onSelect }: AddressSearchProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => results.length > 0 && setOpen(true)}
-          placeholder="Поиск по адресу или месту..."
-          className="flex-1 text-sm text-gray-700 placeholder-gray-400 outline-none bg-transparent min-w-0"
-          aria-label="Поиск по адресу"
+          placeholder="Перейти к адресу или району..."
+          className="block flex-1 min-w-0 border-0 bg-transparent p-0 text-sm text-gray-700 placeholder-gray-400 outline-none ring-0 focus:border-0 focus:outline-none focus:ring-0 focus-visible:outline-none"
+          aria-label="Поиск адреса на карте"
         />
         {query && (
           <button

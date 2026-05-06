@@ -32,6 +32,53 @@ const getCatalogSearchHaystack = (opportunity: Opportunity): string =>
         ...(opportunity.tags ?? []),
     ].map(normalizeCatalogSearchText).join(' ');
 
+const CATALOG_SEARCH_STOPWORDS = new Set([
+    'хочу',
+    'найти',
+    'показать',
+    'подобрать',
+    'проект',
+    'проекты',
+    'проектов',
+    'помощь',
+    'помочь',
+    'помогать',
+    'волонтерство',
+    'волонтерства',
+    'волонтёрство',
+    'волонтёрства',
+]);
+
+const getCatalogSearchTerms = (value: string): string[] =>
+    Array.from(new Set(
+        normalizeCatalogSearchText(value)
+            .split(/\s+/)
+            .map((term) => term.replace(/[^\p{L}\p{N}-]+/gu, '').trim())
+            .filter((term) => term.length > 2 && !CATALOG_SEARCH_STOPWORDS.has(term)),
+    ));
+
+const getCatalogSearchStem = (term: string): string => {
+    if (term.includes('-')) return term;
+    if (term.length <= 5) return term;
+    return term.replace(/(иями|ями|ами|ого|ему|ыми|ими|ая|ое|ые|ий|ый|ой|ам|ям|ах|ях|ов|ев|ом|ем|е|у|ю|а|я|ы|и)$/u, '');
+};
+
+const matchesCatalogSearchQuery = (opportunity: Opportunity, query: string): boolean => {
+    const normalizedQuery = normalizeCatalogSearchText(query);
+    if (!normalizedQuery) return true;
+
+    const haystack = getCatalogSearchHaystack(opportunity);
+    if (haystack.includes(normalizedQuery)) return true;
+
+    const terms = getCatalogSearchTerms(normalizedQuery);
+    if (terms.length === 0) return true;
+
+    return terms.every((term) => {
+        const stem = getCatalogSearchStem(term);
+        return haystack.includes(term) || (stem.length > 2 && haystack.includes(stem));
+    });
+};
+
 const SEARCH_DEBOUNCE_MS = 350;
 
 const ProgressBar = ({ current, total, minimal = false }: { current: number, total: number, minimal?: boolean }) => {
@@ -401,12 +448,14 @@ export const OpportunitiesPage: React.FC = () => {
         const q = normalizeCatalogSearchText(searchQuery);
         const cat = activeCategory;
 
-        // server already filters by q/cat/type, but we keep client guardrails (hidden/archived + sorting)
+        const backendSearchActive = q.length > 0;
+
+        // Server already filters by q/cat/type. Keep client guardrails for visibility and tab filters,
+        // but do not re-apply phrase matching to backend-filtered q results.
         const list = items.filter((o) => {
             if (!canSee(o)) return false;
-            // safety: if backend doesn’t yet filter fully
             const matchesType = cat === 'all' || o.type === cat || o.category === cat;
-            const matchesSearch = !q || getCatalogSearchHaystack(o).includes(q);
+            const matchesSearch = backendSearchActive ? true : matchesCatalogSearchQuery(o, q);
             return matchesType && matchesSearch;
         });
 
