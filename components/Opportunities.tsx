@@ -7,7 +7,7 @@ import { ApplicationStatus, Opportunity, OpportunityType, UserRole } from '../ty
 import { PageContainer } from './ui/Layouts';
 import { useAppStore } from '../store';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, Input, SelectField, SkeletonBox, SkeletonCard, toast } from './ui';
+import { Button, EmptyState, Input, SelectField, SkeletonCard, toast } from './ui';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../utils/apiError';
 import type { ApiError } from '../api';
@@ -31,6 +31,8 @@ const getCatalogSearchHaystack = (opportunity: Opportunity): string =>
         getCategoryLabel(opportunity.category),
         ...(opportunity.tags ?? []),
     ].map(normalizeCatalogSearchText).join(' ');
+
+const SEARCH_DEBOUNCE_MS = 350;
 
 const ProgressBar = ({ current, total, minimal = false }: { current: number, total: number, minimal?: boolean }) => {
     const percentage = Math.min(100, (current / total) * 100);
@@ -304,6 +306,7 @@ export const OpportunitiesPage: React.FC = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [listError, setListError] = useState<ApiError | null>(null);
+    const [searchDraft, setSearchDraft] = useState(searchQuery);
     const myApplicationsByOppId = useMemo(() => {
         if (!currentUser) return new Map<string, ApplicationStatus>();
         const pairs = applications
@@ -379,6 +382,21 @@ export const OpportunitiesPage: React.FC = () => {
         void loadFirst();
     }, [activeCategory, searchQuery, activeSort]);
 
+    useEffect(() => {
+        setSearchDraft(searchQuery);
+    }, [searchQuery]);
+
+    useEffect(() => {
+        const nextQuery = searchDraft.trim();
+        if (nextQuery === searchQuery) return;
+
+        const timeoutId = window.setTimeout(() => {
+            setParams({ q: nextQuery });
+        }, SEARCH_DEBOUNCE_MS);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [searchDraft, searchQuery, activeCategory, activeSort]);
+
     const filtered = useMemo(() => {
         const q = normalizeCatalogSearchText(searchQuery);
         const cat = activeCategory;
@@ -434,62 +452,53 @@ export const OpportunitiesPage: React.FC = () => {
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                         <div className="w-full">
                             <div role="group" aria-label={t('opportunities.filterLabel', 'Filter opportunities')} className="flex flex-wrap gap-2">
-                                {isLoading
-                                    ? categories.map(({ value }) => (
-                                        <React.Fragment key={value}><SkeletonBox className="h-10 w-24 rounded-full" /></React.Fragment>
-                                    ))
-                                    : categories.map(({ value, label }) => (
-                                        <Button
-                                            key={value}
-                                            onClick={() => setParams({ cat: value })}
-                                            variant={activeCategory === value ? 'primary' : 'secondary'}
-                                            size="sm"
-                                            aria-pressed={activeCategory === value}
-                                            className="whitespace-nowrap px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider border"
-                                        >
-                                            {label}
-                                        </Button>
-                                    ))}
+                                {categories.map(({ value, label }) => (
+                                    <Button
+                                        key={value}
+                                        onClick={() => setParams({ cat: value })}
+                                        variant={activeCategory === value ? 'primary' : 'secondary'}
+                                        size="sm"
+                                        aria-pressed={activeCategory === value}
+                                        className="whitespace-nowrap px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider border"
+                                    >
+                                        {label}
+                                    </Button>
+                                ))}
                             </div>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
                         <div className="w-full">
-                            {isLoading ? (
-                                <SkeletonBox className="h-11 w-full" />
-                            ) : (
-                                <Input
-                                    aria-label={t('opportunities.searchAria')}
-                                    icon={Search}
-                                    type="text"
-                                    placeholder={t('opportunities.searchPlaceholder')}
-                                    value={searchQuery}
-                                    onChange={(e) => setParams({ q: e.target.value })}
-                                />
-                            )}
+                            <Input
+                                aria-label={t('opportunities.searchAria')}
+                                icon={Search}
+                                type="text"
+                                placeholder={t('opportunities.searchPlaceholder')}
+                                value={searchDraft}
+                                onChange={(e) => setSearchDraft(e.target.value)}
+                            />
                         </div>
                         <div className="w-full md:w-56">
-                            {isLoading ? (
-                                <SkeletonBox className="h-11 w-full" />
-                            ) : (
-                                <SelectField
-                                    label={t('opportunities.sortLabel')}
-                                    value={activeSort}
-                                    onChange={(v) => setParams({ sort: v })}
-                                    options={sortOptions}
-                                />
-                            )}
+                            <SelectField
+                                label={t('opportunities.sortLabel')}
+                                value={activeSort}
+                                onChange={(v) => setParams({ sort: v })}
+                                options={sortOptions}
+                            />
                         </div>
                     </div>
                 </div>
                 <div className="max-w-7xl mx-auto mt-3 flex items-center justify-between text-xs text-stone-500 dark:text-gray-400">
                     <div>{t('opportunities.results', { count: filtered.length })}</div>
-                    {(activeCategory !== 'all' || searchQuery || activeSort !== 'relevance') && (
+                    {(activeCategory !== 'all' || searchDraft || activeSort !== 'relevance') && (
                         <button
                             type="button"
                             className="text-amber-700 hover:text-amber-800 font-bold uppercase tracking-widest"
-                            onClick={() => setParams({ cat: 'all', q: '', sort: 'relevance' })}
+                            onClick={() => {
+                                setSearchDraft('');
+                                setParams({ cat: 'all', q: '', sort: 'relevance' });
+                            }}
                         >
                             {t('opportunities.resetFilters')}
                         </button>
@@ -553,7 +562,10 @@ export const OpportunitiesPage: React.FC = () => {
                       ) : (
                         <Button
                           variant="ghost"
-                          onClick={() => setParams({ cat: 'all', q: '', sort: 'relevance' })}
+                          onClick={() => {
+                            setSearchDraft('');
+                            setParams({ cat: 'all', q: '', sort: 'relevance' });
+                          }}
                           className="text-amber-600 text-sm font-bold uppercase tracking-wider hover:text-amber-700 border-b-2 border-amber-100 hover:border-amber-400 pb-1 rounded-none px-0"
                         >
                           {t('opportunities.resetFilters')}
