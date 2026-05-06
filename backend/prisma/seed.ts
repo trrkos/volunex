@@ -5,6 +5,11 @@ import {
   ApplicationStatus,
   OpportunityType,
   OrgMemberRole,
+  OrgConversationPriority,
+  OrgConversationState,
+  OrgVerificationStatus,
+  ModerationReportStatus,
+  ModerationTargetType,
   HourEntryStatus,
   ReviewTargetType,
   Prisma,
@@ -19,11 +24,14 @@ const DEFAULT_CATEGORIES = [
   'animals',
   'elderly',
   'health',
+  'medicine',
   'urban',
   'education',
   'culture',
   'social',
   'sport',
+  'events',
+  'online',
   'it',
   'mentorship',
 ];
@@ -56,6 +64,7 @@ const SEED_USERS: {
 }[] = [
   { email: 'admin@volunex.local', password: 'AdminVolunex2026!', name: 'Test Admin', role: UserRole.ADMIN },
   { email: 'moderator@volunex.local', password: 'VolunexMod2026!', name: 'Test Moderator', role: UserRole.MODERATOR },
+  { email: 'moderator.demo001@dobro.local', password: 'VolunexMod2026!', name: 'Светлана Модераторова', role: UserRole.MODERATOR },
   {
     email: 'organizer@volunex.local',
     password: 'VolunexOrg2026!',
@@ -82,33 +91,35 @@ const SALT_ROUNDS = 12;
 const SEED_VOL_PASSWORD = 'Seed2026Volunteer!';
 const SEED_ORG_PASSWORD = 'VolunexOrg2026!';
 
-const SEED_ORGANIZERS: {
+type OrganizerSeed = {
   email: string;
   name: string;
   city: string;
   skills: string[];
   bio: string;
-}[] = [
+};
+
+const BASE_SEED_ORGANIZERS: OrganizerSeed[] = [
   {
     email: 'rkk.organizer@dobro.local',
-    name: 'Российский Красный Крест',
+    name: 'Город здоровья',
     city: 'Москва',
     skills: ['здоровье', 'донорство', 'первая помощь'],
-    bio: 'Демо-профиль Российского Красного Креста: донорские, медицинские и обучающие инициативы.',
+    bio: 'Демо-профиль центра «Город здоровья»: донорские, медицинские и обучающие инициативы.',
   },
   {
     email: 'victory.organizer@dobro.local',
-    name: 'Волонтёры Победы',
+    name: 'Память города',
     city: 'Москва',
     skills: ['события', 'история', 'городские команды'],
-    bio: 'Демо-профиль движения «Волонтёры Победы»: городские события, культура и работа с командами.',
+    bio: 'Демо-профиль сообщества «Память города»: городские события, культура и работа с командами.',
   },
   {
     email: 'animals.organizer@dobro.local',
-    name: 'Фонд помощи животным',
+    name: 'Дом хвостов Казань',
     city: 'Казань',
     skills: ['животные', 'приюты', 'забота'],
-    bio: 'Демо-профиль фонда помощи животным: приюты, уход, выгул и адаптация питомцев.',
+    bio: 'Демо-профиль приюта «Дом хвостов Казань»: уход, выгул и адаптация питомцев.',
   },
   {
     email: 'teplo.organizer@dobro.local',
@@ -119,14 +130,126 @@ const SEED_ORGANIZERS: {
   },
 ];
 
+const ADDITIONAL_SEED_ORGANIZERS: OrganizerSeed[] = [
+  {
+    email: 'organizer.demo001@dobro.local',
+    name: 'Лапа рядом',
+    city: 'Москва',
+    skills: ['животные', 'приюты', 'фото животных'],
+    bio: 'Демо-профиль московского проекта «Лапа рядом»: приюты, выгул, социализация и помощь с кормом.',
+  },
+  {
+    email: 'organizer.demo002@dobro.local',
+    name: 'Дом хвостов',
+    city: 'Москва',
+    skills: ['животные', 'ветеринария', 'логистика'],
+    bio: 'Демо-профиль приюта «Дом хвостов»: спокойная помощь животным и подготовка к пристройству.',
+  },
+  {
+    email: 'organizer.demo003@dobro.local',
+    name: 'Зелёный город',
+    city: 'Москва',
+    skills: ['экология', 'городские сады', 'раздельный сбор'],
+    bio: 'Демо-профиль экоцентра «Зелёный город»: субботники, деревья, дворы и просветительские события.',
+  },
+  {
+    email: 'organizer.demo004@dobro.local',
+    name: 'Чистый берег',
+    city: 'Санкт-Петербург',
+    skills: ['экология', 'реки', 'события'],
+    bio: 'Демо-профиль инициативы «Чистый берег»: уборки берегов, раздельный сбор и городские экоуроки.',
+  },
+  {
+    email: 'organizer.demo005@dobro.local',
+    name: 'Наставники будущего',
+    city: 'Москва',
+    skills: ['дети', 'образование', 'наставничество'],
+    bio: 'Демо-профиль фонда «Наставники будущего»: поддержка школьников, кружки и карьерные встречи.',
+  },
+  {
+    email: 'organizer.demo006@dobro.local',
+    name: 'Культурный мост',
+    city: 'Санкт-Петербург',
+    skills: ['культура', 'музеи', 'архивы'],
+    bio: 'Демо-профиль центра «Культурный мост»: музейные события, архивы и семейные экскурсии.',
+  },
+  {
+    email: 'organizer.demo007@dobro.local',
+    name: 'Спорт рядом',
+    city: 'Екатеринбург',
+    skills: ['спорт', 'инклюзия', 'мероприятия'],
+    bio: 'Демо-профиль команды «Спорт рядом»: забеги, турниры и городские спортивные события.',
+  },
+  {
+    email: 'organizer.demo008@dobro.local',
+    name: 'Добрые маршруты',
+    city: 'Новосибирск',
+    skills: ['социальная помощь', 'логистика', 'город'],
+    bio: 'Демо-профиль проекта «Добрые маршруты»: доставка помощи, сопровождение и городская навигация.',
+  },
+  {
+    email: 'organizer.demo009@dobro.local',
+    name: 'Серебряный век',
+    city: 'Москва',
+    skills: ['пожилые', 'цифровая грамотность', 'поддержка'],
+    bio: 'Демо-профиль центра «Серебряный век»: поддержка старших жителей, звонки и обучение цифровым сервисам.',
+  },
+  {
+    email: 'organizer.demo010@dobro.local',
+    name: 'Городской урожай',
+    city: 'Казань',
+    skills: ['экология', 'городские сады', 'семьи'],
+    bio: 'Демо-профиль инициативы «Городской урожай»: дворовые сады, компостирование и семейные экоакции.',
+  },
+  {
+    email: 'organizer.demo011@dobro.local',
+    name: 'Волонтёрский центр Север',
+    city: 'Санкт-Петербург',
+    skills: ['события', 'координация', 'городские команды'],
+    bio: 'Демо-профиль городского центра «Север»: заявки, команды, массовые события и обучение новичков.',
+  },
+  {
+    email: 'organizer.demo012@dobro.local',
+    name: 'Онлайн-наставники',
+    city: 'Москва',
+    skills: ['онлайн', 'образование', 'менторство'],
+    bio: 'Демо-профиль команды «Онлайн-наставники»: удалённые уроки, тексты, дизайн и помощь НКО из дома.',
+  },
+  {
+    email: 'organizer.demo013@dobro.local',
+    name: 'Точка помощи',
+    city: 'Екатеринбург',
+    skills: ['гуманитарная помощь', 'склад', 'семьи'],
+    bio: 'Демо-профиль гуманитарного центра «Точка помощи»: наборы, склад, доставка и поддержка семей.',
+  },
+  {
+    email: 'organizer.demo014@dobro.local',
+    name: 'Сибирская школа добра',
+    city: 'Новосибирск',
+    skills: ['образование', 'культура', 'подростки'],
+    bio: 'Демо-профиль «Сибирской школы добра»: лекции, культурные проекты и наставничество для подростков.',
+  },
+  {
+    email: 'organizer.demo015@dobro.local',
+    name: 'Маршрут здоровья',
+    city: 'Казань',
+    skills: ['медицина', 'здоровье', 'пациенты'],
+    bio: 'Демо-профиль проекта «Маршрут здоровья»: поликлиники, донорские акции и школы здоровья.',
+  },
+];
+
+const SEED_ORGANIZERS: OrganizerSeed[] = [...BASE_SEED_ORGANIZERS, ...ADDITIONAL_SEED_ORGANIZERS];
+
 /** 21 волонтёр: целевые часы для лидерборда и demo-flow (разброс 5–120) */
-const SEED_VOLUNTEERS: {
+type VolunteerSeed = {
   email: string;
   name: string;
   city: string;
   skills: string[];
   targetHours: number;
-}[] = [
+};
+
+const BASE_SEED_VOLUNTEERS: VolunteerSeed[] = [
   { email: 'vol.seed1@dobro.local', name: 'Анна Иванова', city: 'Москва', skills: ['медицина', 'педагогика', 'первая помощь'], targetHours: 120 },
   { email: 'vol.seed2@dobro.local', name: 'Дмитрий Соколов', city: 'Санкт-Петербург', skills: ['IT', 'английский язык', 'аналитика'], targetHours: 95 },
   { email: 'vol.seed3@dobro.local', name: 'Елена Морозова', city: 'Казань', skills: ['вождение', 'экология', 'организация субботников'], targetHours: 88 },
@@ -150,6 +273,55 @@ const SEED_VOLUNTEERS: {
   { email: 'vol.seed21@dobro.local', name: 'Юлия Осипова', city: 'Екатеринбург', skills: ['НКО', 'дизайн', 'презентации'], targetHours: 9 },
 ];
 
+const ADDITIONAL_VOLUNTEER_PROFILES: Array<Omit<VolunteerSeed, 'email'>> = [
+  { name: 'Анна Волонтёрова', city: 'Москва', skills: ['животные', 'собаки', 'приют'], targetHours: 64 },
+  { name: 'Михаил Добров', city: 'Москва', skills: ['экология', 'субботники', 'раздельный сбор'], targetHours: 58 },
+  { name: 'Мария Соколова', city: 'Москва', skills: ['дети', 'математика', 'наставничество'], targetHours: 72 },
+  { name: 'Иван Помогайкин', city: 'Москва', skills: ['пожилые', 'доставка', 'сопровождение'], targetHours: 44 },
+  { name: 'Елена Северова', city: 'Москва', skills: ['медицина', 'донорство', 'регистрация'], targetHours: 51 },
+  { name: 'Алексей Лучин', city: 'Казань', skills: ['животные', 'логистика', 'фото'], targetHours: 38 },
+  { name: 'Наталья Ветрова', city: 'Санкт-Петербург', skills: ['экология', 'реки', 'просвещение'], targetHours: 47 },
+  { name: 'Кирилл Мостов', city: 'Санкт-Петербург', skills: ['культура', 'музеи', 'архив'], targetHours: 33 },
+  { name: 'Полина Ритмова', city: 'Екатеринбург', skills: ['спорт', 'регистрация', 'инклюзия'], targetHours: 29 },
+  { name: 'Денис Заботин', city: 'Екатеринбург', skills: ['социальная помощь', 'склад', 'логистика'], targetHours: 41 },
+  { name: 'Оксана Лекторова', city: 'Новосибирск', skills: ['образование', 'подростки', 'лекции'], targetHours: 35 },
+  { name: 'Роман Сибирцев', city: 'Новосибирск', skills: ['культура', 'тексты', 'экскурсии'], targetHours: 26 },
+  { name: 'Валерия Онлайн', city: 'Москва', skills: ['онлайн', 'английский язык', 'тексты'], targetHours: 22 },
+  { name: 'Григорий Новиков', city: 'Казань', skills: ['без опыта', 'животные', 'выходные'], targetHours: 12 },
+  { name: 'Алина Тихая', city: 'Москва', skills: ['звонки', 'пожилые', 'эмпатия'], targetHours: 18 },
+  { name: 'София Клёнова', city: 'Москва', skills: ['экология', 'деревья', 'карты'], targetHours: 25 },
+  { name: 'Пётр Медведев', city: 'Санкт-Петербург', skills: ['события', 'координация', 'культура'], targetHours: 31 },
+  { name: 'Ирина Заречная', city: 'Казань', skills: ['медицина', 'пациенты', 'навигация'], targetHours: 39 },
+  { name: 'Тимур Камалов', city: 'Казань', skills: ['экология', 'дети', 'игры'], targetHours: 20 },
+  { name: 'Кристина Уральская', city: 'Екатеринбург', skills: ['дети', 'спорт', 'праздники'], targetHours: 24 },
+  { name: 'Максим Ясный', city: 'Новосибирск', skills: ['онлайн', 'дизайн', 'презентации'], targetHours: 16 },
+  { name: 'Людмила Добрая', city: 'Москва', skills: ['пожилые', 'цифровая грамотность', 'терпение'], targetHours: 37 },
+  { name: 'Артур Садов', city: 'Москва', skills: ['городские сады', 'экология', 'выходные'], targetHours: 28 },
+  { name: 'Виктория Светлова', city: 'Санкт-Петербург', skills: ['дети', 'чтение', 'театр'], targetHours: 17 },
+  { name: 'Никита Ладный', city: 'Екатеринбург', skills: ['здоровье', 'забег', 'регистрация'], targetHours: 27 },
+  { name: 'Ева Платонова', city: 'Новосибирск', skills: ['животные', 'фото', 'соцсети'], targetHours: 14 },
+  { name: 'Семён Вечеров', city: 'Москва', skills: ['вечером', 'социальная помощь', 'склад'], targetHours: 19 },
+  { name: 'Диана Бережная', city: 'Санкт-Петербург', skills: ['пожилые', 'сопровождение', 'звонки'], targetHours: 21 },
+  { name: 'Матвей Орлов', city: 'Казань', skills: ['спорт', 'события', 'медиа'], targetHours: 13 },
+  { name: 'Анастасия Учёнова', city: 'Новосибирск', skills: ['математика', 'проверка заданий', 'онлайн'], targetHours: 11 },
+  { name: 'Фёдор Начинаев', city: 'Москва', skills: ['без опыта', 'выходные', 'животные'], targetHours: 4 },
+  { name: 'Ольга Первыйшаг', city: 'Санкт-Петербург', skills: ['без опыта', 'экология', 'события'], targetHours: 3 },
+  { name: 'Лев Новичков', city: 'Казань', skills: ['без опыта', 'корм', 'приют'], targetHours: 2 },
+  { name: 'Мила Стартова', city: 'Екатеринбург', skills: ['без опыта', 'дети', 'спорт'], targetHours: 2 },
+  { name: 'Яна Нулевая', city: 'Москва', skills: ['онлайн', 'тексты'], targetHours: 0 },
+  { name: 'Борис Спокойный', city: 'Новосибирск', skills: ['культура'], targetHours: 0 },
+  { name: 'Вера Холодныйстарт', city: 'Казань', skills: ['животные'], targetHours: 0 },
+  { name: 'Илья Новаяроль', city: 'Санкт-Петербург', skills: ['экология'], targetHours: 0 },
+  { name: 'Тамара Пробная', city: 'Екатеринбург', skills: ['социальная помощь'], targetHours: 0 },
+];
+
+const ADDITIONAL_SEED_VOLUNTEERS: VolunteerSeed[] = ADDITIONAL_VOLUNTEER_PROFILES.map((profile, index) => ({
+  email: `vol.demo${String(index + 1).padStart(3, '0')}@dobro.local`,
+  ...profile,
+}));
+
+const SEED_VOLUNTEERS: VolunteerSeed[] = [...BASE_SEED_VOLUNTEERS, ...ADDITIONAL_SEED_VOLUNTEERS];
+
 /** Топ-3: id бейджей из таблицы BADGES ниже */
 const TOP3_BADGES: [number, string[]][] = [
   [0, ['hours_100', 'top_volunteer', 'certificate_1']],
@@ -157,46 +329,81 @@ const TOP3_BADGES: [number, string[]][] = [
   [2, ['hours_50', 'categories_3']],
 ];
 
-const ORGANIZATIONS: { id: string; name: string; address: string; contactEmail: string; contactPhone?: string; ownerEmail: string }[] = [
+type OrganizationSeed = {
+  id: string;
+  name: string;
+  address: string;
+  contactEmail: string;
+  contactPhone?: string;
+  ownerEmail: string;
+  isVerified?: boolean;
+};
+
+const BASE_ORGANIZATIONS: OrganizationSeed[] = [
   {
     id: 'seed-org-rkk',
-    name: 'Российский Красный Крест',
-    address: 'Москва, Никитский бульвар, 9',
-    contactEmail: 'volunteer@redcross.ru',
-    contactPhone: '+7 (495) 000-00-01',
+    name: 'Город здоровья',
+    address: 'Москва, демо-центр здоровья, зал 1',
+    contactEmail: 'health@dobro.local',
+    contactPhone: '+7 (000) 000-00-01',
     ownerEmail: 'rkk.organizer@dobro.local',
+    isVerified: true,
   },
   {
     id: 'seed-org-pobedy',
-    name: 'Волонтёры Победы',
-    address: 'Москва, Поклонная гора',
-    contactEmail: 'volunteer@victorymuseum.ru',
-    contactPhone: '+7 (495) 000-00-02',
+    name: 'Память города',
+    address: 'Москва, демо-пространство истории',
+    contactEmail: 'memory@dobro.local',
+    contactPhone: '+7 (000) 000-00-02',
     ownerEmail: 'victory.organizer@dobro.local',
+    isVerified: true,
   },
   {
     id: 'seed-org-dobry-gorod',
     name: 'Добрый город',
-    address: 'Санкт-Петербург, Невский пр., 28',
-    contactEmail: 'hello@dobrygorod.ru',
+    address: 'Санкт-Петербург, демо-центр городских проектов',
+    contactEmail: 'hello@dobro.local',
     ownerEmail: 'organizer@volunex.local',
+    isVerified: true,
   },
   {
     id: 'seed-org-teplo',
     name: 'Тепло рядом',
-    address: 'Екатеринбург, ул. Малышева, 44',
-    contactEmail: 'hello@teploryadom.ru',
-    contactPhone: '+7 (343) 000-00-04',
+    address: 'Екатеринбург, демо-центр социальной помощи',
+    contactEmail: 'teplo@dobro.local',
+    contactPhone: '+7 (000) 000-00-04',
     ownerEmail: 'teplo.organizer@dobro.local',
+    isVerified: true,
   },
   {
     id: 'seed-org-animals',
-    name: 'Фонд помощи животным',
-    address: 'Казань, ул. Баумана, 1',
-    contactEmail: 'help@animals-fund.ru',
+    name: 'Дом хвостов Казань',
+    address: 'Казань, демо-приют Лучик',
+    contactEmail: 'tails-kazan@dobro.local',
     ownerEmail: 'animals.organizer@dobro.local',
+    isVerified: true,
   },
 ];
+
+const ADDITIONAL_ORGANIZATIONS: OrganizationSeed[] = [
+  { id: 'seed-org-lapa-ryadom', name: 'Лапа рядом', address: 'Москва, демо-приют Северный', contactEmail: 'lapa@dobro.local', contactPhone: '+7 (000) 000-00-05', ownerEmail: 'organizer.demo001@dobro.local', isVerified: true },
+  { id: 'seed-org-dom-hvostov', name: 'Дом хвостов', address: 'Москва, демо-центр помощи животным', contactEmail: 'tails@dobro.local', contactPhone: '+7 (000) 000-00-06', ownerEmail: 'organizer.demo002@dobro.local', isVerified: true },
+  { id: 'seed-org-zeleny-gorod', name: 'Зелёный город', address: 'Москва, демо-экоцентр', contactEmail: 'green@dobro.local', ownerEmail: 'organizer.demo003@dobro.local', isVerified: true },
+  { id: 'seed-org-chisty-bereg', name: 'Чистый берег', address: 'Санкт-Петербург, демо-экоштаб', contactEmail: 'shore@dobro.local', ownerEmail: 'organizer.demo004@dobro.local', isVerified: false },
+  { id: 'seed-org-nastavniki', name: 'Наставники будущего', address: 'Москва, демо-центр наставничества', contactEmail: 'mentors@dobro.local', ownerEmail: 'organizer.demo005@dobro.local', isVerified: true },
+  { id: 'seed-org-kulturny-most', name: 'Культурный мост', address: 'Санкт-Петербург, демо-культурный центр', contactEmail: 'culture@dobro.local', ownerEmail: 'organizer.demo006@dobro.local', isVerified: true },
+  { id: 'seed-org-sport-ryadom', name: 'Спорт рядом', address: 'Екатеринбург, демо-спортштаб', contactEmail: 'sport@dobro.local', ownerEmail: 'organizer.demo007@dobro.local', isVerified: true },
+  { id: 'seed-org-dobrye-marshruty', name: 'Добрые маршруты', address: 'Новосибирск, демо-логистический центр', contactEmail: 'routes@dobro.local', ownerEmail: 'organizer.demo008@dobro.local', isVerified: false },
+  { id: 'seed-org-serebryany-vek', name: 'Серебряный век', address: 'Москва, демо-центр старшего поколения', contactEmail: 'silver@dobro.local', ownerEmail: 'organizer.demo009@dobro.local', isVerified: true },
+  { id: 'seed-org-gorodskoy-urozhay', name: 'Городской урожай', address: 'Казань, демо-городской сад', contactEmail: 'harvest@dobro.local', ownerEmail: 'organizer.demo010@dobro.local', isVerified: false },
+  { id: 'seed-org-center-sever', name: 'Волонтёрский центр Север', address: 'Санкт-Петербург, демо-волонтёрский центр', contactEmail: 'sever@dobro.local', ownerEmail: 'organizer.demo011@dobro.local', isVerified: true },
+  { id: 'seed-org-online-mentors', name: 'Онлайн-наставники', address: 'Удалённо, demo workspace', contactEmail: 'online@dobro.local', ownerEmail: 'organizer.demo012@dobro.local', isVerified: true },
+  { id: 'seed-org-tochka-pomoschi', name: 'Точка помощи', address: 'Екатеринбург, демо-гуманитарный склад', contactEmail: 'aid@dobro.local', ownerEmail: 'organizer.demo013@dobro.local', isVerified: false },
+  { id: 'seed-org-sibir-school', name: 'Сибирская школа добра', address: 'Новосибирск, демо-образовательный центр', contactEmail: 'school@dobro.local', ownerEmail: 'organizer.demo014@dobro.local', isVerified: true },
+  { id: 'seed-org-health-route', name: 'Маршрут здоровья', address: 'Казань, демо-центр здоровья', contactEmail: 'route-health@dobro.local', ownerEmail: 'organizer.demo015@dobro.local', isVerified: true },
+];
+
+const ORGANIZATIONS: OrganizationSeed[] = [...BASE_ORGANIZATIONS, ...ADDITIONAL_ORGANIZATIONS];
 
 const ORG_INDEX_MAP: Record<number, number> = {
   0: 0,
@@ -212,7 +419,7 @@ const ORG_INDEX_MAP: Record<number, number> = {
 };
 
 function organizationForSeedIndex(orgIndex: number) {
-  return ORGANIZATIONS[ORG_INDEX_MAP[orgIndex] ?? orgIndex] ?? ORGANIZATIONS[2];
+  return ORGANIZATIONS[orgIndex] ?? ORGANIZATIONS[ORG_INDEX_MAP[orgIndex] ?? orgIndex] ?? ORGANIZATIONS[2];
 }
 
 type OppSeed = {
@@ -229,6 +436,8 @@ type OppSeed = {
   spotsFilled?: number;
   tags: string[];
   isPast: boolean;
+  state?: 'active' | 'draft' | 'hidden' | 'closed' | 'archived';
+  hiddenReason?: string;
 };
 
 const CITY_COORDS: { lat: number; lng: number }[] = [
@@ -838,7 +1047,232 @@ const ENRICHED_OPPORTUNITIES: OppSeed[] = [
   },
 ];
 
-const OPPORTUNITIES: OppSeed[] = [...CORE_OPPORTUNITIES, ...ENRICHED_OPPORTUNITIES];
+const CITY_NAMES = ['Москва', 'Санкт-Петербург', 'Казань', 'Екатеринбург', 'Новосибирск'];
+
+const MATRIX_CATEGORIES = [
+  'animals',
+  'ecology',
+  'children',
+  'elderly',
+  'health',
+  'medicine',
+  'education',
+  'culture',
+  'sport',
+  'social',
+  'events',
+  'online',
+];
+
+const CATEGORY_TAGS: Record<string, string[]> = {
+  animals: ['животные', 'приют', 'собаки', 'кошки', 'без опыта'],
+  ecology: ['экология', 'выходные', 'раздельный сбор', 'парк', 'без опыта'],
+  children: ['дети', 'подростки', 'наставничество', 'образование'],
+  elderly: ['пожилые', 'пенсионеры', 'поддержка', 'сопровождение'],
+  health: ['здоровье', 'донорство', 'регистрация', 'пациенты'],
+  medicine: ['медицина', 'поликлиника', 'пациенты', 'навигация'],
+  education: ['образование', 'уроки', 'лекции', 'наставник'],
+  culture: ['культура', 'музей', 'архив', 'экскурсия'],
+  sport: ['спорт', 'забег', 'турнир', 'регистрация'],
+  social: ['социальная помощь', 'семьи', 'склад', 'доставка'],
+  events: ['мероприятия', 'координация', 'регистрация', 'выходные'],
+  online: ['онлайн', 'удаленно', 'из дома', 'вечером'],
+};
+
+const CATEGORY_TITLE_PREFIX: Record<string, string> = {
+  animals: 'Помощь животным',
+  ecology: 'Эко-акция',
+  children: 'Поддержка детей',
+  elderly: 'Помощь пожилым',
+  health: 'Волонтёры здоровья',
+  medicine: 'Медицинская навигация',
+  education: 'Образовательная встреча',
+  culture: 'Культурное событие',
+  sport: 'Спортивное событие',
+  social: 'Социальная помощь',
+  events: 'Городское событие',
+  online: 'Онлайн-волонтёрство',
+};
+
+function orgIndexForCategory(category: string, cityIdx: number): number {
+  if (category === 'animals') return cityIdx === 2 ? 4 : cityIdx === 0 ? 5 : 6;
+  if (category === 'ecology') return cityIdx === 1 ? 8 : cityIdx === 2 ? 14 : 7;
+  if (category === 'children' || category === 'education') return cityIdx === 4 ? 18 : 9;
+  if (category === 'elderly') return cityIdx === 0 ? 13 : 3;
+  if (category === 'health' || category === 'medicine') return cityIdx === 2 ? 19 : 0;
+  if (category === 'culture') return cityIdx === 1 ? 10 : 18;
+  if (category === 'sport') return 11;
+  if (category === 'social') return cityIdx === 4 ? 12 : 15;
+  if (category === 'events') return cityIdx === 1 ? 16 : 2;
+  if (category === 'online') return 17;
+  return 2;
+}
+
+function cityLocation(cityIdx: number, category: string, variant: number): string {
+  const city = CITY_NAMES[cityIdx];
+  if (category === 'online') return `Удаленно, команда ${city}`;
+  const placeByCategory: Record<string, string> = {
+    animals: variant % 2 === 0 ? 'демо-приют' : 'городская площадка пристройства',
+    ecology: variant % 2 === 0 ? 'парк' : 'набережная',
+    children: variant % 2 === 0 ? 'семейный центр' : 'школьный коворкинг',
+    elderly: variant % 2 === 0 ? 'центр старшего поколения' : 'районный штаб помощи',
+    health: variant % 2 === 0 ? 'донорский пункт' : 'школа здоровья',
+    medicine: variant % 2 === 0 ? 'поликлиника' : 'больничный корпус',
+    education: variant % 2 === 0 ? 'лекторий' : 'молодёжный центр',
+    culture: variant % 2 === 0 ? 'музей' : 'культурный центр',
+    sport: variant % 2 === 0 ? 'стадион' : 'городской парк',
+    social: variant % 2 === 0 ? 'гуманитарный склад' : 'центр помощи семьям',
+    events: variant % 2 === 0 ? 'волонтёрский штаб' : 'городская площадка',
+  };
+  return `${city}, ${placeByCategory[category] ?? 'демо-площадка'}`;
+}
+
+function futureDate(seed: number, weekend: boolean): string {
+  const base = Date.UTC(2026, 4, 9);
+  const day = weekend ? seed * 7 + (seed % 2) : seed * 5 + 3;
+  return new Date(base + day * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function categoryTarget(cityIdx: number, category: string): number {
+  if (cityIdx === 0) {
+    if (category === 'animals') return 8;
+    if (category === 'ecology' || category === 'children') return 6;
+    if (category === 'elderly' || category === 'health' || category === 'medicine') return 4;
+    return 4;
+  }
+  if (cityIdx === 2 && category === 'animals') return 4;
+  return 2;
+}
+
+function isPublicActiveSeedOpportunity(opp: OppSeed): boolean {
+  return !opp.isPast && !opp.state;
+}
+
+function withOpportunityIds(items: Array<Omit<OppSeed, 'id'>>, startNumber: number): OppSeed[] {
+  return items.map((item, index) => ({
+    id: `seed-opp-${String(startNumber + index).padStart(3, '0')}`,
+    ...item,
+  }));
+}
+
+const REQUIRED_DEMO_OPPORTUNITY_DATA: Array<Omit<OppSeed, 'id'>> = [
+  { title: 'Помощь в приюте для собак в Москве', orgIndex: 5, location: 'Москва, демо-приют Северный', cityIdx: 0, date: '2026-05-23', type: OpportunityType.Event, description: 'Нужны волонтёры для уборки вольеров, кормления и спокойного общения с собаками. Координатор проводит инструктаж, опыт не требуется, можно прийти на короткую смену в выходной.', category: 'animals', spotsTotal: 18, spotsFilled: 6, tags: ['животные', 'собаки', 'приют', 'без опыта', 'выходные'], isPast: false },
+  { title: 'Котокафе: социализация животных', orgIndex: 6, location: 'Москва, котокафе при демо-приюте', cityIdx: 0, date: '2026-05-24', type: OpportunityType.Event, description: 'Волонтёры помогают кошкам привыкнуть к людям: играют, наблюдают за поведением и делают короткие заметки для кураторов. Подойдёт новичкам, которые готовы соблюдать тихий режим.', category: 'animals', spotsTotal: 12, spotsFilled: 5, tags: ['животные', 'кошки', 'социализация', 'без опыта', 'выходные'], isPast: false },
+  { title: 'Сбор корма для приюта', orgIndex: 5, location: 'Москва, пункт сбора корма', cityIdx: 0, date: '2026-05-27', type: OpportunityType.Event, description: 'Нужно принимать пакеты с кормом, сортировать их по типам и помогать с погрузкой. Есть вечерняя смена после работы, все инструкции выдаются на месте.', category: 'animals', spotsTotal: 20, spotsFilled: 9, tags: ['животные', 'корм', 'логистика', 'вечером', 'без опыта'], isPast: false },
+  { title: 'Выгул собак из приюта', orgIndex: 6, location: 'Москва, парк рядом с демо-приютом', cityIdx: 0, date: '2026-05-30', type: OpportunityType.Event, description: 'Команда приюта ищет помощников для прогулок с собаками по безопасному маршруту. Перед выходом будет инструктаж по поводкам, поведению и правилам общения.', category: 'animals', spotsTotal: 16, spotsFilled: 8, tags: ['животные', 'собаки', 'выгул', 'выходные'], isPast: false },
+  { title: 'Фотосъёмка животных для пристройства', orgIndex: 5, location: 'Москва, демо-приют Северный', cityIdx: 0, date: '2026-06-06', type: OpportunityType.Event, description: 'Нужны аккуратные фотографии собак и кошек для карточек пристройства. Можно помогать с камерой, светом, описаниями животных или ассистировать фотографу.', category: 'animals', spotsTotal: 10, spotsFilled: 4, tags: ['животные', 'фото', 'пристройство', 'выходные'], isPast: false },
+  { title: 'День открытых дверей приюта', orgIndex: 6, location: 'Москва, демо-приют Южный', cityIdx: 0, date: '2026-06-07', type: OpportunityType.Event, description: 'Волонтёры встречают гостей, помогают с маршрутом по приюту и отвечают на базовые вопросы по правилам знакомства с животными. Есть роли для новичков и опытных помощников.', category: 'animals', spotsTotal: 22, spotsFilled: 11, tags: ['животные', 'приют', 'событие', 'выходные', 'без опыта'], isPast: false },
+  { title: 'Помощь ветеринарному пункту', orgIndex: 6, location: 'Москва, демо-ветпункт при приюте', cityIdx: 0, date: '2026-06-10', type: OpportunityType.Event, description: 'Нужна помощь с регистрацией животных, подготовкой расходников и спокойной навигацией посетителей. Медицинский опыт не нужен, клинические задачи выполняют специалисты.', category: 'animals', spotsTotal: 8, spotsFilled: 3, tags: ['животные', 'ветеринария', 'регистрация', 'вечером'], isPast: false },
+  { title: 'Транспортировка кормов и лежанок', orgIndex: 5, location: 'Москва, демо-склад приюта', cityIdx: 0, date: '2026-06-13', type: OpportunityType.Event, description: 'Команда собирает и развозит корм, лежанки и переноски между складом и приютами. Нужны помощники на сортировку, погрузку и маршрутные листы.', category: 'animals', spotsTotal: 14, spotsFilled: 6, tags: ['животные', 'логистика', 'склад', 'выходные'], isPast: false },
+  { title: 'Сбор корма для приюта в Казани', orgIndex: 4, location: 'Казань, демо-пункт сбора корма', cityIdx: 2, date: '2026-06-14', type: OpportunityType.Event, description: 'Приюту нужны волонтёры на приём, сортировку и упаковку корма. Подойдёт тем, кто хочет помочь животным в Казани без специального опыта.', category: 'animals', spotsTotal: 18, spotsFilled: 7, tags: ['животные', 'Казань', 'корм', 'без опыта', 'выходные'], isPast: false },
+  { title: 'Стерилизация бездомных кошек: помощь координатору', orgIndex: 4, location: 'Казань, демо-ветклиника партнёр', cityIdx: 2, date: '2026-06-21', type: OpportunityType.Event, description: 'Нужна немедицинская помощь с расписанием, переносками и навигацией владельцев животных. Все действия проходят под контролем специалистов.', category: 'animals', spotsTotal: 10, spotsFilled: 5, tags: ['животные', 'кошки', 'Казань', 'ветеринария'], isPast: false },
+  { title: 'Субботник в парке', orgIndex: 7, location: 'Москва, парк Яуза', cityIdx: 0, date: '2026-06-20', type: OpportunityType.Event, description: 'Классический субботник на выходных: сбор мусора, сортировка вторсырья и лёгкие работы на клумбах. Инвентарь выдаём, опыт не требуется.', category: 'ecology', spotsTotal: 50, spotsFilled: 18, tags: ['экология', 'субботник', 'парк', 'выходные', 'без опыта'], isPast: false },
+  { title: 'Раздельный сбор отходов', orgIndex: 7, location: 'Москва, демо-экоцентр', cityIdx: 0, date: '2026-06-24', type: OpportunityType.Event, description: 'Волонтёры помогают жителям сортировать пластик, бумагу и металл, объясняют правила маркировки и ведут простой учёт мешков. Есть вечерние смены.', category: 'ecology', spotsTotal: 24, spotsFilled: 9, tags: ['экология', 'раздельный сбор', 'вечером', 'без опыта'], isPast: false },
+  { title: 'Учёт деревьев в районе', orgIndex: 7, location: 'Москва, районный парк Фили', cityIdx: 0, date: '2026-06-27', type: OpportunityType.Event, description: 'Нужно вместе с экологом отметить деревья на карте, сфотографировать сухие ветви и собрать данные для районной инициативы. Работа спокойная и подходит новичкам.', category: 'ecology', spotsTotal: 20, spotsFilled: 8, tags: ['экология', 'деревья', 'карта', 'выходные'], isPast: false },
+  { title: 'Эко-квест для школьников', orgIndex: 7, location: 'Москва, школьный двор', cityIdx: 0, date: '2026-07-04', type: OpportunityType.Event, description: 'Волонтёры проводят станции про сортировку, воду и городскую природу. Сценарий и материалы готовы, нужны ведущие, помощники на регистрации и фотограф.', category: 'ecology', spotsTotal: 18, spotsFilled: 10, tags: ['экология', 'дети', 'квест', 'выходные'], isPast: false },
+  { title: 'Очистка берега реки', orgIndex: 7, location: 'Москва, берег Яузы', cityIdx: 0, date: '2026-07-11', type: OpportunityType.Event, description: 'Команды собирают пластик и стекло на береговой линии, сортируют отходы и отмечают проблемные точки. Организаторы выдают перчатки, мешки и воду.', category: 'ecology', spotsTotal: 42, spotsFilled: 17, tags: ['экология', 'берег', 'пластик', 'выходные'], isPast: false },
+  { title: 'Зелёный двор: посадка растений', orgIndex: 7, location: 'Москва, демо-двор в районе Сокол', cityIdx: 0, date: '2026-07-12', type: OpportunityType.Event, description: 'Жители вместе с волонтёрами высаживают многолетники, подписывают клумбы и собирают план ухода на лето. Подойдёт для первого волонтёрского опыта.', category: 'ecology', spotsTotal: 28, spotsFilled: 12, tags: ['экология', 'растения', 'двор', 'выходные', 'без опыта'], isPast: false },
+  { title: 'Наставничество подростков', orgIndex: 9, location: 'Москва, центр Наставники будущего', cityIdx: 0, date: '2026-06-18', type: OpportunityType.LongTerm, description: 'Подросткам нужны взрослые наставники для обсуждения учёбы, проектов и первых карьерных шагов. Формат долгосрочный, куратор помогает с планом встреч.', category: 'children', spotsTotal: 12, spotsFilled: 5, tags: ['дети', 'подростки', 'наставничество', 'вечером'], isPast: false },
+  { title: 'Карьерные встречи для школьников', orgIndex: 9, location: 'Москва, демо-школа проектов', cityIdx: 0, date: '2026-06-25', type: OpportunityType.Event, description: 'Школьники знакомятся с профессиями через короткие встречи с волонтёрами. Нужны модераторы групп, помощники на регистрации и люди, готовые рассказать о своём пути.', category: 'children', spotsTotal: 20, spotsFilled: 8, tags: ['дети', 'школьники', 'профориентация', 'вечером'], isPast: false },
+  { title: 'Кружок чтения для детей', orgIndex: 9, location: 'Москва, семейный центр', cityIdx: 0, date: '2026-07-05', type: OpportunityType.LongTerm, description: 'Раз в неделю волонтёры читают с детьми, обсуждают истории и помогают с творческими заданиями. Организатор выдаёт подборку книг и сценарий занятия.', category: 'children', spotsTotal: 10, spotsFilled: 4, tags: ['дети', 'чтение', 'образование', 'выходные'], isPast: false },
+  { title: 'Помощь на детском празднике', orgIndex: 9, location: 'Москва, демо-семейный центр', cityIdx: 0, date: '2026-07-18', type: OpportunityType.Event, description: 'Нужны помощники на мастер-классах, регистрации и тихой зоне для детей. Роли простые, перед стартом будет короткий инструктаж.', category: 'children', spotsTotal: 24, spotsFilled: 9, tags: ['дети', 'праздник', 'событие', 'выходные', 'без опыта'], isPast: false },
+  { title: 'Творческая мастерская для детей', orgIndex: 9, location: 'Москва, творческая студия', cityIdx: 0, date: '2026-07-25', type: OpportunityType.Event, description: 'Волонтёры помогают детям сделать открытки и небольшие проекты для благотворительной ярмарки. Материалы готовы, нужны терпение и внимательность.', category: 'children', spotsTotal: 14, spotsFilled: 6, tags: ['дети', 'творчество', 'мастерская', 'выходные'], isPast: false },
+  { title: 'Помощь пожилым с доставкой продуктов', orgIndex: 13, location: 'Москва, районный штаб Серебряный век', cityIdx: 0, date: '2026-06-19', type: OpportunityType.LongTerm, description: 'Волонтёры получают короткие маршруты и помогают пожилым людям с доставкой продуктов. Координатор заранее подтверждает список и остаётся на связи.', category: 'elderly', spotsTotal: 18, spotsFilled: 7, tags: ['пожилые', 'пенсионеры', 'доставка', 'вечером'], isPast: false },
+  { title: 'Звонки поддержки одиноким пожилым', orgIndex: 13, location: 'Удаленно, команда Москва', cityIdx: 0, date: '2026-06-23', type: OpportunityType.Remote, description: 'Нужно звонить подопечным по согласованному списку, узнавать о самочувствии и передавать координатору важные сигналы. Формат подходит для вечернего онлайн-волонтёрства.', category: 'elderly', spotsTotal: 30, spotsFilled: 14, tags: ['пожилые', 'пенсионеры', 'звонки', 'онлайн', 'вечером'], isPast: false },
+  { title: 'Сопровождение в поликлинику', orgIndex: 13, location: 'Москва, районная поликлиника', cityIdx: 0, date: '2026-06-30', type: OpportunityType.LongTerm, description: 'Пожилым людям нужна помощь с дорогой, записью на стойке и обратным маршрутом домой. Координатор заранее передаёт маршрут и контакт дежурного.', category: 'elderly', spotsTotal: 12, spotsFilled: 5, tags: ['пожилые', 'пенсионеры', 'поликлиника', 'сопровождение'], isPast: false },
+  { title: 'Цифровая грамотность для пожилых', orgIndex: 13, location: 'Москва, библиотека района', cityIdx: 0, date: '2026-07-02', type: OpportunityType.Event, description: 'Волонтёры помогают старшим жителям разобраться с видеозвонками, записью к врачу и безопасностью в интернете. Есть готовая памятка и роли для новичков.', category: 'elderly', spotsTotal: 16, spotsFilled: 8, tags: ['пожилые', 'пенсионеры', 'цифровая грамотность', 'без опыта'], isPast: false },
+  { title: 'Прогулки с пожилыми в парке', orgIndex: 13, location: 'Москва, парк Красная Пресня', cityIdx: 0, date: '2026-07-19', type: OpportunityType.Event, description: 'Нужны волонтёры для спокойных прогулок и общения со старшими подопечными. Маршрут короткий, координатор будет рядом на протяжении смены.', category: 'elderly', spotsTotal: 10, spotsFilled: 4, tags: ['пожилые', 'пенсионеры', 'прогулки', 'выходные'], isPast: false },
+  { title: 'Помощь с бытовыми вопросами для пенсионеров', orgIndex: 13, location: 'Москва, районный штаб помощи', cityIdx: 0, date: '2026-07-23', type: OpportunityType.LongTerm, description: 'Проект собирает небольшие бытовые задачи: разобрать доставку, помочь заполнить заявление, настроить телефон. Координатор подбирает задачу по опыту волонтёра.', category: 'elderly', spotsTotal: 15, spotsFilled: 6, tags: ['пожилые', 'пенсионеры', 'бытовая помощь', 'вечером'], isPast: false },
+  { title: 'Информационная стойка в поликлинике', orgIndex: 0, location: 'Москва, демо-поликлиника', cityIdx: 0, date: '2026-06-26', type: OpportunityType.Event, description: 'Нужны волонтёры на информационную стойку: подсказать этаж, помочь с терминалом и направить пациента к регистратуре. Перед сменой будет инструктаж.', category: 'medicine', spotsTotal: 16, spotsFilled: 7, tags: ['медицина', 'поликлиника', 'пациенты', 'без опыта'], isPast: false },
+  { title: 'Помощь на донорской акции', orgIndex: 0, location: 'Москва, демо-донорский пункт', cityIdx: 0, date: '2026-06-28', type: OpportunityType.Event, description: 'Волонтёры помогают с регистрацией доноров, навигацией и зоной отдыха. Нужны спокойствие, внимательность и готовность следовать медицинским правилам.', category: 'health', spotsTotal: 22, spotsFilled: 11, tags: ['здоровье', 'донорство', 'медицина', 'выходные'], isPast: false },
+  { title: 'Поддержка благотворительного забега', orgIndex: 11, location: 'Москва, ВДНХ', cityIdx: 0, date: '2026-07-26', type: OpportunityType.Event, description: 'Команде забега нужны люди на регистрации, пунктах воды и навигации участников. Есть короткие роли для новичков и смены для опытных координаторов.', category: 'health', spotsTotal: 36, spotsFilled: 19, tags: ['здоровье', 'забег', 'спорт', 'выходные', 'без опыта'], isPast: false },
+  { title: 'Волонтёры для школы здоровья', orgIndex: 0, location: 'Москва, демо-лекторий здоровья', cityIdx: 0, date: '2026-07-29', type: OpportunityType.Event, description: 'Нужна помощь на лекциях о профилактике: регистрация участников, выдача материалов и сбор обратной связи. Вечерняя смена удобна после работы или учёбы.', category: 'health', spotsTotal: 18, spotsFilled: 8, tags: ['здоровье', 'лекция', 'профилактика', 'вечером'], isPast: false },
+  { title: 'Перевод материалов для фонда', orgIndex: 17, location: 'Удаленно, команда Москва', cityIdx: 0, date: '2026-06-17', type: OpportunityType.Remote, description: 'Фонду нужно перевести короткие инструкции и письма для партнёров. Задачи разбиты на небольшие документы, можно помогать вечером из дома.', category: 'online', spotsTotal: 10, spotsFilled: 4, tags: ['онлайн', 'удаленно', 'перевод', 'вечером'], isPast: false },
+  { title: 'Дизайн афиш для благотворительных событий', orgIndex: 17, location: 'Удаленно, команда Санкт-Петербург', cityIdx: 1, date: '2026-06-22', type: OpportunityType.Remote, description: 'Нужны аккуратные афиши для социальных и культурных событий. Организатор даст шаблон, тексты и дедлайн, работа полностью удалённая.', category: 'online', spotsTotal: 8, spotsFilled: 3, tags: ['онлайн', 'дизайн', 'афиши', 'удаленно'], isPast: false },
+  { title: 'Помощь с текстами для НКО', orgIndex: 17, location: 'Удаленно, команда Казань', cityIdx: 2, date: '2026-06-29', type: OpportunityType.Remote, description: 'Команде нужны короткие описания проектов, письма благодарности и тексты для соцсетей. Можно брать задачи по одному тексту и сдавать вечером.', category: 'online', spotsTotal: 12, spotsFilled: 5, tags: ['онлайн', 'тексты', 'НКО', 'вечером'], isPast: false },
+  { title: 'Онлайн-уроки английского для подростков', orgIndex: 17, location: 'Удаленно, команда Новосибирск', cityIdx: 4, date: '2026-07-01', type: OpportunityType.Remote, description: 'Подросткам нужны короткие разговорные занятия и помощь с домашними заданиями. Куратор выдаёт темы уроков и остаётся в чате группы.', category: 'online', spotsTotal: 14, spotsFilled: 6, tags: ['онлайн', 'английский', 'дети', 'образование'], isPast: false },
+  { title: 'Проверка домашних заданий', orgIndex: 17, location: 'Удаленно, команда Екатеринбург', cityIdx: 3, date: '2026-07-08', type: OpportunityType.Remote, description: 'Нужны волонтёры, которые смогут проверять задания по математике и давать доброжелательные комментарии. Формат асинхронный, подходит для вечера.', category: 'online', spotsTotal: 18, spotsFilled: 9, tags: ['онлайн', 'математика', 'проверка заданий', 'вечером'], isPast: false },
+  { title: 'Создание презентаций для просветительских лекций', orgIndex: 17, location: 'Удаленно, команда Москва', cityIdx: 0, date: '2026-07-15', type: OpportunityType.Remote, description: 'Нужно собрать презентации по готовым тезисам: структура, простая визуализация и вычитка. Подойдёт тем, кто уверенно работает с PowerPoint или аналогами.', category: 'online', spotsTotal: 7, spotsFilled: 2, tags: ['онлайн', 'презентации', 'дизайн', 'удаленно'], isPast: false },
+  { title: 'Менторство для начинающих волонтёров', orgIndex: 17, location: 'Удаленно, команда Москва', cityIdx: 0, date: '2026-07-20', type: OpportunityType.Remote, description: 'Опытные участники помогают новичкам выбрать первый проект, объясняют правила заявок и поддерживают в первые две недели. Формат - короткие онлайн-созвоны.', category: 'online', spotsTotal: 9, spotsFilled: 4, tags: ['онлайн', 'менторство', 'новички', 'без опыта'], isPast: false },
+];
+
+const REQUIRED_DEMO_OPPORTUNITIES = withOpportunityIds(REQUIRED_DEMO_OPPORTUNITY_DATA, 41);
+
+function buildMatrixOpportunities(startNumber: number, baseOpportunities: OppSeed[]): OppSeed[] {
+  const generated: OppSeed[] = [];
+  let nextNumber = startNumber;
+  const countFor = (cityIdx: number, category: string) =>
+    [...baseOpportunities, ...generated].filter((opp) =>
+      isPublicActiveSeedOpportunity(opp) &&
+      opp.cityIdx === cityIdx &&
+      opp.category === category &&
+      (opp.location ?? '').includes(CITY_NAMES[cityIdx]),
+    ).length;
+
+  for (let cityIdx = 0; cityIdx < CITY_NAMES.length; cityIdx++) {
+    for (const category of MATRIX_CATEGORIES) {
+      const target = categoryTarget(cityIdx, category);
+      while (countFor(cityIdx, category) < target) {
+        const variant = countFor(cityIdx, category) + 1;
+        const seed = cityIdx * 50 + MATRIX_CATEGORIES.indexOf(category) * 5 + variant;
+        const weekend = (seed + variant) % 2 === 0;
+        const evening = (seed + variant) % 3 === 0;
+        const noExperience = (seed + variant) % 4 === 0 || category === 'animals' || category === 'ecology';
+        const tags = [
+          ...(CATEGORY_TAGS[category] ?? [category]),
+          CITY_NAMES[cityIdx],
+          ...(weekend ? ['выходные'] : []),
+          ...(evening ? ['вечером'] : []),
+          ...(noExperience ? ['без опыта', 'новичкам'] : []),
+        ];
+        const title = `${CATEGORY_TITLE_PREFIX[category] ?? 'Доброе дело'}: ${CITY_NAMES[cityIdx]} #${variant}`;
+        generated.push({
+          id: `seed-opp-${String(nextNumber).padStart(3, '0')}`,
+          title,
+          orgIndex: orgIndexForCategory(category, cityIdx),
+          location: cityLocation(cityIdx, category, variant),
+          cityIdx,
+          date: futureDate(seed, weekend),
+          type: category === 'online' ? OpportunityType.Remote : variant % 5 === 0 ? OpportunityType.LongTerm : OpportunityType.Event,
+          description: `${title}. Волонтёры помогают команде проекта с понятными задачами, координатор заранее присылает план смены и остаётся на связи. ${weekend ? 'Смена проходит на выходных.' : 'Есть будняя смена.'} ${evening ? 'Можно выбрать вечерний слот.' : ''} ${noExperience ? 'Опыт не требуется, новичкам дадут короткий инструктаж.' : 'Подойдёт тем, кто уже участвовал в похожих проектах.'}`,
+          category,
+          spotsTotal: 8 + ((seed + variant) % 28),
+          spotsFilled: 2 + ((seed + variant) % 10),
+          tags,
+          isPast: false,
+        });
+        nextNumber++;
+      }
+    }
+  }
+
+  return generated;
+}
+
+const MATRIX_DEMO_OPPORTUNITIES = buildMatrixOpportunities(41 + REQUIRED_DEMO_OPPORTUNITIES.length, [
+  ...CORE_OPPORTUNITIES,
+  ...ENRICHED_OPPORTUNITIES,
+  ...REQUIRED_DEMO_OPPORTUNITIES,
+]);
+
+const DEMO_STATE_OPPORTUNITIES = withOpportunityIds(
+  [
+    { title: 'Черновик: ночная смена склада', orgIndex: 15, location: 'Екатеринбург, демо-склад', cityIdx: 3, date: '2026-08-05', type: OpportunityType.Event, description: 'Черновик для organizer/admin demo. Описание специально неполное, чтобы показать работу с draft state.', category: 'social', spotsTotal: 12, tags: ['черновик', 'склад'], isPast: false, state: 'draft' },
+    { title: 'Скрытая возможность: требуется проверка описания', orgIndex: 2, location: 'Санкт-Петербург, демо-площадка', cityIdx: 1, date: '2026-08-07', type: OpportunityType.Event, description: 'Учебная скрытая запись для демонстрации модерации и админского списка.', category: 'events', spotsTotal: 20, tags: ['модерация', 'скрыто'], isPast: false, state: 'hidden', hiddenReason: 'Учебный moderation demo: описание ожидает проверки.' },
+    { title: 'Закрытый набор: команда уже укомплектована', orgIndex: 7, location: 'Москва, демо-экоцентр', cityIdx: 0, date: '2026-08-09', type: OpportunityType.Event, description: 'Закрытая демо-возможность для проверки фильтрации и organizer flows.', category: 'ecology', spotsTotal: 16, spotsFilled: 16, tags: ['закрыто', 'экология'], isPast: false, state: 'closed' },
+    { title: 'Архив: весенняя акция помощи семьям', orgIndex: 15, location: 'Екатеринбург, демо-центр помощи', cityIdx: 3, date: '2026-04-12', type: OpportunityType.Event, description: 'Архивная демо-возможность для проверки админского каталога.', category: 'social', spotsTotal: 18, spotsFilled: 18, tags: ['архив', 'семьи'], isPast: false, state: 'archived' },
+    { title: 'Черновик: онлайн-курс для наставников', orgIndex: 17, location: 'Удаленно, команда Москва', cityIdx: 0, date: '2026-08-12', type: OpportunityType.Remote, description: 'Черновик онлайн-проекта, который виден организатору и администраторам.', category: 'online', spotsTotal: 10, tags: ['черновик', 'онлайн'], isPast: false, state: 'draft' },
+  ],
+  41 + REQUIRED_DEMO_OPPORTUNITIES.length + MATRIX_DEMO_OPPORTUNITIES.length,
+);
+
+const OPPORTUNITIES: OppSeed[] = [
+  ...CORE_OPPORTUNITIES,
+  ...ENRICHED_OPPORTUNITIES,
+  ...REQUIRED_DEMO_OPPORTUNITIES,
+  ...MATRIX_DEMO_OPPORTUNITIES,
+  ...DEMO_STATE_OPPORTUNITIES,
+];
 
 async function cleanupPreviousSeedDemo(): Promise<void> {
   const opps = await prisma.opportunity.findMany({
@@ -846,10 +1280,31 @@ async function cleanupPreviousSeedDemo(): Promise<void> {
     select: { id: true },
   });
   const oppIds = opps.map((o) => o.id);
-  if (oppIds.length === 0) return;
+
+  await prisma.moderationReportHistoryEntry.deleteMany({ where: { reportId: { startsWith: 'seed-report' } } });
+  await prisma.moderationReport.deleteMany({ where: { id: { startsWith: 'seed-report' } } });
+  await prisma.certificate.deleteMany({ where: { id: { startsWith: 'seed-cert' } } });
+  await prisma.orgVerificationRequest.deleteMany({
+    where: {
+      OR: [
+        { organizationId: { startsWith: 'seed-org' } },
+        { orgUser: { email: { in: SEED_ORGANIZERS.map((organizer) => organizer.email) } } },
+      ],
+    },
+  });
+  await prisma.orgQuickReply.deleteMany({ where: { organizationId: { startsWith: 'seed-org' } } });
+
+  if (oppIds.length === 0) {
+    const seedEmails = SEED_VOLUNTEERS.map((v) => v.email);
+    await prisma.userBadge.deleteMany({
+      where: { user: { email: { in: seedEmails } } },
+    });
+    return;
+  }
 
   await prisma.review.deleteMany({ where: { opportunityId: { in: oppIds } } });
   await prisma.hourEntry.deleteMany({ where: { opportunityId: { in: oppIds } } });
+  await prisma.groupApplication.deleteMany({ where: { opportunityId: { in: oppIds } } });
 
   const applications = await prisma.application.findMany({
     where: { opportunityId: { in: oppIds } },
@@ -1033,6 +1488,649 @@ function splitHours(total: number, parts: number): number[] {
   return arr;
 }
 
+function demoImageUrl(opportunity: OppSeed): string {
+  const themes: Record<string, { bg: string; fg: string; text: string }> = {
+    animals: { bg: 'FDE68A', fg: '78350F', text: 'Volunex Animals' },
+    ecology: { bg: 'BBF7D0', fg: '14532D', text: 'Volunex Ecology' },
+    children: { bg: 'BFDBFE', fg: '1E3A8A', text: 'Volunex Children' },
+    elderly: { bg: 'FBCFE8', fg: '831843', text: 'Volunex Elderly' },
+    health: { bg: 'FECACA', fg: '7F1D1D', text: 'Volunex Health' },
+    medicine: { bg: 'DDD6FE', fg: '4C1D95', text: 'Volunex Medicine' },
+    education: { bg: 'C7D2FE', fg: '312E81', text: 'Volunex Education' },
+    culture: { bg: 'FED7AA', fg: '7C2D12', text: 'Volunex Culture' },
+    sport: { bg: 'BAE6FD', fg: '0C4A6E', text: 'Volunex Sport' },
+    social: { bg: 'E5E7EB', fg: '111827', text: 'Volunex Social' },
+    events: { bg: 'FDE2E2', fg: '7F1D1D', text: 'Volunex Events' },
+    online: { bg: 'DBEAFE', fg: '1E40AF', text: 'Volunex Online' },
+  };
+  const theme = themes[opportunity.category] ?? { bg: 'E7E5E4', fg: '292524', text: 'Volunex Demo' };
+  return `https://placehold.co/800x500/${theme.bg}/${theme.fg}?text=${encodeURIComponent(theme.text)}`;
+}
+
+function opportunityStateFlags(opportunity: OppSeed): {
+  isDraft: boolean;
+  isClosed: boolean;
+  closedAt: Date | null;
+  isArchived: boolean;
+  archivedAt: Date | null;
+  isHidden: boolean;
+  hiddenReason: string | null;
+  hiddenAt: Date | null;
+} {
+  const stateAt = new Date(`${opportunity.date}T12:00:00Z`);
+  const isDraft = opportunity.state === 'draft';
+  const isHidden = opportunity.state === 'hidden';
+  const isClosed = opportunity.isPast || opportunity.state === 'closed' || opportunity.state === 'archived';
+  const isArchived = opportunity.isPast || opportunity.state === 'archived';
+  return {
+    isDraft,
+    isClosed,
+    closedAt: isClosed ? stateAt : null,
+    isArchived,
+    archivedAt: isArchived ? stateAt : null,
+    isHidden,
+    hiddenReason: isHidden ? opportunity.hiddenReason ?? 'Учебная скрытая demo opportunity.' : null,
+    hiddenAt: isHidden ? stateAt : null,
+  };
+}
+
+function completedOppIndicesForVolunteer(volIndex: number, targetHours: number): number[] {
+  if (targetHours <= 0) return [];
+  const configured = COMPLETED_OPP_INDICES_BY_VOL[volIndex];
+  if (configured) return configured;
+  if (volIndex >= BASE_SEED_VOLUNTEERS.length + 20) return [];
+  if (volIndex >= BASE_SEED_VOLUNTEERS.length) return [(volIndex * 2) % 10];
+  const count = targetHours >= 30 ? 4 : targetHours >= 12 ? 3 : 1;
+  const indices = Array.from({ length: count }, (_, index) => (volIndex + index * 3) % 10);
+  return Array.from(new Set(indices));
+}
+
+function volunteerPreferredCategories(seed: VolunteerSeed): string[] {
+  const text = `${seed.city} ${seed.skills.join(' ')}`.toLocaleLowerCase('ru-RU');
+  const categories: string[] = [];
+  if (/живот|собак|кош|приют|корм/u.test(text)) categories.push('animals');
+  if (/эко|природ|дерев|раздель|сад/u.test(text)) categories.push('ecology');
+  if (/дет|подрост|школь|педагог|математ|англий|настав/u.test(text)) categories.push('children', 'education');
+  if (/пожил|пенсион|звон|сопровожд|эмпат/u.test(text)) categories.push('elderly', 'social');
+  if (/мед|здоров|донор|пациент|полик/u.test(text)) categories.push('health', 'medicine');
+  if (/культур|музей|архив|театр|текст/u.test(text)) categories.push('culture');
+  if (/спорт|забег|турнир/u.test(text)) categories.push('sport');
+  if (/социаль|семь|склад|логист|достав/u.test(text)) categories.push('social');
+  if (/онлайн|дизайн|презентац|перевод|удален|удалён/u.test(text)) categories.push('online');
+  if (categories.length === 0) categories.push('events', 'social');
+  return Array.from(new Set(categories));
+}
+
+function rankedOpportunitiesForVolunteer(seed: VolunteerSeed, opportunities: OppSeed[]): OppSeed[] {
+  const preferred = new Set(volunteerPreferredCategories(seed));
+  return [...opportunities].sort((a, b) => {
+    const score = (opp: OppSeed) => {
+      const cityScore = (opp.location ?? '').includes(seed.city) ? 8 : 0;
+      const categoryScore = preferred.has(opp.category) ? 20 : 0;
+      const onlineScore = preferred.has('online') && opp.type === OpportunityType.Remote ? 10 : 0;
+      const beginnerScore = seed.skills.some((skill) => skill.includes('без опыта')) && opp.tags.includes('без опыта') ? 5 : 0;
+      return categoryScore + cityScore + onlineScore + beginnerScore;
+    };
+    return score(b) - score(a) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+  });
+}
+
+async function seedOrganizationWorkflows(
+  organizerUsersByEmail: Map<string, { id: string; email: string }>,
+  moderatorId: string | null,
+): Promise<void> {
+  const now = new Date('2026-05-06T09:00:00Z');
+  for (let index = 0; index < ORGANIZATIONS.length; index++) {
+    const org = ORGANIZATIONS[index];
+    const owner = organizerUsersByEmail.get(org.ownerEmail);
+    if (!owner) continue;
+
+    await prisma.orgQuickReply.upsert({
+      where: { id: `seed-quick-reply-${String(index + 1).padStart(3, '0')}-prepare` },
+      create: {
+        id: `seed-quick-reply-${String(index + 1).padStart(3, '0')}-prepare`,
+        organizationId: org.id,
+        title: 'Что взять с собой',
+        text: 'Здравствуйте! Возьмите удобную одежду, воду и документ для регистрации. Остальное выдадим на месте.',
+        createdByUserId: owner.id,
+        createdAt: now,
+      },
+      update: {
+        title: 'Что взять с собой',
+        text: 'Здравствуйте! Возьмите удобную одежду, воду и документ для регистрации. Остальное выдадим на месте.',
+        createdByUserId: owner.id,
+      },
+    });
+
+    await prisma.orgQuickReply.upsert({
+      where: { id: `seed-quick-reply-${String(index + 1).padStart(3, '0')}-thanks` },
+      create: {
+        id: `seed-quick-reply-${String(index + 1).padStart(3, '0')}-thanks`,
+        organizationId: org.id,
+        title: 'Спасибо за отклик',
+        text: 'Спасибо за заявку! Мы проверим расписание и вернёмся с подтверждением в ближайшее время.',
+        createdByUserId: owner.id,
+        createdAt: now,
+      },
+      update: {
+        title: 'Спасибо за отклик',
+        text: 'Спасибо за заявку! Мы проверим расписание и вернёмся с подтверждением в ближайшее время.',
+        createdByUserId: owner.id,
+      },
+    });
+
+    if (index % 4 === 0) {
+      const status = index % 8 === 0 ? OrgVerificationStatus.IN_REVIEW : OrgVerificationStatus.APPROVED;
+      await prisma.orgVerificationRequest.upsert({
+        where: { id: `seed-org-verification-${String(index + 1).padStart(3, '0')}` },
+        create: {
+          id: `seed-org-verification-${String(index + 1).padStart(3, '0')}`,
+          orgUserId: owner.id,
+          organizationId: org.id,
+          orgName: org.name,
+          website: `https://${org.id.replace('seed-org-', '')}.example.local`,
+          inn: `000000${String(index + 1).padStart(4, '0')}`,
+          contactName: owner.email,
+          contactEmail: org.contactEmail,
+          contactPhone: org.contactPhone ?? null,
+          status,
+          submittedAt: now,
+          updatedAt: now,
+          reviewerNote: status === OrgVerificationStatus.APPROVED ? 'Учебная demo-проверка подтверждена.' : 'Ожидает проверки модератором.',
+        },
+        update: {
+          orgUserId: owner.id,
+          organizationId: org.id,
+          orgName: org.name,
+          contactEmail: org.contactEmail,
+          contactPhone: org.contactPhone ?? null,
+          status,
+          updatedAt: now,
+          reviewerNote: status === OrgVerificationStatus.APPROVED ? 'Учебная demo-проверка подтверждена.' : 'Ожидает проверки модератором.',
+        },
+      });
+    }
+  }
+  console.log(`Seeded quick replies and verification requests${moderatorId ? '' : ' (no moderator assignment)'}`);
+}
+
+async function seedExpandedApplications(volunteerUsers: { id: string; email: string }[]): Promise<void> {
+  const activeOpportunities = OPPORTUNITIES.filter(isPublicActiveSeedOpportunity);
+  const opportunityIds = OPPORTUNITIES.map((opportunity) => opportunity.id);
+  const existingApplications = await prisma.application.findMany({
+    where: { opportunityId: { in: opportunityIds } },
+    select: { opportunityId: true, volunteerId: true },
+  });
+  const existingPairs = new Set(existingApplications.map((app) => `${app.opportunityId}:${app.volunteerId}`));
+  let createdPairs = existingPairs.size;
+  let sequence = 1;
+  const targetApplications = 1200;
+
+  for (let vi = 0; vi < volunteerUsers.length && createdPairs < targetApplications; vi++) {
+    const volunteer = volunteerUsers[vi];
+    const seed = SEED_VOLUNTEERS[vi];
+    const desired = vi >= volunteerUsers.length - 8 ? vi % 3 : vi < 28 ? 24 + (vi % 7) : 10 + (vi % 8);
+    const ranked = rankedOpportunitiesForVolunteer(seed, activeOpportunities);
+    let addedForVolunteer = 0;
+
+    for (const opportunity of ranked) {
+      if (createdPairs >= targetApplications || addedForVolunteer >= desired) break;
+      const pairKey = `${opportunity.id}:${volunteer.id}`;
+      if (existingPairs.has(pairKey)) continue;
+
+      const mod = (vi + addedForVolunteer + sequence) % 20;
+      const status =
+        mod < 6
+          ? ApplicationStatus.APPROVED
+          : mod < 12
+            ? ApplicationStatus.PENDING
+            : mod < 15
+              ? ApplicationStatus.REJECTED
+              : mod < 18
+                ? ApplicationStatus.WAITLISTED
+                : ApplicationStatus.COMPLETED;
+      const appliedDate = new Date(Date.UTC(2026, 3 + (sequence % 3), 1 + (sequence % 24), 10, 0, 0));
+      await prisma.application.upsert({
+        where: { opportunityId_volunteerId: { opportunityId: opportunity.id, volunteerId: volunteer.id } },
+        create: {
+          id: `seed-app-extra-${String(sequence).padStart(4, '0')}`,
+          opportunityId: opportunity.id,
+          volunteerId: volunteer.id,
+          status,
+          appliedDate,
+          method: sequence % 2 === 0 ? 'ONE_CLICK' : 'FORM',
+          waitlistPosition: status === ApplicationStatus.WAITLISTED ? (sequence % 5) + 1 : null,
+          completedAt: status === ApplicationStatus.COMPLETED ? new Date(`${opportunity.date}T15:00:00Z`) : null,
+          formPayload: {
+            motivation: `Демо-отклик: интересы ${seed.skills.slice(0, 2).join(', ')}.`,
+            availability: opportunity.tags.includes('вечером') ? 'Могу вечером' : opportunity.tags.includes('выходные') ? 'Могу на выходных' : 'Гибкий график',
+          },
+          createdAt: appliedDate,
+        },
+        update: {
+          status,
+          method: sequence % 2 === 0 ? 'ONE_CLICK' : 'FORM',
+          waitlistPosition: status === ApplicationStatus.WAITLISTED ? (sequence % 5) + 1 : null,
+          completedAt: status === ApplicationStatus.COMPLETED ? new Date(`${opportunity.date}T15:00:00Z`) : null,
+        },
+      });
+
+      existingPairs.add(pairKey);
+      createdPairs++;
+      addedForVolunteer++;
+      sequence++;
+    }
+  }
+
+  console.log(`Expanded demo applications to ${createdPairs} seed-linked records`);
+}
+
+function reviewTone(index: number): { sentiment: 'positive' | 'neutral' | 'negative'; rating: number; score: number; text: string } {
+  const positives = [
+    'Организация была отличная, задачи объяснили заранее, команда помогала.',
+    'Очень тёплая атмосфера, хочется участвовать снова.',
+    'Понравилось, что координатор был на связи и всё объяснил.',
+    'Смена прошла спокойно: понятные роли, дружелюбные участники и хороший результат.',
+  ];
+  const mixed = [
+    'Команда была приятная, но начало немного задержалось.',
+    'Проект полезный, но не хватило инструкции перед стартом.',
+    'В целом хорошо, но было сложно найти место сбора.',
+  ];
+  const negative = [
+    'Было плохо организовано, никто не объяснил задачи.',
+    'Информация о времени изменилась слишком поздно.',
+    'Не хватило материалов, и часть волонтёров ждала без дела.',
+  ];
+  const mod = index % 20;
+  if (mod < 13) return { sentiment: 'positive', rating: mod % 4 === 0 ? 4 : 5, score: 0.82 + (mod % 5) * 0.02, text: positives[index % positives.length] };
+  if (mod < 17) return { sentiment: 'neutral', rating: 3 + (mod % 2), score: 0.47 + (mod % 3) * 0.03, text: mixed[index % mixed.length] };
+  return { sentiment: 'negative', rating: mod % 2 === 0 ? 2 : 3, score: 0.18 + (mod % 3) * 0.04, text: negative[index % negative.length] };
+}
+
+async function seedExpandedReviews(): Promise<void> {
+  const opportunityIds = OPPORTUNITIES.map((opportunity) => opportunity.id);
+  const applications = await prisma.application.findMany({
+    where: {
+      opportunityId: { in: opportunityIds },
+      status: { in: [ApplicationStatus.APPROVED, ApplicationStatus.COMPLETED] },
+    },
+    orderBy: [{ appliedDate: 'asc' }, { id: 'asc' }],
+    select: { volunteerId: true, opportunityId: true },
+  });
+  const existingReviews = await prisma.review.findMany({
+    where: { opportunityId: { in: opportunityIds } },
+    select: { authorId: true, opportunityId: true },
+  });
+  const existingPairs = new Set(existingReviews.map((review) => `${review.authorId}:${review.opportunityId}`));
+  let sequence = 1;
+  const targetReviews = 360;
+
+  for (const app of applications) {
+    if (existingPairs.size >= targetReviews) break;
+    const pairKey = `${app.volunteerId}:${app.opportunityId}`;
+    if (existingPairs.has(pairKey)) continue;
+    const tone = reviewTone(sequence);
+    await prisma.review.upsert({
+      where: { authorId_opportunityId: { authorId: app.volunteerId, opportunityId: app.opportunityId } },
+      create: {
+        id: `seed-review-extra-${String(sequence).padStart(4, '0')}`,
+        authorId: app.volunteerId,
+        targetId: app.opportunityId,
+        targetType: ReviewTargetType.OPPORTUNITY,
+        opportunityId: app.opportunityId,
+        rating: tone.rating,
+        text: tone.text,
+        sentimentLabel: tone.sentiment,
+        sentimentScore: tone.score,
+        emotions: tone.sentiment === 'positive' ? ['радость', 'благодарность'] : tone.sentiment === 'negative' ? ['разочарование'] : ['спокойствие'],
+        aspects: { organization: tone.sentiment, communication: tone.sentiment === 'negative' ? 'negative' : 'neutral' },
+        analyzedAt: new Date(),
+        createdAt: new Date(Date.UTC(2026, 4, 1 + (sequence % 25), 12, 0, 0)),
+        updatedAt: new Date(),
+      },
+      update: {
+        rating: tone.rating,
+        text: tone.text,
+        sentimentLabel: tone.sentiment,
+        sentimentScore: tone.score,
+        analyzedAt: new Date(),
+      },
+    });
+    existingPairs.add(pairKey);
+    sequence++;
+  }
+  console.log(`Expanded demo reviews to ${existingPairs.size} seed-linked records`);
+}
+
+async function seedAdditionalHoursAndCertificates(volunteerUsers: { id: string; email: string }[]): Promise<void> {
+  const opportunityIds = OPPORTUNITIES.map((opportunity) => opportunity.id);
+  const existingHourCount = await prisma.hourEntry.count({ where: { opportunityId: { in: opportunityIds } } });
+  const applications = await prisma.application.findMany({
+    where: {
+      opportunityId: { in: opportunityIds },
+      status: { in: [ApplicationStatus.APPROVED, ApplicationStatus.COMPLETED] },
+    },
+    orderBy: [{ appliedDate: 'asc' }, { id: 'asc' }],
+    include: { opportunity: true },
+    take: Math.max(0, 95 - existingHourCount),
+  });
+
+  let sequence = 1;
+  for (const app of applications) {
+    const status = sequence % 9 === 0 ? HourEntryStatus.REJECTED : sequence % 5 === 0 ? HourEntryStatus.PENDING : HourEntryStatus.VERIFIED;
+    await prisma.hourEntry.upsert({
+      where: { id: `seed-hour-extra-${String(sequence).padStart(3, '0')}` },
+      create: {
+        id: `seed-hour-extra-${String(sequence).padStart(3, '0')}`,
+        volunteerId: app.volunteerId,
+        opportunityId: app.opportunityId,
+        opportunityTitle: app.opportunity.title,
+        organizerId: app.opportunity.organizerId,
+        date: new Date(app.opportunity.date),
+        hours: new Prisma.Decimal((2 + (sequence % 4) * 1.5).toFixed(2)),
+        note: 'Демо-запись часов для страницы волонтёра.',
+        status,
+        reviewerNote: status === HourEntryStatus.REJECTED ? 'Учебный пример отклонения: смена не подтверждена.' : null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      update: {
+        status,
+        reviewerNote: status === HourEntryStatus.REJECTED ? 'Учебный пример отклонения: смена не подтверждена.' : null,
+      },
+    });
+    sequence++;
+  }
+
+  const certificatePlans = volunteerUsers.slice(0, 6);
+  for (let index = 0; index < certificatePlans.length; index++) {
+    const volunteer = certificatePlans[index];
+    const hoursTotal = SEED_VOLUNTEERS[index]?.targetHours ?? 12;
+    await prisma.certificate.upsert({
+      where: { id: `seed-cert-${String(index + 1).padStart(3, '0')}` },
+      create: {
+        id: `seed-cert-${String(index + 1).padStart(3, '0')}`,
+        volunteerId: volunteer.id,
+        issuedAt: new Date(Date.UTC(2026, 4, 1 + index, 9, 0, 0)),
+        periodLabel: `2026-0${(index % 3) + 3}`,
+        hoursTotal: new Prisma.Decimal(hoursTotal),
+        signedAt: new Date(Date.UTC(2026, 4, 2 + index, 9, 0, 0)),
+        verifiedByUserId: null,
+      },
+      update: {
+        hoursTotal: new Prisma.Decimal(hoursTotal),
+        issuedAt: new Date(Date.UTC(2026, 4, 1 + index, 9, 0, 0)),
+      },
+    });
+  }
+  console.log('Seeded additional hour entries and certificates');
+}
+
+async function seedConversationsAndMessages(
+  organizerUsersByEmail: Map<string, { id: string; email: string }>,
+): Promise<void> {
+  const opportunityIds = OPPORTUNITIES.filter(isPublicActiveSeedOpportunity).map((opportunity) => opportunity.id);
+  const applications = await prisma.application.findMany({
+    where: { opportunityId: { in: opportunityIds }, status: { in: [ApplicationStatus.PENDING, ApplicationStatus.APPROVED, ApplicationStatus.WAITLISTED] } },
+    orderBy: [{ appliedDate: 'desc' }, { id: 'asc' }],
+    include: { opportunity: true },
+    take: 55,
+  });
+  const messageTriples = [
+    ['Здравствуйте! Подскажите, пожалуйста, что взять с собой на смену?', 'Здравствуйте! Возьмите удобную одежду и воду, остальное выдадим на месте.', 'Спасибо, тогда буду к началу регистрации.'],
+    ['Можно участвовать без опыта?', 'Да, перед стартом будет короткий инструктаж и координатор рядом.', 'Отлично, это мой первый проект.'],
+    ['Где точное место встречи?', 'Собираемся у стойки регистрации, схема появится в карточке проекта за день до старта.', 'Понял, спасибо за быстрый ответ.'],
+    ['Есть ли вечерняя смена?', 'Да, можем поставить вас на слот после работы.', 'Супер, мне подходит вечер.'],
+  ];
+
+  for (let index = 0; index < applications.length; index++) {
+    const app = applications[index];
+    const org = organizationForSeedIndex(OPPORTUNITIES.find((opp) => opp.id === app.opportunityId)?.orgIndex ?? 2);
+    const organizerId = organizerUsersByEmail.get(org.ownerEmail)?.id ?? app.opportunity.organizerId;
+    const conversation = await prisma.conversation.upsert({
+      where: { applicationId: app.id },
+      create: {
+        id: `seed-conv-${String(index + 1).padStart(3, '0')}`,
+        applicationId: app.id,
+        volunteerId: app.volunteerId,
+        organizerId,
+        opportunityId: app.opportunityId,
+      },
+      update: {
+        volunteerId: app.volunteerId,
+        organizerId,
+        opportunityId: app.opportunityId,
+      },
+    });
+
+    const texts = messageTriples[index % messageTriples.length];
+    const baseTime = Date.UTC(2026, 4, 1 + (index % 20), 9, 0, 0);
+    for (let msgIndex = 0; msgIndex < texts.length; msgIndex++) {
+      await prisma.message.upsert({
+        where: { id: `seed-msg-${String(index + 1).padStart(3, '0')}-${msgIndex + 1}` },
+        create: {
+          id: `seed-msg-${String(index + 1).padStart(3, '0')}-${msgIndex + 1}`,
+          conversationId: conversation.id,
+          senderId: msgIndex % 2 === 0 ? app.volunteerId : organizerId,
+          text: texts[msgIndex],
+          isSystem: false,
+          createdAt: new Date(baseTime + msgIndex * 45 * 60 * 1000),
+        },
+        update: {
+          conversationId: conversation.id,
+          senderId: msgIndex % 2 === 0 ? app.volunteerId : organizerId,
+          text: texts[msgIndex],
+          isSystem: false,
+          createdAt: new Date(baseTime + msgIndex * 45 * 60 * 1000),
+        },
+      });
+    }
+
+    if (app.status === ApplicationStatus.APPROVED) {
+      await prisma.message.upsert({
+        where: { id: `seed-msg-${String(index + 1).padStart(3, '0')}-system` },
+        create: {
+          id: `seed-msg-${String(index + 1).padStart(3, '0')}-system`,
+          conversationId: conversation.id,
+          senderId: organizerId,
+          text: 'Application approved',
+          isSystem: true,
+          createdAt: new Date(baseTime + 4 * 45 * 60 * 1000),
+        },
+        update: {
+          conversationId: conversation.id,
+          senderId: organizerId,
+          text: 'Application approved',
+          isSystem: true,
+          createdAt: new Date(baseTime + 4 * 45 * 60 * 1000),
+        },
+      });
+    }
+
+    if (index < 35) {
+      await prisma.orgConversationAssignment.upsert({
+        where: { conversationId: conversation.id },
+        create: {
+          id: `seed-conv-assignment-${String(index + 1).padStart(3, '0')}`,
+          organizationId: app.opportunity.organizationId,
+          conversationId: conversation.id,
+          assignedToUserId: organizerId,
+          assignedByUserId: organizerId,
+          assignedAt: new Date(baseTime),
+          slaDueAt: new Date(baseTime + 24 * 60 * 60 * 1000),
+          priority: index % 5 === 0 ? OrgConversationPriority.HIGH : index % 3 === 0 ? OrgConversationPriority.LOW : OrgConversationPriority.NORMAL,
+        },
+        update: {
+          assignedToUserId: organizerId,
+          slaDueAt: new Date(baseTime + 24 * 60 * 60 * 1000),
+          priority: index % 5 === 0 ? OrgConversationPriority.HIGH : index % 3 === 0 ? OrgConversationPriority.LOW : OrgConversationPriority.NORMAL,
+        },
+      });
+      await prisma.orgConversationMeta.upsert({
+        where: { conversationId: conversation.id },
+        create: {
+          id: `seed-conv-meta-${String(index + 1).padStart(3, '0')}`,
+          organizationId: app.opportunity.organizationId,
+          conversationId: conversation.id,
+          state: index % 4 === 0 ? OrgConversationState.NEEDS_REVIEW : index % 4 === 1 ? OrgConversationState.WAITING_VOLUNTEER : OrgConversationState.OPEN,
+          internalNote: index % 4 === 0 ? 'Учебная пометка: проверить детали перед подтверждением.' : null,
+          updatedAt: new Date(baseTime),
+          updatedByUserId: organizerId,
+        },
+        update: {
+          state: index % 4 === 0 ? OrgConversationState.NEEDS_REVIEW : index % 4 === 1 ? OrgConversationState.WAITING_VOLUNTEER : OrgConversationState.OPEN,
+          internalNote: index % 4 === 0 ? 'Учебная пометка: проверить детали перед подтверждением.' : null,
+          updatedAt: new Date(baseTime),
+          updatedByUserId: organizerId,
+        },
+      });
+    }
+  }
+  console.log(`Seeded ${applications.length} conversations with demo messages`);
+}
+
+async function seedModerationReports(volunteerUsers: { id: string; email: string }[], moderatorId: string | null): Promise<void> {
+  const opportunities = await prisma.opportunity.findMany({
+    where: { id: { startsWith: 'seed-opp' } },
+    orderBy: { id: 'asc' },
+    select: { id: true, title: true },
+    take: 30,
+  });
+  const messages = await prisma.message.findMany({
+    where: { id: { startsWith: 'seed-msg' } },
+    orderBy: { id: 'asc' },
+    select: { id: true, text: true },
+    take: 20,
+  });
+  const reasons = [
+    ['outdated_information', 'В описании указано старое время сбора, нужна проверка.'],
+    ['duplicate_report', 'Похоже на повторный сигнал по той же возможности.'],
+    ['unclear_description', 'Описание учебно неполное, стоит уточнить задачи волонтёров.'],
+    ['message_question', 'Сообщение требует проверки модератором в рамках demo-flow.'],
+  ] as const;
+
+  for (let index = 0; index < 30; index++) {
+    const useMessage = index % 4 === 2 && messages.length > 0;
+    const useUser = index % 10 === 7;
+    const targetType = useUser ? ModerationTargetType.USER : useMessage ? ModerationTargetType.MESSAGE : ModerationTargetType.OPPORTUNITY;
+    const target = useUser
+      ? { id: volunteerUsers[index % volunteerUsers.length].id, label: `Demo user ${index + 1}` }
+      : useMessage
+        ? { id: messages[index % messages.length].id, label: messages[index % messages.length].text.slice(0, 80) }
+        : { id: opportunities[index % opportunities.length].id, label: opportunities[index % opportunities.length].title };
+    const status =
+      index % 6 === 0
+        ? ModerationReportStatus.IN_REVIEW
+        : index % 6 === 1
+          ? ModerationReportStatus.RESOLVED
+          : index % 6 === 2
+            ? ModerationReportStatus.REJECTED
+            : ModerationReportStatus.OPEN;
+    const [reason, details] = reasons[index % reasons.length];
+    const createdAt = new Date(Date.UTC(2026, 4, 1 + (index % 20), 8, 0, 0));
+    await prisma.moderationReport.upsert({
+      where: { id: `seed-report-${String(index + 1).padStart(3, '0')}` },
+      create: {
+        id: `seed-report-${String(index + 1).padStart(3, '0')}`,
+        status,
+        targetType,
+        targetId: target.id,
+        targetLabel: target.label,
+        reason,
+        details,
+        reporterId: volunteerUsers[index % volunteerUsers.length]?.id ?? null,
+        assignedToUserId: status === ModerationReportStatus.IN_REVIEW || status === ModerationReportStatus.RESOLVED ? moderatorId : null,
+        createdAt,
+        updatedAt: createdAt,
+        lastActionNote: status === ModerationReportStatus.RESOLVED ? 'Учебный сигнал обработан.' : null,
+      },
+      update: {
+        status,
+        targetType,
+        targetId: target.id,
+        targetLabel: target.label,
+        reason,
+        details,
+        reporterId: volunteerUsers[index % volunteerUsers.length]?.id ?? null,
+        assignedToUserId: status === ModerationReportStatus.IN_REVIEW || status === ModerationReportStatus.RESOLVED ? moderatorId : null,
+        updatedAt: createdAt,
+        lastActionNote: status === ModerationReportStatus.RESOLVED ? 'Учебный сигнал обработан.' : null,
+      },
+    });
+
+    if (moderatorId && status !== ModerationReportStatus.OPEN) {
+      await prisma.moderationReportHistoryEntry.upsert({
+        where: { id: `seed-report-history-${String(index + 1).padStart(3, '0')}` },
+        create: {
+          id: `seed-report-history-${String(index + 1).padStart(3, '0')}`,
+          reportId: `seed-report-${String(index + 1).padStart(3, '0')}`,
+          actorId: moderatorId,
+          actorName: 'Demo Moderator',
+          action: status,
+          fromStatus: ModerationReportStatus.OPEN,
+          toStatus: status,
+          note: status === ModerationReportStatus.REJECTED ? 'Учебный пример отклонения дубля.' : 'Учебное изменение статуса.',
+          createdAt: new Date(createdAt.getTime() + 60 * 60 * 1000),
+        },
+        update: {
+          actorId: moderatorId,
+          action: status,
+          fromStatus: ModerationReportStatus.OPEN,
+          toStatus: status,
+          note: status === ModerationReportStatus.REJECTED ? 'Учебный пример отклонения дубля.' : 'Учебное изменение статуса.',
+        },
+      });
+    }
+  }
+  console.log('Seeded moderation reports');
+}
+
+async function printDemoCoverageSummary(): Promise<void> {
+  const publicWhere = {
+    id: { startsWith: 'seed-opp' },
+    isHidden: { not: true },
+    isDraft: { not: true },
+    isArchived: { not: true },
+    isClosed: { not: true },
+  };
+  const [users, organizations, opportunities, activeOpportunities, applications, reviews, conversations, messages, reports, hours, certificates] = await Promise.all([
+    prisma.user.count({ where: { OR: [{ email: { endsWith: '@dobro.local' } }, { email: { endsWith: '@volunex.local' } }, { email: { endsWith: '@example.local' } }] } }),
+    prisma.organization.count({ where: { id: { startsWith: 'seed-org' } } }),
+    prisma.opportunity.count({ where: { id: { startsWith: 'seed-opp' } } }),
+    prisma.opportunity.count({ where: publicWhere }),
+    prisma.application.count({ where: { opportunityId: { startsWith: 'seed-opp' } } }),
+    prisma.review.count({ where: { opportunityId: { startsWith: 'seed-opp' } } }),
+    prisma.conversation.count({ where: { opportunityId: { startsWith: 'seed-opp' } } }),
+    prisma.message.count({ where: { id: { startsWith: 'seed-msg' } } }),
+    prisma.moderationReport.count({ where: { id: { startsWith: 'seed-report' } } }),
+    prisma.hourEntry.count({ where: { opportunityId: { startsWith: 'seed-opp' } } }),
+    prisma.certificate.count({ where: { id: { startsWith: 'seed-cert' } } }),
+  ]);
+  const activeRows = await prisma.opportunity.findMany({
+    where: publicWhere,
+    select: { title: true, category: true, location: true, date: true, type: true, tags: true },
+  });
+  const countMatching = (predicate: (row: (typeof activeRows)[number]) => boolean) => activeRows.filter(predicate).length;
+  const isWeekend = (date: string) => {
+    const day = new Date(`${date.slice(0, 10)}T00:00:00Z`).getUTCDay();
+    return day === 0 || day === 6;
+  };
+
+  console.log('');
+  console.log('--- Demo dataset summary ---');
+  console.log(`users=${users}, organizations=${organizations}, opportunities=${opportunities}, activeOpportunities=${activeOpportunities}`);
+  console.log(`applications=${applications}, reviews=${reviews}, conversations=${conversations}, messages=${messages}`);
+  console.log(`moderationReports=${reports}, hourEntries=${hours}, certificates=${certificates}`);
+  console.log('--- Coverage checks ---');
+  console.log(`animal Moscow=${countMatching((row) => row.category === 'animals' && (row.location ?? '').includes('Москва'))}`);
+  console.log(`animal Kazan=${countMatching((row) => row.category === 'animals' && (row.location ?? '').includes('Казань'))}`);
+  console.log(`ecology weekend=${countMatching((row) => row.category === 'ecology' && (isWeekend(row.date) || row.tags.includes('выходные')))}`);
+  console.log(`children/education=${countMatching((row) => row.category === 'children' || row.category === 'education')}`);
+  console.log(`elderly/social/health=${countMatching((row) => ['elderly', 'social', 'health'].includes(row.category))}`);
+  console.log(`online=${countMatching((row) => row.category === 'online' || row.type === OpportunityType.Remote || row.tags.includes('онлайн'))}`);
+}
+
 async function main(): Promise<void> {
   const count = await prisma.platformSettings.count();
   if (count === 0) {
@@ -1127,6 +2225,10 @@ async function main(): Promise<void> {
     console.log('organizer@volunex.local not found — skip demo data');
     return;
   }
+  const moderatorUser = await prisma.user.findFirst({
+    where: { email: { in: ['moderator.demo001@dobro.local', 'moderator@volunex.local'] } },
+    select: { id: true },
+  });
 
   const organizerUsersByEmail = new Map<string, NonNullable<typeof organizer>>();
   organizerUsersByEmail.set(organizer.email, organizer);
@@ -1162,7 +2264,7 @@ async function main(): Promise<void> {
   }
   console.log(`Upserted ${organizerUsersByEmail.size} demo organizer profiles`);
 
-  const imageUrls = Array.from({ length: OPPORTUNITIES.length }, (_, i) => `https://picsum.photos/seed/dobro${i}/800/500`);
+  const imageUrls = OPPORTUNITIES.map((opportunity) => demoImageUrl(opportunity));
 
   for (const org of ORGANIZATIONS) {
     const owner = organizerUsersByEmail.get(org.ownerEmail) ?? organizer;
@@ -1175,12 +2277,16 @@ async function main(): Promise<void> {
         address: org.address,
         contactEmail: org.contactEmail,
         contactPhone: org.contactPhone ?? null,
+        isVerified: org.isVerified ?? false,
+        verifiedAt: org.isVerified ? new Date('2026-01-15T09:00:00Z') : null,
       },
       update: {
         name: org.name,
         address: org.address,
         contactEmail: org.contactEmail,
         contactPhone: org.contactPhone ?? null,
+        isVerified: org.isVerified ?? false,
+        verifiedAt: org.isVerified ? new Date('2026-01-15T09:00:00Z') : null,
       },
     });
     await prisma.orgMember.upsert({
@@ -1195,6 +2301,7 @@ async function main(): Promise<void> {
     });
   }
   console.log(`Upserted ${ORGANIZATIONS.length} organizations`);
+  await seedOrganizationWorkflows(organizerUsersByEmail, moderatorUser?.id ?? null);
 
   const volunteerUsers: { id: string; email: string }[] = [];
   for (const v of SEED_VOLUNTEERS) {
@@ -1232,7 +2339,8 @@ async function main(): Promise<void> {
     const org = organizationForSeedIndex(o.orgIndex);
     const owner = organizerUsersByEmail.get(org.ownerEmail) ?? organizer;
     const filled = o.spotsFilled ?? (o.isPast ? Math.min(o.spotsTotal, 12 + (i % 5) * 2) : Math.min(o.spotsTotal, 3 + (i % 4)));
-    const isRemote = o.type === OpportunityType.Remote && o.location === 'Удалённо';
+    const flags = opportunityStateFlags(o);
+    const isRemote = o.type === OpportunityType.Remote;
     const coords = isRemote ? null : oppCoords(o.cityIdx, i - 10);
     await prisma.opportunity.upsert({
       where: { id: o.id },
@@ -1253,11 +2361,14 @@ async function main(): Promise<void> {
         spotsTotal: o.spotsTotal,
         spotsFilled: filled,
         tags: o.tags,
-        isDraft: false,
-        isClosed: o.isPast,
-        closedAt: o.isPast ? new Date(`${o.date}T12:00:00Z`) : null,
-        isArchived: o.isPast,
-        archivedAt: o.isPast ? new Date(`${o.date}T12:00:00Z`) : null,
+        isDraft: flags.isDraft,
+        isClosed: flags.isClosed,
+        closedAt: flags.closedAt,
+        isArchived: flags.isArchived,
+        archivedAt: flags.archivedAt,
+        isHidden: flags.isHidden,
+        hiddenReason: flags.hiddenReason,
+        hiddenAt: flags.hiddenAt,
       },
       update: {
         title: o.title,
@@ -1275,22 +2386,25 @@ async function main(): Promise<void> {
         spotsTotal: o.spotsTotal,
         spotsFilled: filled,
         tags: o.tags,
-        isClosed: o.isPast,
-        closedAt: o.isPast ? new Date(`${o.date}T12:00:00Z`) : null,
-        isArchived: o.isPast,
-        archivedAt: o.isPast ? new Date(`${o.date}T12:00:00Z`) : null,
+        isDraft: flags.isDraft,
+        isClosed: flags.isClosed,
+        closedAt: flags.closedAt,
+        isArchived: flags.isArchived,
+        archivedAt: flags.archivedAt,
+        isHidden: flags.isHidden,
+        hiddenReason: flags.hiddenReason,
+        hiddenAt: flags.hiddenAt,
       },
     });
   }
   console.log(`Upserted ${OPPORTUNITIES.length} opportunities`);
 
-  const pastOppIds = OPPORTUNITIES.filter((_, idx) => idx < 10).map((o) => o.id);
-
   for (let vi = 0; vi < SEED_VOLUNTEERS.length; vi++) {
     const vol = volunteerUsers[vi];
-    const oppIndices = COMPLETED_OPP_INDICES_BY_VOL[vi];
     const targetH = SEED_VOLUNTEERS[vi].targetHours;
+    const oppIndices = completedOppIndicesForVolunteer(vi, targetH);
     const hoursParts = splitHours(targetH, oppIndices.length);
+    if (!vol || oppIndices.length === 0) continue;
 
     for (let j = 0; j < oppIndices.length; j++) {
       const oppIdx = oppIndices[j];
@@ -1299,20 +2413,23 @@ async function main(): Promise<void> {
       const completedOrg = organizationForSeedIndex(completedOpportunity.orgIndex);
       const completedOwner = organizerUsersByEmail.get(completedOrg.ownerEmail) ?? organizer;
       const hrs = hoursParts[j] ?? targetH / oppIndices.length;
+      const completedAppliedDate = new Date(Date.UTC(2024, vi % 12, 1 + (vi % 24), 10, 0, 0));
 
       await prisma.application.upsert({
         where: { opportunityId_volunteerId: { opportunityId: oppId, volunteerId: vol.id } },
         create: {
+          id: `seed-app-completed-${vi}-${oppIdx}`,
           opportunityId: oppId,
           volunteerId: vol.id,
           status: ApplicationStatus.COMPLETED,
-          appliedDate: new Date(`2024-01-${10 + vi}T10:00:00Z`),
+          appliedDate: completedAppliedDate,
           method: 'FORM',
+          completedAt: new Date(`${completedOpportunity.date}T15:00:00Z`),
         },
-        update: { status: ApplicationStatus.COMPLETED },
+        update: { status: ApplicationStatus.COMPLETED, completedAt: new Date(`${completedOpportunity.date}T15:00:00Z`) },
       });
 
-      const heId = `seed-he-${vi}-${oppIdx}`;
+      const heId = `seed-hour-completed-${vi}-${oppIdx}`;
       await prisma.hourEntry.upsert({
         where: { id: heId },
         create: {
@@ -1413,7 +2530,7 @@ async function main(): Promise<void> {
   ];
   const waitlistDemoOpportunityIds = new Set(WAITLIST_DEMO_PLANS.map((plan) => plan.opportunityId));
 
-  const futureOpps = OPPORTUNITIES.filter((o) => !o.isPast);
+  const futureOpps = OPPORTUNITIES.filter(isPublicActiveSeedOpportunity);
   let fi = 0;
   for (const o of futureOpps) {
     if (waitlistDemoOpportunityIds.has(o.id)) {
@@ -1427,10 +2544,11 @@ async function main(): Promise<void> {
       await prisma.application.upsert({
         where: { opportunityId_volunteerId: { opportunityId: o.id, volunteerId: vol.id } },
         create: {
+          id: `seed-app-future-${o.id}-${v}`,
           opportunityId: o.id,
           volunteerId: vol.id,
           status: st,
-          appliedDate: new Date(),
+          appliedDate: new Date(Date.UTC(2026, 4, 1 + ((fi + v) % 20), 10, 0, 0)),
           method: 'ONE_CLICK',
         },
         update: { status: st },
@@ -1449,6 +2567,7 @@ async function main(): Promise<void> {
       await prisma.application.upsert({
         where: { opportunityId_volunteerId: { opportunityId: plan.opportunityId, volunteerId: vol.id } },
         create: {
+          id: `seed-app-waitlist-${plan.opportunityId}-approved-${volIndex}`,
           opportunityId: plan.opportunityId,
           volunteerId: vol.id,
           status: ApplicationStatus.APPROVED,
@@ -1465,6 +2584,7 @@ async function main(): Promise<void> {
       await prisma.application.upsert({
         where: { opportunityId_volunteerId: { opportunityId: plan.opportunityId, volunteerId: vol.id } },
         create: {
+          id: `seed-app-waitlist-${plan.opportunityId}-waitlisted-${idx}`,
           opportunityId: plan.opportunityId,
           volunteerId: vol.id,
           status: ApplicationStatus.WAITLISTED,
@@ -1493,13 +2613,14 @@ async function main(): Promise<void> {
         },
       },
       create: {
+        id: 'seed-app-conversation-demo',
         opportunityId: demoOpportunityId,
         volunteerId: demoVolunteer.id,
         status: ApplicationStatus.PENDING,
         appliedDate: new Date('2026-04-20T10:00:00Z'),
         method: 'FORM',
         formPayload: {
-          phone: '+7 (900) 000-20-26',
+          phone: '+7 (000) 000-20-26',
           motivation: 'Хочу помочь провести эко-квест для школьников и умею работать с группами.',
           availability: 'Готов(а) участвовать весь день мероприятия',
         },
@@ -1510,7 +2631,7 @@ async function main(): Promise<void> {
         appliedDate: new Date('2026-04-20T10:00:00Z'),
         method: 'FORM',
         formPayload: {
-          phone: '+7 (900) 000-20-26',
+          phone: '+7 (000) 000-20-26',
           motivation: 'Хочу помочь провести эко-квест для школьников и умею работать с группами.',
           availability: 'Готов(а) участвовать весь день мероприятия',
         },
@@ -1521,6 +2642,7 @@ async function main(): Promise<void> {
     await prisma.conversation.upsert({
       where: { applicationId: demoApplication.id },
       create: {
+        id: 'seed-conv-legacy-demo',
         applicationId: demoApplication.id,
         volunteerId: demoVolunteer.id,
         organizerId: organizer.id,
@@ -1534,6 +2656,11 @@ async function main(): Promise<void> {
     });
   }
   console.log('Added future opportunity applications');
+  await seedExpandedApplications(volunteerUsers);
+  await seedExpandedReviews();
+  await seedAdditionalHoursAndCertificates(volunteerUsers);
+  await seedConversationsAndMessages(organizerUsersByEmail);
+  await seedModerationReports(volunteerUsers, moderatorUser?.id ?? null);
 
   console.log('');
   console.log('--- Лидерборд (seed): impactHours = целевые часы; очки демо = hours*10 + badges*50 для топ-3 ---');
@@ -1709,6 +2836,8 @@ async function main(): Promise<void> {
     }
   }
   console.log('Seeded skill offers and requests');
+
+  await printDemoCoverageSummary();
 
   console.log('');
   console.log(`Demo data: ${ORGANIZATIONS.length} orgs, ${OPPORTUNITIES.length} opportunities, ${SEED_VOLUNTEERS.length} volunteers, hours, reviews, badges, 5 challenges, stories, DNA, skills — OK`);
