@@ -18,6 +18,20 @@ import { formatPublicDate } from '../utils/dateLabels';
 
 // --- Helper Components ---
 
+const normalizeCatalogSearchText = (value: string | null | undefined): string =>
+    (value ?? '').toLocaleLowerCase('ru-RU').replace(/\u0451/g, '\u0435').trim();
+
+const getCatalogSearchHaystack = (opportunity: Opportunity): string =>
+    [
+        opportunity.title,
+        opportunity.organization,
+        opportunity.description,
+        opportunity.location,
+        opportunity.category,
+        getCategoryLabel(opportunity.category),
+        ...(opportunity.tags ?? []),
+    ].map(normalizeCatalogSearchText).join(' ');
+
 const ProgressBar = ({ current, total, minimal = false }: { current: number, total: number, minimal?: boolean }) => {
     const percentage = Math.min(100, (current / total) * 100);
     const isUrgent = percentage > 80;
@@ -366,7 +380,7 @@ export const OpportunitiesPage: React.FC = () => {
     }, [activeCategory, searchQuery, activeSort]);
 
     const filtered = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
+        const q = normalizeCatalogSearchText(searchQuery);
         const cat = activeCategory;
 
         // server already filters by q/cat/type, but we keep client guardrails (hidden/archived + sorting)
@@ -374,11 +388,7 @@ export const OpportunitiesPage: React.FC = () => {
             if (!canSee(o)) return false;
             // safety: if backend doesn’t yet filter fully
             const matchesType = cat === 'all' || o.type === cat || o.category === cat;
-            const matchesSearch = !q
-                || o.title.toLowerCase().includes(q)
-                || o.organization.toLowerCase().includes(q)
-                || o.description.toLowerCase().includes(q)
-                || o.tags.some((tag) => tag.toLowerCase().includes(q));
+            const matchesSearch = !q || getCatalogSearchHaystack(o).includes(q);
             return matchesType && matchesSearch;
         });
 
