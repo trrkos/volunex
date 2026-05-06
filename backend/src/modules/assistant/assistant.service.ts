@@ -1,9 +1,21 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { OpportunityType, Prisma } from '@prisma/client';
 import { RedisService } from '../redis/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MlService } from '../ml/ml.service';
 import { formatCategoryLabel, formatCategoryLabelLower } from '../../common/category-labels';
+import {
+  type AssistantQueryIntent,
+  categorySearchTerms,
+  extractAssistantQueryIntent,
+  formatIntentCategoryList,
+  formatSearchTerms,
+  hasStructuredIntent,
+  intentSearchTerms,
+  opportunityHasExactRequestedCategory,
+  opportunityMatchesAssistantIntent,
+  scoreOpportunityForIntent,
+} from './assistant-query-intent';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -99,9 +111,9 @@ export class AssistantService {
   ): Promise<AssistantResponse> {
     const startedAt = Date.now();
     const normalizedMessage = this.validateMessage(message);
-    const requestedCity = this.extractRequestedCity(normalizedMessage);
+    const intent = extractAssistantQueryIntent(normalizedMessage);
     const history = await this.getHistory(userId, clientHistory);
-    const contextItems = await this.retrieveContextItems(normalizedMessage, requestedCity);
+    const contextItems = await this.retrieveContextItems(normalizedMessage, intent);
 
     const mlResult =
       contextItems.length > 0
@@ -113,8 +125,9 @@ export class AssistantService {
         : null;
 
     const result = this.toAssistantResponse(
-      mlResult ?? this.localFallback(normalizedMessage, contextItems, requestedCity),
+      mlResult ?? this.localFallback(normalizedMessage, contextItems, intent),
       contextItems,
+      intent,
     );
 
     await this.appendHistory(userId, [
@@ -142,10 +155,14 @@ export class AssistantService {
 
   private async retrieveContextItems(
     message: string,
-    requestedCity: string | null,
+    intent: AssistantQueryIntent,
   ): Promise<AssistantContextItem[]> {
-    if (requestedCity) {
-      const exact = await this.textFallbackSearch(message, RETRIEVAL_LIMIT, requestedCity);
+    if (intent.isWeakQuery) {
+      return [];
+    }
+
+    if (hasStructuredIntent(intent)) {
+      const exact = await this.textFallbackSearch(message, RETRIEVAL_LIMIT, intent);
       if (exact.length === 0) return [];
 
       try {
@@ -153,11 +170,16 @@ export class AssistantService {
         const embedding = embeddings?.[0];
         if (!embedding) return exact;
 
-        const semantic = await this.semanticSearch(embedding, RETRIEVAL_LIMIT, requestedCity);
+        const semantic = await this.semanticSearch(
+          embedding,
+          RETRIEVAL_LIMIT,
+          intent,
+          this.shouldUseExactCategoryOnly(exact, intent),
+        );
         return this.mergeContextItems(exact, semantic).slice(0, RETRIEVAL_LIMIT);
       } catch (err) {
         this.logger.warn(
-          `Assistant city semantic retrieval failed; using city text fallback (${err instanceof Error ? err.name : 'unknown'})`,
+          `Assistant structured semantic retrieval failed; using text fallback (${err instanceof Error ? err.name : 'unknown'})`,
         );
         return exact;
       }
@@ -167,9 +189,9 @@ export class AssistantService {
       const embeddings = await this.ml.embedTexts([message], 'query');
       const embedding = embeddings?.[0];
       if (embedding) {
-        const semantic = await this.semanticSearch(embedding, RETRIEVAL_LIMIT, requestedCity);
+        const semantic = await this.semanticSearch(embedding, RETRIEVAL_LIMIT, intent);
         if (semantic.length > 0) {
-          const exact = await this.textFallbackSearch(message, RETRIEVAL_LIMIT, requestedCity);
+          const exact = await this.textFallbackSearch(message, RETRIEVAL_LIMIT, intent);
           return this.mergeContextItems(exact, semantic).slice(0, RETRIEVAL_LIMIT);
         }
       }
@@ -179,7 +201,7 @@ export class AssistantService {
       );
     }
 
-    return this.textFallbackSearch(message, RETRIEVAL_LIMIT, requestedCity);
+    return this.textFallbackSearch(message, RETRIEVAL_LIMIT, intent);
   }
 
   private mergeContextItems(
@@ -196,20 +218,30 @@ export class AssistantService {
     return merged;
   }
 
+  private shouldUseExactCategoryOnly(
+    items: AssistantContextItem[],
+    intent: AssistantQueryIntent,
+  ): boolean {
+    return (
+      intent.requestedCategories.length > 0 &&
+      items.length > 0 &&
+      items.every((item) => opportunityHasExactRequestedCategory(item, intent))
+    );
+  }
+
   private async semanticSearch(
     embedding: number[],
     limit: number,
-    requestedCity: string | null,
+    intent: AssistantQueryIntent,
+    exactCategoryOnly = false,
   ): Promise<AssistantContextItem[]> {
     if (embedding.length !== EMBEDDING_DIMENSIONS) {
       this.logger.warn(`Assistant query embedding has unexpected dimensions=${embedding.length}`);
       return [];
     }
 
-    const cityClause = requestedCity ? 'AND o.location ILIKE $3' : '';
-    const params = requestedCity
-      ? [this.toVectorLiteral(embedding), limit, `%${requestedCity}%`]
-      : [this.toVectorLiteral(embedding), limit];
+    const params: unknown[] = [this.toVectorLiteral(embedding), limit];
+    const structuredClause = this.semanticStructuredClause(intent, params, exactCategoryOnly);
 
     const rows = await this.prisma.$queryRawUnsafe<RawOpportunityRow[]>(
       `
@@ -228,7 +260,7 @@ export class AssistantService {
         AND COALESCE(o.is_archived, false) = false
         AND COALESCE(o.is_closed, false) = false
         AND COALESCE(o.is_draft, false) = false
-        ${cityClause}
+        ${structuredClause}
       ORDER BY o.embedding <=> $1::vector
       LIMIT $2
       `,
@@ -238,23 +270,133 @@ export class AssistantService {
     return rows.map((row) => this.toContextItem(row));
   }
 
-  private async textFallbackSearch(
-    message: string,
-    limit: number,
-    requestedCity: string | null,
-  ): Promise<AssistantContextItem[]> {
-    const allTerms = this.searchTerms(message);
-    const terms = requestedCity ? this.removeCityAndGenericTerms(allTerms, requestedCity) : allTerms;
-    const phraseFilters: Prisma.OpportunityWhereInput[] = requestedCity
-      ? []
-      : [
-          { title: { contains: message, mode: 'insensitive' as const } },
-          { description: { contains: message, mode: 'insensitive' as const } },
-          { category: { contains: message, mode: 'insensitive' as const } },
-          { location: { contains: message, mode: 'insensitive' as const } },
-        ];
-    const orFilters: Prisma.OpportunityWhereInput[] = [
-      ...phraseFilters,
+  private semanticStructuredClause(
+    intent: AssistantQueryIntent,
+    params: unknown[],
+    exactCategoryOnly: boolean,
+  ): string {
+    const clauses: string[] = [];
+
+    if (intent.requestedCity) {
+      params.push(`%${intent.requestedCity}%`);
+      clauses.push(`AND o.location ILIKE $${params.length}`);
+    }
+
+    if (intent.requestedCategories.length > 0) {
+      const categoryTerms = categorySearchTerms(intent.requestedCategories);
+      params.push(intent.requestedCategories);
+      const categoriesParam = params.length;
+      if (exactCategoryOnly) {
+        clauses.push(`AND o.category = ANY($${categoriesParam}::text[])`);
+      } else {
+        params.push(categoryTerms);
+        const termsParam = params.length;
+        params.push(categoryTerms.map((term) => `%${term}%`));
+        const likeParam = params.length;
+        clauses.push(`
+        AND (
+          o.category = ANY($${categoriesParam}::text[])
+          OR o.tags && $${termsParam}::text[]
+          OR o.title ILIKE ANY($${likeParam}::text[])
+          OR o.description ILIKE ANY($${likeParam}::text[])
+        )
+      `);
+      }
+    }
+
+    if (intent.requestedFormat) {
+      const formatTerms = formatSearchTerms(intent.requestedFormat);
+      const formatClauses: string[] = [];
+      if (formatTerms.length > 0) {
+        params.push(formatTerms);
+        const termsParam = params.length;
+        params.push(formatTerms.map((term) => `%${term}%`));
+        const likeParam = params.length;
+        formatClauses.push(`o.tags && $${termsParam}::text[]`);
+        formatClauses.push(`o.title ILIKE ANY($${likeParam}::text[])`);
+        formatClauses.push(`o.description ILIKE ANY($${likeParam}::text[])`);
+        formatClauses.push(`o.location ILIKE ANY($${likeParam}::text[])`);
+      }
+      if (intent.requestedFormat === 'online') {
+        formatClauses.push("o.type::text = 'Remote'");
+      }
+      if (intent.requestedFormat === 'weekend') {
+        formatClauses.push("(o.date ~ '^\\d{4}-\\d{2}-\\d{2}' AND EXTRACT(ISODOW FROM o.date::date) IN (6, 7))");
+      }
+      if (formatClauses.length > 0) {
+        clauses.push(`
+        AND (
+          ${formatClauses.join('\n          OR ')}
+        )
+      `);
+      }
+    }
+
+    return clauses.join('\n');
+  }
+
+  private structuredPrismaFilters(
+    intent: AssistantQueryIntent,
+    exactCategoryOnly = false,
+  ): Prisma.OpportunityWhereInput[] {
+    const filters: Prisma.OpportunityWhereInput[] = [];
+
+    if (intent.requestedCity) {
+      filters.push({ location: { contains: intent.requestedCity, mode: 'insensitive' } });
+    }
+
+    if (intent.requestedCategories.length > 0) {
+      const categoryTerms = categorySearchTerms(intent.requestedCategories);
+      filters.push(
+        exactCategoryOnly
+          ? { category: { in: intent.requestedCategories } }
+          : { OR: this.categoryPrismaFilters(intent.requestedCategories, categoryTerms) },
+      );
+    }
+
+    if (intent.requestedFormat) {
+      const formatFilters = this.formatPrismaFilters(intent.requestedFormat);
+      if (formatFilters.length > 0) {
+        filters.push({ OR: formatFilters });
+      }
+    }
+
+    return filters;
+  }
+
+  private categoryPrismaFilters(categories: string[], terms: string[]): Prisma.OpportunityWhereInput[] {
+    return [
+      { category: { in: categories } },
+      ...(terms.length > 0 ? [{ tags: { hasSome: terms } }] : []),
+      ...terms.flatMap((term) => [
+        { title: { contains: term, mode: 'insensitive' as const } },
+        { description: { contains: term, mode: 'insensitive' as const } },
+        { category: { contains: term, mode: 'insensitive' as const } },
+      ]),
+    ];
+  }
+
+  private formatPrismaFilters(format: AssistantQueryIntent['requestedFormat']): Prisma.OpportunityWhereInput[] {
+    if (!format) return [];
+    const terms = formatSearchTerms(format);
+    if (format === 'weekend') return [];
+    return [
+      ...(format === 'online' ? [{ type: OpportunityType.Remote }] : []),
+      ...(terms.length > 0 ? [{ tags: { hasSome: terms } }] : []),
+      ...terms.flatMap((term) => [
+        { title: { contains: term, mode: 'insensitive' as const } },
+        { description: { contains: term, mode: 'insensitive' as const } },
+        { location: { contains: term, mode: 'insensitive' as const } },
+      ]),
+    ];
+  }
+
+  private textPrismaFilters(message: string, terms: string[]): Prisma.OpportunityWhereInput[] {
+    return [
+      { title: { contains: message, mode: 'insensitive' as const } },
+      { description: { contains: message, mode: 'insensitive' as const } },
+      { category: { contains: message, mode: 'insensitive' as const } },
+      { location: { contains: message, mode: 'insensitive' as const } },
       ...(terms.length > 0 ? [{ tags: { hasSome: terms } }] : []),
       ...terms.flatMap((term) => [
         { title: { contains: term, mode: 'insensitive' as const } },
@@ -263,19 +405,65 @@ export class AssistantService {
         { location: { contains: term, mode: 'insensitive' as const } },
       ]),
     ];
+  }
 
+  private async textFallbackSearch(
+    message: string,
+    limit: number,
+    intent: AssistantQueryIntent,
+  ): Promise<AssistantContextItem[]> {
+    const terms = intentSearchTerms(message, intent);
+    const structured = hasStructuredIntent(intent);
+    const exactCategoryFilters = intent.requestedCategories.length > 0
+      ? this.structuredPrismaFilters(intent, true)
+      : [];
+    const andFilters = this.structuredPrismaFilters(intent);
+    const orFilters = structured ? [] : this.textPrismaFilters(message, terms);
+
+    const rows = exactCategoryFilters.length > 0
+      ? await this.findTextFallbackRows(exactCategoryFilters, [], limit)
+      : [];
+    const fallbackRows = rows.length > 0
+      ? rows
+      : await this.findTextFallbackRows(andFilters, orFilters, limit);
+
+    return (fallbackRows as TextOpportunityRow[])
+      .filter((row) => !structured || opportunityMatchesAssistantIntent(row, intent))
+      .map((row) => ({
+        row,
+        score: structured
+          ? scoreOpportunityForIntent(row, intent, terms)
+          : this.textMatchScore(row, terms),
+      }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score || a.row.date.localeCompare(b.row.date) || a.row.id.localeCompare(b.row.id))
+      .slice(0, limit)
+      .map(({ row }) =>
+        this.toContextItem({
+          id: row.id,
+          title: row.title,
+          description: row.description,
+          category: row.category,
+          location: row.location,
+          date: row.date,
+          organizationName: row.organizationName ?? row.organization?.name ?? null,
+        }),
+      );
+  }
+
+  private async findTextFallbackRows(
+    andFilters: Prisma.OpportunityWhereInput[],
+    orFilters: Prisma.OpportunityWhereInput[],
+    limit: number,
+  ): Promise<TextOpportunityRow[]> {
     const rows = await this.prisma.opportunity.findMany({
       where: {
         isHidden: { not: true },
         isArchived: { not: true },
         isClosed: { not: true },
         isDraft: { not: true },
-        ...(requestedCity
-          ? { location: { contains: requestedCity, mode: 'insensitive' as const } }
-          : {}),
-        OR: orFilters.length > 0
-          ? orFilters
-          : [{ location: { contains: requestedCity ?? message, mode: 'insensitive' as const } }],
+        ...(andFilters.length > 0 ? { AND: andFilters } : {}),
+        ...(orFilters.length > 0 ? { OR: orFilters } : {}),
       },
       orderBy: [{ date: 'asc' }, { id: 'asc' }],
       take: Math.max(limit * 4, 32),
@@ -292,25 +480,7 @@ export class AssistantService {
       },
     });
 
-    return (rows as TextOpportunityRow[])
-      .map((row) => ({
-        row,
-        score: requestedCity && terms.length === 0 ? 1 : this.textMatchScore(row, terms),
-      }))
-      .filter((item) => item.score > 0)
-      .sort((a, b) => b.score - a.score || a.row.date.localeCompare(b.row.date) || a.row.id.localeCompare(b.row.id))
-      .slice(0, limit)
-      .map(({ row }) =>
-        this.toContextItem({
-          id: row.id,
-          title: row.title,
-          description: row.description,
-          category: row.category,
-          location: row.location,
-          date: row.date,
-          organizationName: row.organizationName ?? row.organization?.name ?? null,
-        }),
-      );
+    return rows as TextOpportunityRow[];
   }
 
   private textMatchScore(row: TextOpportunityRow, terms: string[]): number {
@@ -349,6 +519,7 @@ export class AssistantService {
   private toAssistantResponse(
     mlResult: MlAssistantResponse,
     contextItems: AssistantContextItem[],
+    intent: AssistantQueryIntent,
   ): AssistantResponse {
     const byId = new Map(contextItems.map((item) => [item.id, item]));
     const referencedOpportunityIds = mlResult.referenced_opportunity_ids.filter((id) => byId.has(id));
@@ -377,7 +548,7 @@ export class AssistantService {
       contextCount: mlResult.context_count,
       reply: mlResult.answer,
       intent: 'opportunity_search',
-      followUpSuggestions: this.followUpSuggestions(mlResult.method),
+      followUpSuggestions: this.followUpSuggestions(mlResult.method, intent),
     };
   }
 
@@ -391,16 +562,23 @@ export class AssistantService {
   private localFallback(
     message: string,
     contextItems: AssistantContextItem[],
-    requestedCity: string | null,
+    intent: AssistantQueryIntent,
   ): MlAssistantResponse {
-    if (contextItems.length === 0) {
-      const answer = requestedCity && this.looksRussian(message)
-        ? `В ${this.cityLocative(requestedCity)} я не нашёл подходящих возможностей по найденным данным. Можно уточнить запрос или посмотреть похожие проекты в других городах.`
-        : this.looksRussian(message)
-          ? 'Я не нашёл подходящих возможностей в найденных данных. Попробуйте уточнить город, тему или формат волонтёрства.'
-          : 'I did not find suitable opportunities in the retrieved data. Try clarifying the city, topic, or volunteering format.';
+    if (intent.isWeakQuery) {
       return {
-        answer,
+        answer: this.looksRussian(message)
+          ? 'Уточните, пожалуйста, что вам ближе: животные, экология, помощь детям, пожилым, спорт, культура или онлайн-волонтёрство.'
+          : 'Please clarify what is closer to you: animals, ecology, helping children or elderly people, sport, culture, or online volunteering.',
+        method: 'rule_based_fallback',
+        referenced_opportunity_ids: [],
+        context_count: 0,
+        llm_provider: null,
+      };
+    }
+
+    if (contextItems.length === 0) {
+      return {
+        answer: this.emptyFallbackAnswer(message, intent),
         method: 'rule_based_fallback',
         referenced_opportunity_ids: [],
         context_count: 0,
@@ -410,7 +588,7 @@ export class AssistantService {
 
     const top = contextItems.slice(0, 3);
     const lines = this.looksRussian(message)
-      ? ['Я нашел несколько подходящих возможностей по найденным данным:']
+      ? ['Я нашёл несколько подходящих возможностей по найденным данным:']
       : ['I found a few matching opportunities from the retrieved data:'];
 
     top.forEach((item, index) => {
@@ -427,36 +605,43 @@ export class AssistantService {
     };
   }
 
-  private followUpSuggestions(method: 'rag' | 'rule_based_fallback'): string[] {
+  private emptyFallbackAnswer(message: string, intent: AssistantQueryIntent): string {
+    const city = intent.requestedCity;
+    const categories = intent.requestedCategories;
+
+    if (this.looksRussian(message)) {
+      if (city && categories.length > 0) {
+        return `В ${this.cityLocative(city)} по теме «${formatIntentCategoryList(categories)}» я не нашёл подходящих возможностей по найденным данным. Можно уточнить запрос или посмотреть другие темы.`;
+      }
+      if (city) {
+        return `В ${this.cityLocative(city)} я не нашёл подходящих возможностей по найденным данным. Можно уточнить запрос или посмотреть другие темы.`;
+      }
+      if (categories.length > 0) {
+        return `По теме «${formatIntentCategoryList(categories)}» я не нашёл подходящих возможностей по найденным данным. Можно уточнить город или посмотреть другие темы.`;
+      }
+      return 'Я не нашёл подходящих возможностей в найденных данных. Попробуйте уточнить город, тему или формат волонтёрства.';
+    }
+
+    if (city && categories.length > 0) {
+      return `I did not find suitable opportunities in ${city} for ${formatIntentCategoryList(categories)} in the retrieved data. Try clarifying the request or choosing another topic.`;
+    }
+    if (city) {
+      return `I did not find suitable opportunities in ${city} in the retrieved data. Try clarifying the request or choosing another topic.`;
+    }
+    if (categories.length > 0) {
+      return `I did not find suitable opportunities for ${formatIntentCategoryList(categories)} in the retrieved data. Try clarifying the city or choosing another topic.`;
+    }
+    return 'I did not find suitable opportunities in the retrieved data. Try clarifying the city, topic, or volunteering format.';
+  }
+
+  private followUpSuggestions(method: 'rag' | 'rule_based_fallback', intent: AssistantQueryIntent): string[] {
+    if (intent.isWeakQuery) {
+      return ['Животные', 'Экология', 'Помощь детям', 'Пожилые', 'Онлайн'];
+    }
     if (method === 'rule_based_fallback') {
       return ['Уточнить город', 'Показать другие темы', 'Найти на выходных'];
     }
     return ['Показать похожие', 'Уточнить город', 'Найти на выходных'];
-  }
-
-  private extractRequestedCity(message: string): string | null {
-    const normalized = message
-      .toLocaleLowerCase('ru-RU')
-      .replace(/ё/g, 'е')
-      .replace(/\s+/g, ' ');
-
-    if (/(^|[\s,.;!?])(?:в|по)?\s*москв[аеуы](?=$|[\s,.;!?])/u.test(normalized)) {
-      return 'Москва';
-    }
-    if (/(^|[\s,.;!?])(?:в|по)?\s*казан[ьи](?=$|[\s,.;!?])/u.test(normalized)) {
-      return 'Казань';
-    }
-    if (/(^|[\s,.;!?])(?:в|по)?\s*(?:санкт[-\s]?петербург(?:е)?|питер(?:е)?|спб)(?=$|[\s,.;!?])/u.test(normalized)) {
-      return 'Санкт-Петербург';
-    }
-    if (/(^|[\s,.;!?])(?:в|по)?\s*екатеринбург(?:е)?(?=$|[\s,.;!?])/u.test(normalized)) {
-      return 'Екатеринбург';
-    }
-    if (/(^|[\s,.;!?])(?:в|по)?\s*новосибирск(?:е)?(?=$|[\s,.;!?])/u.test(normalized)) {
-      return 'Новосибирск';
-    }
-
-    return null;
   }
 
   private cityLocative(city: string): string {
@@ -510,65 +695,6 @@ export class AssistantService {
         content: message.content.trim().slice(0, 1000),
       }))
       .slice(-MAX_HISTORY);
-  }
-
-  private searchTerms(message: string): string[] {
-    const normalized = message.toLocaleLowerCase('ru-RU');
-    const terms = Array.from(
-      new Set(
-        normalized
-          .split(/\s+/)
-          .map((term) => term.replace(/[^\p{L}\p{N}-]+/gu, '').trim())
-          .filter((term) => term.length > 2),
-      ),
-    );
-
-    const additions: string[] = [];
-    if (/животн|приют|собак|кош|кот/.test(normalized)) {
-      additions.push('animals', 'animal', 'животные', 'приют', 'собак', 'кошк', 'кот');
-    }
-    if (/эколог|эко|природ|парк|лес|субботник|мусор|раздельн/.test(normalized)) {
-      additions.push('ecology', 'eco', 'экология', 'эко', 'природа', 'парк', 'субботник');
-    }
-    if (/дет|школ|подрост|образован|наставнич/.test(normalized)) {
-      additions.push('children', 'kids', 'education', 'дети', 'школ', 'подрост', 'образование', 'наставничество');
-    }
-    if (/моск/.test(normalized)) additions.push('моск', 'москва');
-    if (/казан/.test(normalized)) additions.push('казан', 'казань');
-    if (/петербург|спб/.test(normalized)) additions.push('петербург', 'санкт-петербург');
-
-    return Array.from(new Set([...terms, ...additions])).slice(0, 30);
-  }
-
-  private removeCityAndGenericTerms(terms: string[], requestedCity: string): string[] {
-    const cityStems: Record<string, string[]> = {
-      Москва: ['москв', 'моск'],
-      Казань: ['казан'],
-      'Санкт-Петербург': ['санкт', 'петербург', 'питер', 'спб'],
-      Екатеринбург: ['екатеринбург'],
-      Новосибирск: ['новосибирск'],
-    };
-    const genericTerms = new Set([
-      'хочу',
-      'помочь',
-      'помогать',
-      'проект',
-      'проекты',
-      'проектов',
-      'возможность',
-      'возможности',
-      'волонтер',
-      'волонтёр',
-      'волонтерство',
-      'волонтёрство',
-    ]);
-    const stems = cityStems[requestedCity] ?? [];
-
-    return terms.filter((term) => {
-      const normalized = term.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
-      if (genericTerms.has(normalized)) return false;
-      return !stems.some((stem) => normalized.includes(stem));
-    });
   }
 
   private toVectorLiteral(embedding: number[]): string {

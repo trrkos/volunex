@@ -281,9 +281,11 @@ export class OpportunitiesService {
     if (!isAdmin) {
       where.isHidden = { not: true };
     }
-    // Exclude drafts from catalog; organizer's own list (organizerId set) includes drafts
+    // Exclude inactive projects from the public catalog; organizer's own list (organizerId set) keeps management states.
     if (!query.organizerId) {
       where.isDraft = { not: true };
+      where.isArchived = { not: true };
+      where.isClosed = { not: true };
     }
     if (query.category) {
       where.category = query.category;

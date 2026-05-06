@@ -61,13 +61,13 @@ const isWeakSearchQuery = (value: string): boolean => {
     .trim();
 
   if (!normalized) return false;
-  if (/^(что\s*то|что-нибудь|что нибудь|не знаю|любой проект|любой|что посоветуешь)$/.test(normalized)) {
+  if (/^(что\s*то|что-то|что-нибудь|что нибудь|что-нибудь есть|что нибудь есть|что есть|не знаю|любой проект|любой|что посоветуешь)$/.test(normalized)) {
     return true;
   }
 
   const meaningfulTerms = normalized
     .split(/\s+/)
-    .filter((term) => term.length > 3 && !['проект', 'проекты', 'помочь', 'помощь'].includes(term));
+    .filter((term) => term.length > 3 && !['проект', 'проекты', 'помочь', 'помощь', 'волонтерство', 'волонтёрство', 'есть', 'любой', 'любые'].includes(term));
 
   return meaningfulTerms.length === 0;
 };
@@ -208,6 +208,12 @@ export const SearchPage: React.FC = () => {
   const handleSearch = async () => {
     const q = query.trim();
     if (!q) return;
+    if (isWeakSearchQuery(q)) {
+      setResults([]);
+      setSearched(true);
+      setError(null);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -311,7 +317,9 @@ export const SearchPage: React.FC = () => {
             <p className="text-sm text-stone-500 mb-4">
               {results.length > 0
                 ? `Найдено ${results.length} результатов по запросу «${query}»`
-                : `По запросу «${query}» ничего не найдено.`}
+                : weakQuery
+                  ? 'Уточните запрос: например «помочь животным», «экология», «помощь детям».'
+                  : `По запросу «${query}» ничего не найдено.`}
             </p>
 
             <AnimatePresence>

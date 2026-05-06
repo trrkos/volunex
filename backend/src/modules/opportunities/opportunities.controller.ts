@@ -20,8 +20,17 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtGuard } from '../../common/guards/optional-jwt.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { OpportunitiesService } from './opportunities.service';
+import { OpportunitiesService, type OpportunityResponse, type SemanticSearchResult } from './opportunities.service';
 import { MlService } from '../ml/ml.service';
+import {
+  extractAssistantQueryIntent,
+  hasStructuredIntent,
+  intentSearchTerms,
+  opportunityHasExactRequestedCategory,
+  opportunityMatchesAssistantIntent,
+  scoreOpportunityForIntent,
+  type AssistantQueryIntent,
+} from '../assistant/assistant-query-intent';
 import { CreateOpportunityDto } from './dto/create-opportunity.dto';
 import { UpdateOpportunityDto } from './dto/update-opportunity.dto';
 import { ListOpportunitiesQueryDto } from './dto/list-opportunities.dto';
@@ -178,6 +187,43 @@ function rerankWithExactMatches<T extends { score: number; algorithm?: string; o
     .slice(0, topN);
 }
 
+function structuredFallbackResults(
+  query: string,
+  candidates: OpportunityResponse[],
+  intent: AssistantQueryIntent,
+  topN: number,
+): SemanticSearchResult[] {
+  const terms = intentSearchTerms(query, intent);
+  return candidates
+    .map((opportunity) => {
+      const intentScore = scoreOpportunityForIntent(opportunity, intent, terms);
+      const exactBoost = exactTermBoost(query, opportunity);
+      return {
+        opportunityId: opportunity.id,
+        score: Number(Math.min(0.92, 0.42 + intentScore * 0.025 + exactBoost).toFixed(4)),
+        title: opportunity.title,
+        algorithm: 'structured_fallback',
+        opportunity,
+      };
+    })
+    .filter((result) => result.score > 0.42)
+    .sort((a, b) => b.score - a.score || a.opportunityId.localeCompare(b.opportunityId))
+    .slice(0, topN);
+}
+
+function filterCandidatesByIntent(
+  items: OpportunityResponse[],
+  intent: AssistantQueryIntent,
+): OpportunityResponse[] {
+  const broadMatches = items.filter((opportunity) => opportunityMatchesAssistantIntent(opportunity, intent));
+  if (intent.requestedCategories.length === 0) return broadMatches;
+
+  const exactCategoryMatches = broadMatches.filter((opportunity) =>
+    opportunityHasExactRequestedCategory(opportunity, intent),
+  );
+  return exactCategoryMatches.length > 0 ? exactCategoryMatches : broadMatches;
+}
+
 @ApiTags('opportunities')
 @Controller('opportunities')
 export class OpportunitiesController {
@@ -226,13 +272,25 @@ export class OpportunitiesController {
     const role = (user?.role as UserRole) ?? null;
     const topN = dto.topN ?? 10;
     const candidateTopN = Math.min(200, Math.max(topN * 3, topN));
+    const intent = extractAssistantQueryIntent(dto.query);
+
+    if (intent.isWeakQuery) {
+      return { query: dto.query, results: [], source: 'weak_query' };
+    }
+
     const searchQuery = expandDemoSearchQuery(dto.query);
 
     // 1. Load candidate pool from DB (up to 200 for ML scoring)
     const { items } = await this.opportunities.list({ limit: 200 }, role);
+    const structured = hasStructuredIntent(intent);
+    const candidates = structured ? filterCandidatesByIntent(items, intent) : items;
+
+    if (structured && candidates.length === 0) {
+      return { query: dto.query, results: [], source: 'structured_empty' };
+    }
 
     // 2. Try ML service
-    const mlOpps = items.map((o) => ({
+    const mlOpps = candidates.map((o) => ({
       id: o.id,
       title: o.title,
       description: o.description,
@@ -249,7 +307,7 @@ export class OpportunitiesController {
 
     // 3. If ML returned results — enrich with full opportunity data
     if (mlResults.length > 0) {
-      const byId = new Map(items.map((o) => [o.id, o]));
+      const byId = new Map(candidates.map((o) => [o.id, o]));
       const enriched = mlResults.map((r) => ({
         opportunityId: r.opportunityId,
         score: r.score,
@@ -261,6 +319,11 @@ export class OpportunitiesController {
     }
 
     // 4. Fallback: PostgreSQL ILIKE
+    if (structured) {
+      const fallback = structuredFallbackResults(dto.query, candidates, intent, candidateTopN);
+      return { query: dto.query, results: rerankWithExactMatches(dto.query, fallback, topN), source: 'structured_fallback' };
+    }
+
     const fallback = await this.opportunities.ilikeSearch(searchQuery, role, candidateTopN);
     return { query: dto.query, results: rerankWithExactMatches(dto.query, fallback, topN), source: 'fallback' };
   }
@@ -314,7 +377,7 @@ export class OpportunitiesController {
         opportunities: corpus,
       });
       return result;
-    } catch (err) {
+    } catch {
       throw new HttpException(
         'ML tagging service is currently unavailable. Please try again later.',
         HttpStatus.SERVICE_UNAVAILABLE,
