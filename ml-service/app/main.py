@@ -255,6 +255,10 @@ def analyze_sentiment(req: SentimentAnalyzeRequest):
                 emotions=r.emotions,
                 aspects=r.aspects,
                 summary=r.summary,
+                analysis_method=r.analysis_method,
+                neural_label=r.neural_label,
+                neural_score=r.neural_score,
+                sentiment_model=r.sentiment_model,
             )
             for r in results
         ],

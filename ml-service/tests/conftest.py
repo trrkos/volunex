@@ -9,6 +9,7 @@ import pytest
 def mock_bert_unavailable(monkeypatch):
     """Keep unit tests on lightweight local fallback paths."""
     monkeypatch.setenv("ENABLE_RERANKER", "false")
+    monkeypatch.setenv("ENABLE_NEURAL_SENTIMENT", "false")
     try:
         import app.bert_embedder as be
         monkeypatch.setattr(be, "is_available", lambda: False)

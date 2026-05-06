@@ -9,8 +9,9 @@ For production: can swap in a transformer model like
 "blanchefort/rubert-tiny-sentiment" for better accuracy.
 """
 
-import re
 import logging
+import os
+import re
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
@@ -94,9 +95,13 @@ class SentimentResult:
     emotions: list
     aspects: dict
     summary: str
+    analysis_method: str = "lexicon_only"
+    neural_label: str | None = None
+    neural_score: float | None = None
+    sentiment_model: str | None = None
 
 
-class SentimentAnalyzer:
+class LexiconSentimentAnalyzer:
     """
     Rule-based sentiment analyzer for Russian text.
     """
@@ -246,7 +251,96 @@ class SentimentAnalyzer:
         return ". ".join(parts)
 
 
-_analyzer = SentimentAnalyzer()
+SentimentAnalyzer = LexiconSentimentAnalyzer
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+class HybridSentimentAnalyzer:
+    """Use neural sentiment for the overall label and lexicon for interpretation."""
+
+    def __init__(
+        self,
+        lexicon_analyzer: LexiconSentimentAnalyzer | None = None,
+        neural_analyzer=None,
+    ) -> None:
+        self.lexicon_analyzer = lexicon_analyzer or LexiconSentimentAnalyzer()
+        self._neural_analyzer = neural_analyzer
+
+    def analyze(
+        self,
+        text: str | None,
+        rating: int | None = None,
+    ) -> SentimentResult:
+        lexicon_result = self.lexicon_analyzer.analyze(text, rating)
+        neural_result = self._try_neural(text)
+
+        if neural_result is None:
+            lexicon_result.analysis_method = "lexicon_only"
+            lexicon_result.neural_label = None
+            lexicon_result.neural_score = None
+            lexicon_result.sentiment_model = None
+            return lexicon_result
+
+        sentiment = neural_result["label"]
+        neural_score = neural_result["score"]
+        score = self._contract_score(sentiment, neural_score)
+        summary = self.lexicon_analyzer._build_summary(
+            sentiment,
+            score,
+            lexicon_result.emotions,
+            lexicon_result.aspects,
+        )
+
+        return SentimentResult(
+            sentiment=sentiment,
+            score=score,
+            confidence=neural_score,
+            emotions=lexicon_result.emotions,
+            aspects=lexicon_result.aspects,
+            summary=summary,
+            analysis_method="hybrid_neural_lexicon",
+            neural_label=sentiment,
+            neural_score=neural_score,
+            sentiment_model=neural_result["model"],
+        )
+
+    def _try_neural(self, text: str | None) -> dict | None:
+        if not _env_bool("ENABLE_NEURAL_SENTIMENT", True):
+            return None
+        if not text or not text.strip():
+            return None
+
+        try:
+            analyzer = self._get_neural_analyzer()
+            return analyzer.analyze(text)
+        except Exception as exc:
+            logger.warning("Neural sentiment unavailable, using lexicon fallback: %s", exc)
+            return None
+
+    def _get_neural_analyzer(self):
+        if self._neural_analyzer is not None:
+            return self._neural_analyzer
+        from .sentiment_neural import get_neural_sentiment_analyzer
+
+        return get_neural_sentiment_analyzer()
+
+    @staticmethod
+    def _contract_score(label: str, confidence: float) -> float:
+        confidence = min(1.0, max(0.0, float(confidence)))
+        if label == "positive":
+            return round(0.5 + confidence * 0.5, 4)
+        if label == "negative":
+            return round(0.5 - confidence * 0.5, 4)
+        return 0.5
+
+
+_analyzer = HybridSentimentAnalyzer()
 
 
 def analyze_review(text: str | None, rating: int | None = None) -> SentimentResult:
@@ -254,35 +348,11 @@ def analyze_review(text: str | None, rating: int | None = None) -> SentimentResu
 
 
 def batch_analyze(reviews: list[dict]) -> list[SentimentResult]:
-    from . import sentiment_model  # lazy import to avoid circular deps
-
     results = []
     for r in reviews:
         text = r.get("text")
         rating = r.get("rating")
-
-        # Try transformer model first (only if USE_SENTIMENT_MODEL=true and text is available)
-        model_result = None
-        if text:
-            model_result = sentiment_model.classify(text)
-
-        if model_result is not None:
-            # Build SentimentResult from model output, supplement with lexicon aspects/emotions
-            lexicon_result = _analyzer.analyze(text, rating)
-            score = model_result["score"]
-            sentiment = model_result["label"]
-            results.append(
-                SentimentResult(
-                    sentiment=sentiment,
-                    score=score,
-                    confidence=score,
-                    emotions=lexicon_result.emotions,
-                    aspects=lexicon_result.aspects,
-                    summary=_analyzer._build_summary(sentiment, score, lexicon_result.emotions, lexicon_result.aspects),
-                )
-            )
-        else:
-            results.append(_analyzer.analyze(text, rating))
+        results.append(_analyzer.analyze(text, rating))
 
     return results
 

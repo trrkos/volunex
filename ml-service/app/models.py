@@ -167,6 +167,10 @@ class SentimentScore(BaseModel):
     emotions: list[str]
     aspects: dict
     summary: str
+    analysis_method: str = "lexicon_only"
+    neural_label: str | None = None
+    neural_score: float | None = None
+    sentiment_model: str | None = None
 
 
 class SentimentAnalyzeResponse(BaseModel):
